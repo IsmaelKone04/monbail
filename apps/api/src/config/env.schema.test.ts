@@ -58,4 +58,11 @@ describe('validateEnv', () => {
       false,
     );
   });
+
+  it('active le recalcul du baromètre par défaut', () => {
+    expect(validateEnv(base).BAROMETER_REFRESH_ENABLED).toBe(true);
+    expect(validateEnv({ ...base, BAROMETER_REFRESH_ENABLED: 'false' }).BAROMETER_REFRESH_ENABLED).toBe(
+      false,
+    );
+  });
 });

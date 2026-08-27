@@ -5,6 +5,8 @@ import type {
   Account,
   AffordabilityInput,
   AffordabilityResult,
+  Barometre,
+  BarometreQuery,
   BudgetAssistantInput,
   BudgetAssistantResult,
   KycDossier,
@@ -76,6 +78,13 @@ export function useAffordability(
     queryKey: ['recherche', 'soutenabilite', params],
     queryFn: () => apiGet<AffordabilityResult>(`/recherche/soutenabilite${queryString(params)}`),
     enabled,
+  });
+}
+
+export function useBarometre(params: Partial<BarometreQuery>): UseQueryResult<Barometre> {
+  return useQuery({
+    queryKey: ['barometre', params],
+    queryFn: () => apiGet<Barometre>(`/barometre${queryString(params)}`),
   });
 }
 

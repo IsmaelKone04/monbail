@@ -38,9 +38,21 @@ export const BAROMETER_MIN_SAMPLE_DEFAULT = 5;
 export const RENT_MIN = 15_000;
 export const RENT_MAX = 5_000_000;
 
+/** Bornes de saisie d'un prix de vente (FCFA) — garde-fou anti-erreur de saisie. */
+export const SALE_PRICE_MIN = 1_000_000;
+export const SALE_PRICE_MAX = 10_000_000_000;
+
 /** Bornes de surface habitable (m²). */
 export const SURFACE_MIN = 6;
 export const SURFACE_MAX = 2_000;
+
+/** Bornes de surface d'un terrain / d'une parcelle (m²). */
+export const TERRAIN_SURFACE_MIN = 50;
+export const TERRAIN_SURFACE_MAX = 500_000;
+
+/** Bornes de surface d'un local commercial / magasin / entrepôt (m²). */
+export const COMMERCE_SURFACE_MIN = 4;
+export const COMMERCE_SURFACE_MAX = 20_000;
 
 /** Nombre de photos exigées / autorisées par annonce. */
 export const LISTING_PHOTO_MIN = 3;

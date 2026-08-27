@@ -10,8 +10,10 @@ import {
   COMMUNE_LABEL,
   PROPERTY_TYPE_LABEL,
   REPORT_MOTIF_LABEL,
+  TRANSACTION_TYPE_LABEL,
   VERIF_LABEL,
   formatXOF,
+  montantAnnonce,
 } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
 
@@ -159,6 +161,9 @@ export default function ListingDetailPage() {
           <div>
             <h1 className="text-2xl font-bold">{listing.titre}</h1>
             <p className="mt-1 text-sm text-slate-500">
+              <span className="mr-1 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700">
+                {TRANSACTION_TYPE_LABEL[listing.transactionType]}
+              </span>
               {PROPERTY_TYPE_LABEL[listing.type]} · {COMMUNE_LABEL[listing.commune]} —{' '}
               {listing.quartier}
             </p>
@@ -170,12 +175,30 @@ export default function ListingDetailPage() {
             <dl className="mt-2 grid grid-cols-2 gap-y-1 text-sm text-slate-600">
               <dt>Surface</dt>
               <dd className="text-right font-medium">{listing.surfaceM2} m²</dd>
-              <dt>Pièces</dt>
-              <dd className="text-right font-medium">{listing.nombrePieces}</dd>
-              <dt>Meublé</dt>
-              <dd className="text-right font-medium">{listing.meuble ? 'Oui' : 'Non'}</dd>
-              <dt>Loyer au m²</dt>
-              <dd className="text-right font-medium">{formatXOF(listing.loyerM2)}</dd>
+              {listing.nombrePieces != null && (
+                <>
+                  <dt>Pièces</dt>
+                  <dd className="text-right font-medium">{listing.nombrePieces}</dd>
+                </>
+              )}
+              {listing.categorie === 'HABITATION' && listing.transactionType === 'LOCATION' && (
+                <>
+                  <dt>Meublé</dt>
+                  <dd className="text-right font-medium">{listing.meuble ? 'Oui' : 'Non'}</dd>
+                </>
+              )}
+              {listing.transactionType === 'VENTE' && listing.prixVenteM2 != null && (
+                <>
+                  <dt>Prix au m²</dt>
+                  <dd className="text-right font-medium">{formatXOF(listing.prixVenteM2)}</dd>
+                </>
+              )}
+              {listing.transactionType === 'LOCATION' && listing.loyerM2 != null && (
+                <>
+                  <dt>Loyer au m²</dt>
+                  <dd className="text-right font-medium">{formatXOF(listing.loyerM2)}</dd>
+                </>
+              )}
               <dt>Adresse déclarée</dt>
               <dd className="text-right font-medium">{listing.adresseDeclaree}</dd>
               {listing.reperes && (
@@ -203,25 +226,45 @@ export default function ListingDetailPage() {
 
         <div className="space-y-4">
           <Card>
-            <p className="text-2xl font-bold text-brand-dark">{formatXOF(listing.loyerMensuel)}</p>
-            <p className="text-xs text-slate-500">par mois</p>
-            <dl className="mt-3 space-y-1 text-sm text-slate-600">
-              <div className="flex justify-between">
-                <dt>Avance demandée</dt>
-                <dd className="font-medium">
-                  {formatXOF(listing.avanceDemandee)} ({listing.avanceMois} mois)
-                </dd>
-              </div>
-              <div className="flex justify-between">
-                <dt>Caution</dt>
-                <dd className="font-medium">
-                  {formatXOF(listing.cautionDemandee)} ({listing.cautionMois} mois)
-                </dd>
-              </div>
-            </dl>
-            <p className="mt-2 text-xs text-slate-500">
-              Plafonds légaux (loi n°2019-576) : avance et caution limitées à 2 mois chacune.
-            </p>
+            <p className="text-2xl font-bold text-brand-dark">{montantAnnonce(listing)}</p>
+            {listing.transactionType === 'VENTE' ? (
+              <>
+                <p className="text-xs text-slate-500">prix de vente</p>
+                <p className="mt-3 text-xs text-slate-500">
+                  Vente entre particuliers. Exigez le titre foncier ou l’ACD, faites établir l’acte
+                  par un notaire, et ne versez aucune somme avant la signature.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-xs text-slate-500">par mois</p>
+                <dl className="mt-3 space-y-1 text-sm text-slate-600">
+                  {listing.avanceDemandee != null && (
+                    <div className="flex justify-between">
+                      <dt>Avance demandée</dt>
+                      <dd className="font-medium">
+                        {formatXOF(listing.avanceDemandee)}
+                        {listing.avanceMois != null ? ` (${listing.avanceMois} mois)` : ''}
+                      </dd>
+                    </div>
+                  )}
+                  {listing.cautionDemandee != null && (
+                    <div className="flex justify-between">
+                      <dt>Caution</dt>
+                      <dd className="font-medium">
+                        {formatXOF(listing.cautionDemandee)}
+                        {listing.cautionMois != null ? ` (${listing.cautionMois} mois)` : ''}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                <p className="mt-2 text-xs text-slate-500">
+                  {listing.categorie === 'HABITATION'
+                    ? 'Plafonds légaux (loi n°2019-576) : avance et caution limitées à 2 mois chacune.'
+                    : 'Bail commercial : les montants d’avance et de caution sont libres et négociés directement.'}
+                </p>
+              </>
+            )}
           </Card>
 
           <Card>

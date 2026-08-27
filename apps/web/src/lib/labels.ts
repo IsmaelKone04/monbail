@@ -1,15 +1,18 @@
 import {
   COMMUNE_LABEL,
+  PROPERTY_CATEGORY_LABEL,
   PROPERTY_TYPE_LABEL,
+  TRANSACTION_TYPE_LABEL,
   type KycStatus,
   type ListingReportMotif,
   type ListingStatus,
+  type ListingSummary,
   type OrganisationStatus,
   type UserRole,
   type VerificationLevel,
 } from '@monbail/domain';
 
-export { COMMUNE_LABEL, PROPERTY_TYPE_LABEL };
+export { COMMUNE_LABEL, PROPERTY_CATEGORY_LABEL, PROPERTY_TYPE_LABEL, TRANSACTION_TYPE_LABEL };
 
 export const KYC_LABEL: Record<KycStatus, string> = {
   NON_VERIFIE: 'Non vérifiée',
@@ -146,6 +149,19 @@ export function notificationTexte(
 
 export function formatXOF(amount: number): string {
   return `${amount.toLocaleString('fr-FR')} FCFA`;
+}
+
+/**
+ * Montant affiché d'une annonce : loyer mensuel pour une location, prix pour une
+ * vente. Renvoie un tiret si le montant n'est pas renseigné.
+ */
+export function montantAnnonce(
+  listing: Pick<ListingSummary, 'transactionType' | 'loyerMensuel' | 'prixVente'>,
+): string {
+  if (listing.transactionType === 'VENTE') {
+    return listing.prixVente != null ? formatXOF(listing.prixVente) : '—';
+  }
+  return listing.loyerMensuel != null ? `${formatXOF(listing.loyerMensuel)}/mois` : '—';
 }
 
 export function formatDate(iso: string): string {

@@ -16,11 +16,13 @@ export default function HomePage() {
         MVP en construction
       </span>
       <h1 className="mt-4 text-3xl font-bold sm:text-4xl">
-        Louer en direct à Abidjan, <span className="text-brand">sans intermédiaire abusif</span>.
+        Louer et acheter en direct à Abidjan,{' '}
+        <span className="text-brand">sans intermédiaire abusif</span>.
       </h1>
       <p className="mt-4 text-slate-600">
-        monbail met en relation bailleurs et locataires vérifiés, sécurise l’avance et la caution
-        dans un séquestre, et garde vos numéros privés jusqu’à l’accord.
+        Location et vente entre particuliers : logements, cours communes, terrains et locaux
+        commerciaux. monbail met en relation bailleurs, vendeurs et acquéreurs vérifiés, sécurise
+        l’avance et la caution dans un séquestre, et garde vos numéros privés jusqu’à l’accord.
       </p>
 
       <div className="mt-6 flex flex-wrap gap-3">
@@ -46,12 +48,20 @@ export default function HomePage() {
           {fourchette.max.toLocaleString('fr-FR')} FCFA, sépare les biens dans vos moyens de ceux à
           portée, et vous conseille sur la règle du tiers du revenu.
         </p>
-        <Link
-          href="/assistant-budget"
-          className="mt-2 inline-block text-sm font-medium text-brand hover:underline"
-        >
-          Ouvrir l’assistant budget →
-        </Link>
+        <div className="mt-2 flex flex-wrap gap-4">
+          <Link
+            href="/assistant-budget"
+            className="inline-block text-sm font-medium text-brand hover:underline"
+          >
+            Ouvrir l’assistant budget →
+          </Link>
+          <Link
+            href="/barometre"
+            className="inline-block text-sm font-medium text-brand hover:underline"
+          >
+            Voir le baromètre du marché →
+          </Link>
+        </div>
       </section>
 
       <section className="mt-10">

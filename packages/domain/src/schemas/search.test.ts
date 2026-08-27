@@ -27,6 +27,18 @@ describe('searchCriteriaSchema', () => {
   it('accepte un objet vide (aucun filtre)', () => {
     expect(searchCriteriaSchema.parse({})).toEqual({});
   });
+  it('accepte un filtre vente avec prix maximum', () => {
+    const parsed = searchCriteriaSchema.parse({
+      transactionType: 'VENTE',
+      categorie: 'TERRAIN',
+      prixMax: '25000000',
+    });
+    expect(parsed).toEqual({
+      transactionType: 'VENTE',
+      categorie: 'TERRAIN',
+      prixMax: 25_000_000,
+    });
+  });
 });
 
 describe('savedSearchSchema', () => {
@@ -60,5 +72,9 @@ describe('resumeCriteresRecherche', () => {
   });
   it('renvoie un libellé générique sans critère', () => {
     expect(resumeCriteresRecherche({})).toBe('Toutes les annonces');
+  });
+  it('préfixe la transaction et la catégorie', () => {
+    const r = resumeCriteresRecherche({ transactionType: 'VENTE', categorie: 'TERRAIN', commune: 'BINGERVILLE' });
+    expect(r).toBe('Vente · Terrain / parcelle · à Bingerville');
   });
 });

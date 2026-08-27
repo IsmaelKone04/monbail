@@ -7,7 +7,15 @@ import { AdminNav } from '@/components/admin-nav';
 import { RequireAuth } from '@/components/require-auth';
 import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
 import { useAdminPendingListings } from '@/lib/queries';
-import { COMMUNE_LABEL, KYC_LABEL, formatDate, formatXOF } from '@/lib/labels';
+import {
+  COMMUNE_LABEL,
+  KYC_LABEL,
+  PROPERTY_TYPE_LABEL,
+  TRANSACTION_TYPE_LABEL,
+  formatDate,
+  formatXOF,
+  montantAnnonce,
+} from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
 
 function Review({ id, onDone }: { id: string; onDone: () => void }) {
@@ -55,8 +63,13 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
         </p>
         <p>{data.description}</p>
         <p>
-          {data.surfaceM2} m² · {data.nombrePieces} pièce(s) · {formatXOF(data.loyerMensuel)}/mois ·
-          avance {data.avanceMois} mois · caution {data.cautionMois} mois
+          <span className="font-medium">{TRANSACTION_TYPE_LABEL[data.transactionType]}</span> ·{' '}
+          {PROPERTY_TYPE_LABEL[data.type]} · {data.surfaceM2} m²
+          {data.nombrePieces != null ? ` · ${data.nombrePieces} pièce(s)` : ''} ·{' '}
+          {montantAnnonce(data)}
+          {data.transactionType === 'LOCATION' && data.avanceMois != null
+            ? ` · avance ${data.avanceMois} mois · caution ${data.cautionMois ?? 0} mois`
+            : ''}
         </p>
         <p>Adresse : {data.adresseDeclaree}</p>
         <p>
@@ -135,10 +148,17 @@ function AdminAnnoncesInner() {
             <li key={row.id} className="px-4 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="font-medium">{row.titre}</p>
+                  <p className="font-medium">
+                    <span className="mr-1 rounded bg-slate-100 px-1 text-[11px] font-semibold text-slate-600">
+                      {TRANSACTION_TYPE_LABEL[row.transactionType]}
+                    </span>
+                    {row.titre}
+                  </p>
                   <p className="text-xs text-slate-500">
-                    {COMMUNE_LABEL[row.commune]} · {row.quartier} · {formatXOF(row.loyerMensuel)}/mois
-                    · {row.nbPhotos} photo(s) · {row.proprietaireNom} (KYC {row.proprietaireKyc})
+                    {PROPERTY_TYPE_LABEL[row.type]} · {COMMUNE_LABEL[row.commune]} · {row.quartier} ·{' '}
+                    {formatXOF(row.montant)}
+                    {row.transactionType === 'LOCATION' ? '/mois' : ''} · {row.nbPhotos} photo(s) ·{' '}
+                    {row.proprietaireNom} (KYC {row.proprietaireKyc})
                     {row.zoneNonDesservie ? ' · zone non desservie' : ''} · soumis le{' '}
                     {formatDate(row.soumiseLe)}
                   </p>

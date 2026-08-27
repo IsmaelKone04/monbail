@@ -339,12 +339,23 @@ avertissement, perte de badge, déclassement, suspension, perte de la garantie.
 - Statut des agents vérificateurs et des agences : respect de l'agrément du Ministère
   de la Construction.
 
-## 16. Hors périmètre du MVP
+## 16. Périmètre du catalogue
 
-Vente de biens ; location meublée courte durée ; extension hors Abidjan ; application
-iOS (après Android) ; intégration réelle des API Mobile Money (simulateur fonctionnel
-au MVP, connecteurs prêts) ; scoring crédit avancé pour le paiement fractionné
-(règles simples au départ).
+monbail couvre l'ensemble du marché immobilier ivoirien de particulier à particulier :
+
+- **Location** : logements nus ou meublés (studios, appartements, 2/3/4/5+ pièces,
+  villas, duplex, maisons), **cours communes**, et **locaux commerciaux** (magasins,
+  locaux, entrepôts — bail commercial, montants d'avance/caution libres).
+- **Vente** : logements et maisons **en tout genre** (jamais « meublés » — la
+  transaction porte sur le bâti), **terrains / parcelles** (nus, agricoles), et
+  locaux commerciaux. Une référence foncière (ACD, lettre d'attribution, titre
+  foncier) est exigée à la publication.
+
+**Hors périmètre du MVP** : location meublée courte durée ; extension hors Abidjan ;
+application iOS (après Android) ; intégration réelle des API Mobile Money (simulateur
+fonctionnel au MVP, connecteurs prêts) ; scoring crédit avancé pour le paiement
+fractionné (règles simples au départ) ; séquestre spécifique à la vente (arrhes +
+acte notarié — cadré au jalon M5). Voir aussi le § 19.
 
 ## 17. Décisions validées (2026-08-27)
 
@@ -384,3 +395,26 @@ intelligent, anti-fraude prédictif ; puis valorisation B2B (banques/assurances)
 publique (urbanisme, lien avec le simulateur de trafic d'Abidjan). Le pipeline
 d'entraînement ne lira **que** `analytics`. Détail complet :
 [SOUVERAINETE-DONNEES.md](./SOUVERAINETE-DONNEES.md).
+
+## 19. Évolutions futures (post-MVP)
+
+Fonctionnalités volontairement repoussées après le socle. Elles seront priorisées
+au fil des retours terrain et du volume de données collecté.
+
+1. **Entraînement des modèles IA** (§ 18) — moteur de prix dynamique, appariement
+   intelligent, détection de fraude autonome. Démarre après 6 à 12 mois de volume
+   dans le schéma `analytics` ; création du rôle PostgreSQL `analytics_reader` à ce
+   moment-là.
+2. **Location-vente / bail avec option d'achat** — 3ᵉ nature de transaction (prix
+   total, part de loyer imputable au prix, durée de l'option, échéancier). Impacte le
+   modèle d'annonce **et** la machine à états du séquestre : à traiter comme un lot
+   dédié, pas comme une variante de la location.
+3. **Amélioration continue de l'UI/UX** — refonte visuelle mobile-first approfondie,
+   recherche cartographique, galeries riches, parcours de publication guidé pas à pas,
+   accessibilité (contrastes, tailles de cible tactile), et itérations d'ergonomie
+   sur la base de tests utilisateurs ivoiriens.
+4. **Services additionnels payants à l'emménagement** (note `question.txt`) —
+   **déménagement** (transport des biens vers le nouveau logement) et **ménage /
+   préparation** du logement avant l'arrivée. Tarif variable selon la taille et le
+   type de bien. À intégrer au parcours post-réservation et au séquestre (paiement
+   du service via la plateforme, mise en relation avec des prestataires référencés).

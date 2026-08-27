@@ -4,16 +4,29 @@ import Link from 'next/link';
 import { useState } from 'react';
 import {
   Commune,
-  PropertyType,
+  PropertyCategory,
+  TransactionType,
   budgetRange,
+  typesDeCategorie,
   type SearchListingsInput,
 } from '@monbail/domain';
 import { ListingCard } from '@/components/listing-card';
 import { Alert, Button, Field, Input, Select } from '@/components/ui';
 import { useListingSearch } from '@/lib/queries';
-import { COMMUNE_LABEL, PROPERTY_TYPE_LABEL, formatXOF } from '@/lib/labels';
+import {
+  COMMUNE_LABEL,
+  PROPERTY_CATEGORY_LABEL,
+  PROPERTY_TYPE_LABEL,
+  formatXOF,
+} from '@/lib/labels';
 
 type Filters = Partial<SearchListingsInput>;
+
+const TRANSACTION_TABS: Array<{ value: TransactionType | undefined; label: string }> = [
+  { value: undefined, label: 'Tout' },
+  { value: 'LOCATION', label: 'Location' },
+  { value: 'VENTE', label: 'Vente' },
+];
 
 export default function AnnoncesPage() {
   const [filters, setFilters] = useState<Filters>({ tri: 'RECENT', page: 1 });
@@ -23,7 +36,9 @@ export default function AnnoncesPage() {
     setFilters((prev) => ({ ...prev, [key]: value, page: 1 }));
   }
 
-  const fourchette = filters.budget ? budgetRange(Number(filters.budget)) : null;
+  const isVente = filters.transactionType === 'VENTE';
+  const fourchette =
+    !isVente && filters.budget ? budgetRange(Number(filters.budget)) : null;
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return (
@@ -40,7 +55,33 @@ export default function AnnoncesPage() {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 inline-flex rounded-lg border border-slate-200 bg-white p-1 text-sm">
+        {TRANSACTION_TABS.map((tab) => (
+          <button
+            key={tab.label}
+            type="button"
+            onClick={() =>
+              setFilters((prev) => ({
+                ...prev,
+                transactionType: tab.value,
+                budget: tab.value === 'VENTE' ? undefined : prev.budget,
+                prixMax: tab.value === 'VENTE' ? prev.prixMax : undefined,
+                meuble: tab.value === 'VENTE' ? undefined : prev.meuble,
+                page: 1,
+              }))
+            }
+            className={`rounded-md px-3 py-1.5 font-medium transition ${
+              filters.transactionType === tab.value
+                ? 'bg-brand text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Commune">
           <Select
             value={filters.commune ?? ''}
@@ -57,25 +98,48 @@ export default function AnnoncesPage() {
         <Field label="Type de bien">
           <Select
             value={filters.type ?? ''}
-            onChange={(e) => set('type', (e.target.value || undefined) as PropertyType | undefined)}
+            onChange={(e) => set('type', (e.target.value || undefined) as Filters['type'])}
           >
             <option value="">Tous</option>
-            {Object.values(PropertyType).map((t) => (
-              <option key={t} value={t}>
-                {PROPERTY_TYPE_LABEL[t]}
-              </option>
+            {Object.values(PropertyCategory).map((cat) => (
+              <optgroup key={cat} label={PROPERTY_CATEGORY_LABEL[cat]}>
+                {typesDeCategorie(cat).map((t) => (
+                  <option key={t} value={t}>
+                    {PROPERTY_TYPE_LABEL[t]}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </Select>
         </Field>
-        <Field label="Budget mensuel (FCFA)" hint={fourchette ? `Recherche ${formatXOF(fourchette.min)} – ${formatXOF(fourchette.max)}` : 'Fourchette ± 10 %'}>
-          <Input
-            type="number"
-            inputMode="numeric"
-            placeholder="Ex. 100000"
-            value={filters.budget ?? ''}
-            onChange={(e) => set('budget', e.target.value ? Number(e.target.value) : undefined)}
-          />
-        </Field>
+        {isVente ? (
+          <Field label="Prix maximum (FCFA)" hint="Filtre sur le prix de vente affiché">
+            <Input
+              type="number"
+              inputMode="numeric"
+              placeholder="Ex. 30000000"
+              value={filters.prixMax ?? ''}
+              onChange={(e) => set('prixMax', e.target.value ? Number(e.target.value) : undefined)}
+            />
+          </Field>
+        ) : (
+          <Field
+            label="Budget mensuel (FCFA)"
+            hint={
+              fourchette
+                ? `Recherche ${formatXOF(fourchette.min)} – ${formatXOF(fourchette.max)}`
+                : 'Fourchette ± 10 %'
+            }
+          >
+            <Input
+              type="number"
+              inputMode="numeric"
+              placeholder="Ex. 100000"
+              value={filters.budget ?? ''}
+              onChange={(e) => set('budget', e.target.value ? Number(e.target.value) : undefined)}
+            />
+          </Field>
+        )}
         <Field label="Trier par">
           <Select
             value={filters.tri ?? 'RECENT'}
@@ -86,14 +150,16 @@ export default function AnnoncesPage() {
             <option value="PRIX_DESC">Prix décroissant</option>
           </Select>
         </Field>
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input
-            type="checkbox"
-            checked={filters.meuble ?? false}
-            onChange={(e) => set('meuble', e.target.checked || undefined)}
-          />
-          Meublé uniquement
-        </label>
+        {!isVente && (
+          <label className="flex items-center gap-2 text-sm text-slate-700">
+            <input
+              type="checkbox"
+              checked={filters.meuble ?? false}
+              onChange={(e) => set('meuble', e.target.checked || undefined)}
+            />
+            Meublé uniquement
+          </label>
+        )}
       </div>
 
       {isLoading && <p className="mt-8 text-sm text-slate-500">Chargement…</p>}

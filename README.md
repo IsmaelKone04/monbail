@@ -5,17 +5,19 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M3 — recherche & assistant budget livré**. En plus
-> des annonces (M2) et de l'auth/KYC (M1) : **assistant budget** (correspondances
-> exactes / approchantes ± 10 %), **conseil de solvabilité** (règle du tiers du
-> revenu, recommandation de colocation, médiane de zone), **recherches
-> sauvegardées avec alertes automatiques** (balayage toutes les 5 min), **fil de
-> notifications in-app**, et alimentation du Data Lake `analytics.search_event`.
-> Écrans web : `/assistant-budget`, `/compte/recherches*`, `/notifications`.
-> Rappel M2 : publication d'annonces (plafonds loi n°2019-576), rattachement
-> souple du bien, photos filigranées (worker BullMQ), modération admin. Socle M0
-> (config, Prisma, Redis, health, schéma de données, infra Docker) inchangé.
-> Suite : M4 Baromètre des loyers. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> État d'avancement : **jalon M4 — marché élargi + baromètre livré**. Le catalogue
+> couvre désormais **location et vente**, **logements** (studios → villas, maisons,
+> cours communes), **terrains / parcelles** et **locaux commerciaux** (magasins,
+> entrepôts) ; une annonce porte sur une seule transaction. **Baromètre du marché**
+> (`/barometre`) : loyer et prix de vente au m² médian/moyen, par commune et type de
+> bien, agrégat recalculé chaque nuit. Rappel M3 : assistant budget (± 10 %), conseil
+> de solvabilité, recherches sauvegardées + alertes, notifications in-app. Rappel M2 :
+> publication d'annonces (plafonds loi n°2019-576 pour le bail d'habitation),
+> rattachement souple du bien, photos filigranées (worker BullMQ), modération admin.
+> Socle M0/M1 (config, Prisma, Redis, auth/KYC, infra Docker) inchangé.
+> Écrans web : `/annonces` (onglets location/vente), `/barometre`, `/assistant-budget`,
+> `/compte/annonces*`, `/compte/recherches*`, `/notifications`.
+> Suite : M5 séquestre + simulateur Mobile Money. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
 > [docs/SOUVERAINETE-DONNEES.md](docs/SOUVERAINETE-DONNEES.md).
@@ -56,9 +58,14 @@ Marché initial : **Grand Abidjan**, logements résidentiels à louer.
   bailleur **ou** remboursement du locataire.
 - **Gestion de la caution** — conservée par monbail toute la durée du bail, état des
   lieux numérique contradictoire, restitution arbitrée sous 72 h.
+- **Catalogue complet** — location **et** vente ; logements (studios → villas,
+  maisons, cours communes), terrains / parcelles, locaux commerciaux (magasins,
+  entrepôts). Plafonds loi n°2019-576 pour le seul bail d'habitation ; bail
+  commercial à montants libres ; référence foncière exigée pour toute vente.
 - **Assistant budget intelligent** — correspondances exactes ou approchantes (± 10 %),
   loyer soutenable calculé à partir du revenu, suggestion de colocation.
-- **Baromètre des loyers** — prix moyen au m² par commune et type de bien.
+- **Baromètre du marché** — loyer et prix de vente au m² (médian / moyen) par commune
+  et type de bien, agrégat recalculé chaque nuit.
 - **Chat sécurisé** — messagerie temps réel (WebSocket), numéros personnels masqués,
   détection des tentatives de contournement, alertes anti-arnaque contextuelles.
 
@@ -186,7 +193,7 @@ Un nouveau compte créé via `/inscription` démarre au statut KYC *non vérifi�
 parcours `Mon compte › Vérifier mon identité` permet de le faire passer *en cours*,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés (M1 → M3)
+### Parcours & routes livrés (M1 → M4)
 
 | Domaine | API (`/api/…`) | Web |
 |---|---|---|
@@ -196,9 +203,10 @@ puis l'admin le valide depuis `Administration › Vérifications KYC`.
 | KYC | `GET /kyc/me`, `POST /kyc/submit`, `GET /kyc/pending` *(admin)*, `GET /kyc/:userId` *(admin)*, `POST /kyc/decisions` *(admin)* | `/compte/verification`, `/admin/kyc` |
 | Agences | `POST /organisations/onboarding`, `GET /organisations/mine`, `GET /organisations/pending` *(admin)*, `POST /organisations/:id/decisions` *(admin)* | `/compte/agence`, `/admin/agences` |
 | Annonces (bailleur) | `POST /listings`, `PATCH /listings/:id`, `POST /listings/:id/resoumettre`, `POST /listings/:id/retirer`, `GET /listings/mine`, `GET /listings/mine/:id` | `/compte/annonces`, `/compte/annonces/nouvelle`, `/compte/annonces/:id/modifier` |
-| Annonces (public) | `GET /listings` (filtres + budget ± 10 %), `GET /listings/:id`, `POST /listings/:id/signalements` | `/annonces`, `/annonces/:id` |
+| Annonces (public) | `GET /listings` (filtres `transactionType` / `categorie` / budget ± 10 % / `prixMin`-`prixMax`), `GET /listings/:id`, `POST /listings/:id/signalements` | `/annonces` (onglets location/vente), `/annonces/:id` |
 | Modération | `GET /admin/listings/pending`, `GET /admin/listings/:id`, `POST /admin/listings/:id/moderation` | `/admin/annonces` |
 | Assistant budget | `GET /recherche/assistant-budget` (exact + approchant ± 10 %), `GET /recherche/soutenabilite` (règle du tiers + colocation) | `/assistant-budget` |
+| Baromètre | `GET /barometre` (synthèse commune + détail type, location/vente), `POST /barometre/recalculer` *(admin)* | `/barometre` |
 | Recherches sauvegardées | `GET/POST/PATCH/DELETE /recherche/sauvegardees`, `GET /recherche/sauvegardees/:id/resultats`, `POST /recherche/alertes/executer` *(admin)* | `/compte/recherches`, `/compte/recherches/:id` |
 | Notifications | `GET /notifications`, `POST /notifications/:id/lu`, `POST /notifications/tout-lu` | `/notifications` |
 
@@ -209,8 +217,16 @@ via URL signées à durée limitée (seule la version filigranée des photos est
 
 **Rattachement d'un bien** : au moins un identifiant (compteur CIE, compteur SODECI,
 référence foncière) — sauf `zoneNonDesservie` pour les quartiers sans branchement
-CIE/SODECI, où l'anti-doublon se fait par proximité GPS (60 m). Plafonds loi
-n°2019-576 (avance et caution ≤ 2 mois) refusés à la publication.
+CIE/SODECI, où l'anti-doublon se fait par proximité GPS (60 m). Pour une **vente**, la
+référence foncière est obligatoire. Plafonds loi n°2019-576 (avance et caution ≤ 2
+mois) refusés à la publication **pour le bail d'habitation uniquement** — le bail
+commercial (magasin, local, entrepôt) a des montants libres, seulement déclarés.
+
+**Baromètre du marché** : à la publication d'une annonce, un `MarketSample` est
+enregistré (loyer *ou* prix, ramené au m²). Un `@Cron` quotidien agrège ces points en
+`BarometreAgregat` — médiane et moyenne par `(transaction, commune, catégorie, type)`
+au-delà de `BAROMETER_MIN_SAMPLE` observations. `GET /barometre` sert la synthèse ;
+l'agrégat se recalcule aussi à la volée s'il est vide.
 
 **Assistant budget & alertes** : depuis un budget cible, l'API sépare les annonces
 « dans le budget » (loyer ≤ cible) des « approchantes » (jusqu'à +10 %). Avec un

@@ -11,7 +11,8 @@ import {
   COMMUNE_LABEL,
   LISTING_STATUS_LABEL,
   LISTING_STATUS_TONE,
-  formatXOF,
+  TRANSACTION_TYPE_LABEL,
+  montantAnnonce,
 } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
 
@@ -41,9 +42,14 @@ function Row({ listing }: { listing: MyListing }) {
       {error && <Alert tone="error">{error}</Alert>}
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold">{listing.titre}</p>
+          <p className="font-semibold">
+            <span className="mr-1 rounded bg-slate-100 px-1 text-[11px] font-semibold text-slate-600">
+              {TRANSACTION_TYPE_LABEL[listing.transactionType]}
+            </span>
+            {listing.titre}
+          </p>
           <p className="text-xs text-slate-500">
-            {COMMUNE_LABEL[listing.commune]} — {listing.quartier} · {formatXOF(listing.loyerMensuel)}/mois
+            {COMMUNE_LABEL[listing.commune]} — {listing.quartier} · {montantAnnonce(listing)}
           </p>
         </div>
         <Badge tone={LISTING_STATUS_TONE[listing.status]}>

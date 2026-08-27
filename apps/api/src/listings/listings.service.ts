@@ -12,11 +12,14 @@ import {
   LISTING_REPORT_SUSPEND_THRESHOLD,
   ListingStatus,
   RattachementType,
+  TransactionType,
   UserRole,
   VerificationLevel,
   boundingBox,
   budgetRange,
+  categorieDeType,
   haversineMeters,
+  plafondsLegauxApplicables,
   verifierAvanceCaution,
   type CreateListingInput,
   type Listing,
@@ -67,13 +70,22 @@ export class ListingsService {
   // ── Création / gestion par le propriétaire ─────────────────────────────────
 
   async create(userId: string, input: CreateListingInput, ctx: Ctx): Promise<MyListing> {
-    const legal = verifierAvanceCaution({
-      loyerMensuel: input.loyerMensuel,
-      avance: input.avanceDemandee,
-      caution: input.cautionDemandee,
-    });
-    if (!legal.conforme) {
-      throw new BadRequestException(legal.violations.join(' '));
+    const isLocation = input.transactionType === TransactionType.LOCATION;
+    const category = categorieDeType(input.type);
+
+    if (
+      isLocation &&
+      plafondsLegauxApplicables(input.transactionType, input.type) &&
+      input.loyerMensuel !== undefined
+    ) {
+      const legal = verifierAvanceCaution({
+        loyerMensuel: input.loyerMensuel,
+        avance: input.avanceDemandee ?? 0,
+        caution: input.cautionDemandee ?? 0,
+      });
+      if (!legal.conforme) {
+        throw new BadRequestException(legal.violations.join(' '));
+      }
     }
 
     for (const key of input.photos) {
@@ -91,7 +103,9 @@ export class ListingsService {
           organisationId,
           titre: input.titre,
           description: input.description,
+          transactionType: input.transactionType,
           propertyType: input.type,
+          category,
           commune: input.commune,
           quartier: input.quartier,
           adresseDeclaree: input.adresseDeclaree,
@@ -99,11 +113,12 @@ export class ListingsService {
           latitude: input.geo.lat,
           longitude: input.geo.lng,
           surfaceM2: input.surfaceM2,
-          nombrePieces: input.nombrePieces,
+          nombrePieces: input.nombrePieces ?? null,
           meuble: input.meuble,
-          loyerMensuel: input.loyerMensuel,
-          avanceDemandee: input.avanceDemandee,
-          cautionDemandee: input.cautionDemandee,
+          loyerMensuel: isLocation ? (input.loyerMensuel ?? null) : null,
+          avanceDemandee: isLocation ? (input.avanceDemandee ?? null) : null,
+          cautionDemandee: isLocation ? (input.cautionDemandee ?? null) : null,
+          prixVente: isLocation ? null : (input.prixVente ?? null),
           compteurCie: input.compteurCie ?? null,
           compteurSodeci: input.compteurSodeci ?? null,
           referenceFonciere: input.referenceFonciere ?? null,
@@ -146,6 +161,7 @@ export class ListingsService {
       loyerMensuel?: number;
       avanceDemandee?: number;
       cautionDemandee?: number;
+      prixVente?: number;
     },
     ctx: Ctx,
   ): Promise<MyListing> {
@@ -154,11 +170,21 @@ export class ListingsService {
       throw new ConflictException('Cette annonce ne peut plus être modifiée dans son état actuel');
     }
 
-    const loyer = (input.loyerMensuel as number | undefined) ?? listing.loyerMensuel;
-    const avance = (input.avanceDemandee as number | undefined) ?? listing.avanceDemandee;
-    const caution = (input.cautionDemandee as number | undefined) ?? listing.cautionDemandee;
-    const legal = verifierAvanceCaution({ loyerMensuel: loyer, avance, caution });
-    if (!legal.conforme) throw new BadRequestException(legal.violations.join(' '));
+    const isLocation = listing.transactionType === TransactionType.LOCATION;
+    if (!isLocation && (input.loyerMensuel !== undefined || input.avanceDemandee !== undefined || input.cautionDemandee !== undefined)) {
+      throw new BadRequestException('Une annonce de vente ne comporte pas de loyer, d’avance ni de caution.');
+    }
+    if (isLocation && input.prixVente !== undefined) {
+      throw new BadRequestException('Une annonce de location ne comporte pas de prix de vente.');
+    }
+
+    if (isLocation && plafondsLegauxApplicables(TransactionType.LOCATION, listing.propertyType)) {
+      const loyer = input.loyerMensuel ?? listing.loyerMensuel ?? 0;
+      const avance = input.avanceDemandee ?? listing.avanceDemandee ?? 0;
+      const caution = input.cautionDemandee ?? listing.cautionDemandee ?? 0;
+      const legal = verifierAvanceCaution({ loyerMensuel: loyer, avance, caution });
+      if (!legal.conforme) throw new BadRequestException(legal.violations.join(' '));
+    }
 
     const updated = await this.prisma.listing.update({
       where: { id },
@@ -272,6 +298,8 @@ export class ListingsService {
     budgetMode: 'bande' | 'plafond' | 'ignore' = 'bande',
   ): Prisma.ListingWhereInput {
     const where: Prisma.ListingWhereInput = { status: ListingStatus.PUBLIEE };
+    if (c.transactionType) where.transactionType = c.transactionType;
+    if (c.categorie) where.category = c.categorie;
     if (c.commune) where.commune = c.commune;
     if (c.quartier) where.quartier = { contains: c.quartier, mode: 'insensitive' };
     if (c.type) where.propertyType = c.type;
@@ -281,6 +309,12 @@ export class ListingsService {
     if (c.budget && budgetMode !== 'ignore') {
       const { min, max } = budgetRange(c.budget);
       where.loyerMensuel = budgetMode === 'plafond' ? { lte: max } : { gte: min, lte: max };
+    }
+    if (c.prixMin || c.prixMax) {
+      where.prixVente = {
+        ...(c.prixMin ? { gte: c.prixMin } : {}),
+        ...(c.prixMax ? { lte: c.prixMax } : {}),
+      };
     }
     return where;
   }
@@ -302,11 +336,13 @@ export class ListingsService {
   async search(input: SearchListingsInput, ctx?: Ctx): Promise<ListingPage> {
     const where = this.publicWhere(input, 'bande');
 
+    const champPrix: 'prixVente' | 'loyerMensuel' =
+      input.transactionType === TransactionType.VENTE ? 'prixVente' : 'loyerMensuel';
     const orderBy: Prisma.ListingOrderByWithRelationInput =
       input.tri === 'PRIX_ASC'
-        ? { loyerMensuel: 'asc' }
+        ? { [champPrix]: 'asc' }
         : input.tri === 'PRIX_DESC'
-          ? { loyerMensuel: 'desc' }
+          ? { [champPrix]: 'desc' }
           : { publishedAt: 'desc' };
 
     const [total, rows] = await this.prisma.$transaction([
@@ -324,6 +360,8 @@ export class ListingsService {
       this.analytics.recordSearchEvent(
         {
           criteria: {
+            transactionType: input.transactionType ?? null,
+            categorie: input.categorie ?? null,
             commune: input.commune ?? null,
             quartier: input.quartier ?? null,
             type: input.type ?? null,
@@ -331,11 +369,14 @@ export class ListingsService {
             nombrePiecesMin: input.nombrePiecesMin ?? null,
             surfaceMin: input.surfaceMin ?? null,
             budget: input.budget ?? null,
+            prixMin: input.prixMin ?? null,
+            prixMax: input.prixMax ?? null,
             tri: input.tri,
           },
+          transactionType: input.transactionType ?? null,
           commune: input.commune ?? null,
           propertyType: input.type ?? null,
-          budgetCible: input.budget ?? null,
+          budgetCible: input.budget ?? input.prixMax ?? null,
           resultCount: total,
         },
         ctx,
@@ -445,9 +486,11 @@ export class ListingsService {
     return rows.map((r) => ({
       id: r.id,
       titre: r.titre,
+      transactionType: r.transactionType,
+      type: r.propertyType,
       commune: r.commune,
       quartier: r.quartier,
-      loyerMensuel: r.loyerMensuel,
+      montant: r.loyerMensuel ?? r.prixVente ?? 0,
       proprietaireNom: r.owner.fullName,
       proprietaireKyc: r.owner.kycStatus,
       zoneNonDesservie: r.zoneNonDesservie,
@@ -556,18 +599,23 @@ export class ListingsService {
         },
       });
       if (input.decision === 'PUBLIER') {
-        await tx.rentSample.create({
-          data: {
-            commune: u.commune,
-            quartier: u.quartier,
-            propertyType: u.propertyType,
-            surfaceM2: u.surfaceM2,
-            loyerMensuel: u.loyerMensuel,
-            prixM2: Math.round((u.loyerMensuel / u.surfaceM2) * 100) / 100,
-            source: 'ANNONCE_PUBLIEE',
-            listingId: u.id,
-          },
-        });
+        const montant = u.loyerMensuel ?? u.prixVente;
+        if (montant != null && u.surfaceM2 > 0) {
+          await tx.marketSample.create({
+            data: {
+              transactionType: u.transactionType,
+              commune: u.commune,
+              quartier: u.quartier,
+              propertyType: u.propertyType,
+              category: u.category,
+              surfaceM2: u.surfaceM2,
+              montant,
+              prixM2: Math.round((montant / u.surfaceM2) * 100) / 100,
+              source: 'ANNONCE_PUBLIEE',
+              listingId: u.id,
+            },
+          });
+        }
       }
       await tx.notification.create({
         data: {
@@ -731,10 +779,11 @@ export class ListingsService {
         data: {
           listingId: l.id,
           event,
+          transactionType: l.transactionType,
           commune: l.commune,
           propertyType: l.propertyType,
           surfaceM2: l.surfaceM2,
-          loyerAffiche: l.loyerMensuel,
+          montantAffiche: l.loyerMensuel ?? l.prixVente ?? 0,
           joursExposition,
         },
       })
@@ -747,18 +796,27 @@ export class ListingsService {
     return p?.watermarkedKey ? this.storage.publicUrl(p.watermarkedKey) : null;
   }
 
+  private auM2(montant: number | null, surface: number): number | null {
+    if (montant == null || surface <= 0) return null;
+    return Math.round((montant / surface) * 100) / 100;
+  }
+
   private toSummary(l: PrismaListing & { photos: ListingPhoto[] }): ListingSummary {
     return {
       id: l.id,
       titre: l.titre,
+      transactionType: l.transactionType,
       type: l.propertyType,
+      categorie: l.category,
       commune: l.commune,
       quartier: l.quartier,
       surfaceM2: l.surfaceM2,
       nombrePieces: l.nombrePieces,
       meuble: l.meuble,
       loyerMensuel: l.loyerMensuel,
-      loyerM2: Math.round((l.loyerMensuel / l.surfaceM2) * 100) / 100,
+      loyerM2: this.auM2(l.loyerMensuel, l.surfaceM2),
+      prixVente: l.prixVente,
+      prixVenteM2: this.auM2(l.prixVente, l.surfaceM2),
       status: l.status as ListingStatus,
       verificationLevel: l.verificationLevel as VerificationLevel,
       zoneNonDesservie: l.zoneNonDesservie,
@@ -777,8 +835,14 @@ export class ListingsService {
       geo: l.latitude != null && l.longitude != null ? { lat: l.latitude, lng: l.longitude } : null,
       avanceDemandee: l.avanceDemandee,
       cautionDemandee: l.cautionDemandee,
-      avanceMois: Math.round((l.avanceDemandee / l.loyerMensuel) * 10) / 10,
-      cautionMois: Math.round((l.cautionDemandee / l.loyerMensuel) * 10) / 10,
+      avanceMois:
+        l.loyerMensuel && l.avanceDemandee != null
+          ? Math.round((l.avanceDemandee / l.loyerMensuel) * 10) / 10
+          : null,
+      cautionMois:
+        l.loyerMensuel && l.cautionDemandee != null
+          ? Math.round((l.cautionDemandee / l.loyerMensuel) * 10) / 10
+          : null,
       indivision: l.indivision,
       rattachements: this.rattachementsOf(l),
       photos: l.photos.map((p) => ({

@@ -88,15 +88,38 @@ enum OrganisationRole {
   @@schema("public")
 }
 
+enum TransactionType {
+  LOCATION
+  VENTE
+
+  @@schema("public")
+}
+
+enum PropertyCategory {
+  HABITATION
+  TERRAIN
+  COMMERCE
+
+  @@schema("public")
+}
+
 enum PropertyType {
   STUDIO
   DEUX_PIECES
   TROIS_PIECES
   QUATRE_PIECES
   CINQ_PIECES_PLUS
+  APPARTEMENT
   VILLA_BASSE
   DUPLEX
+  MAISON
+  COUR_COMMUNE
   CHAMBRE_COLOCATION
+  TERRAIN_NU
+  TERRAIN_AGRICOLE
+  MAGASIN
+  LOCAL_COMMERCIAL
+  ENTREPOT
 
   @@schema("public")
 }
@@ -263,9 +286,10 @@ enum NotificationStatus {
   @@schema("public")
 }
 
-enum RentSampleSource {
+enum MarketSampleSource {
   ANNONCE_PUBLIEE
   BAIL_CONCLU
+  VENTE_CONCLUE
 
   @@schema("public")
 }
@@ -433,7 +457,9 @@ model Listing {
 
   titre        String
   description  String
+  transactionType TransactionType  @default(LOCATION)
   propertyType PropertyType
+  category     PropertyCategory @default(HABITATION)
   commune      Commune
   quartier     String
   adresseDeclaree String     // lot / rue / repères — obligatoire, surtout en zone non desservie
@@ -441,13 +467,16 @@ model Listing {
   latitude     Float?
   longitude    Float?
 
-  surfaceM2      Int
-  nombrePieces   Int
+  surfaceM2      Int      // habitable pour un logement, au sol pour un terrain / local
+  nombrePieces   Int?     // null pour un terrain ou un local non découpé
   meuble         Boolean  @default(false)
 
-  loyerMensuel    Int
-  avanceDemandee  Int
-  cautionDemandee Int
+  // Location : renseignés pour transactionType = LOCATION.
+  loyerMensuel    Int?
+  avanceDemandee  Int?
+  cautionDemandee Int?
+  // Vente : renseigné pour transactionType = VENTE.
+  prixVente       Int?
 
   // Rattachement du bien à une adresse réelle (anti double-location). Au moins un
   // identifiant est exigé — SAUF si `zoneNonDesservie` : les quartiers en extension
@@ -482,7 +511,9 @@ model Listing {
 
   @@index([status, commune])
   @@index([commune, propertyType])
+  @@index([transactionType, category, commune])
   @@index([loyerMensuel])
+  @@index([prixVente])
   @@index([ownerId])
   @@index([compteurCie])
   @@index([compteurSodeci])
@@ -794,20 +825,47 @@ model GuaranteeFundEntry {
 // Baromètre des loyers
 // ──────────────────────────────────────────────────────────────────────────────
 
-model RentSample {
-  id           String          @id @default(uuid()) @db.Uuid
-  commune      Commune
-  quartier     String?
-  propertyType PropertyType
-  surfaceM2    Int
-  loyerMensuel Int
-  prixM2       Float
-  source       RentSampleSource
-  listingId    String?         @db.Uuid
-  sampledAt    DateTime        @default(now())
+// Point de données de marché : un loyer (LOCATION) ou un prix (VENTE) observé sur
+// une annonce publiée ou une transaction conclue. Alimente le baromètre.
+model MarketSample {
+  id              String             @id @default(uuid()) @db.Uuid
+  transactionType TransactionType    @default(LOCATION)
+  commune         Commune
+  quartier        String?
+  propertyType    PropertyType
+  category        PropertyCategory   @default(HABITATION)
+  surfaceM2       Int
+  // Montant de référence : loyer mensuel (LOCATION) ou prix de vente (VENTE), en FCFA.
+  montant         Int
+  // Montant rapporté au m² (montant / surfaceM2).
+  prixM2          Float
+  source          MarketSampleSource
+  listingId       String?            @db.Uuid
+  sampledAt       DateTime           @default(now())
 
-  @@index([commune, propertyType])
+  @@index([transactionType, category, commune, propertyType])
   @@index([sampledAt])
+  @@schema("public")
+}
+
+// Agrégat du baromètre, recalculé chaque nuit à partir de MarketSample.
+// Une ligne par (transaction, commune, catégorie, type) au-dessus du seuil.
+model BarometreAgregat {
+  id              String           @id @default(uuid()) @db.Uuid
+  transactionType TransactionType
+  commune         Commune
+  category        PropertyCategory
+  propertyType    PropertyType
+  echantillon     Int
+  prixM2Median    Float
+  prixM2Moyen     Float
+  montantMedian   Int
+  montantMin      Int
+  montantMax      Int
+  calculeLe       DateTime         @default(now())
+
+  @@unique([transactionType, commune, category, propertyType], map: "BarometreAgregat_cle_unique")
+  @@index([transactionType, commune], map: "BarometreAgregat_tx_commune_idx")
   @@schema("public")
 }
 
@@ -855,15 +913,16 @@ model Notification {
 // ══════════════════════════════════════════════════════════════════════════════
 
 model SearchEvent {
-  id           BigInt   @id @default(autoincrement())
-  sessionHash  String   // hash rotatif quotidien, non ré-identifiable
-  commune      Commune?
-  propertyType PropertyType?
-  budgetCible  Int?
-  criteria     Json
-  resultCount  Int
-  heureLocale  Int      // 0-23, heure d'Abidjan
-  createdAt    DateTime @default(now())
+  id              BigInt           @id @default(autoincrement())
+  sessionHash     String           // hash rotatif quotidien, non ré-identifiable
+  transactionType TransactionType?
+  commune         Commune?
+  propertyType    PropertyType?
+  budgetCible     Int?
+  criteria        Json
+  resultCount     Int
+  heureLocale     Int              // 0-23, heure d'Abidjan
+  createdAt       DateTime         @default(now())
 
   @@index([commune, createdAt])
   @@map("search_event")
@@ -871,16 +930,17 @@ model SearchEvent {
 }
 
 model ListingLifecycleEvent {
-  id           BigInt   @id @default(autoincrement())
-  listingId    String   @db.Uuid
-  listing      Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
-  event        String   // PUBLIEE | VUE | RESERVEE | LOUEE | RETIREE
-  commune      Commune
-  propertyType PropertyType
-  surfaceM2    Int
-  loyerAffiche Int
+  id              BigInt          @id @default(autoincrement())
+  listingId       String          @db.Uuid
+  listing         Listing         @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  event           String          // PUBLIEE | VUE | RESERVEE | LOUEE | RETIREE
+  transactionType TransactionType @default(LOCATION)
+  commune         Commune
+  propertyType    PropertyType
+  surfaceM2       Int
+  montantAffiche  Int             // loyer mensuel (LOCATION) ou prix de vente (VENTE)
   joursExposition Int?
-  createdAt    DateTime @default(now())
+  createdAt       DateTime        @default(now())
 
   @@index([event, createdAt])
   @@map("listing_lifecycle_event")

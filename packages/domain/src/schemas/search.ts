@@ -1,16 +1,24 @@
 import { z } from 'zod';
-import { RENT_MAX, RENT_MIN } from '../constants.js';
-import { Commune, PropertyType } from '../enums.js';
+import { RENT_MAX, RENT_MIN, SALE_PRICE_MAX } from '../constants.js';
+import { Commune, PropertyCategory, PropertyType, TransactionType } from '../enums.js';
 import { listingSummarySchema } from './listing.js';
 
 /** Critères de recherche d'annonces publiées. */
 export const searchListingsSchema = z.object({
-  /** Budget cible mensuel (FCFA). La recherche renvoie exact + approchant (± 10 %). */
+  /** Location ou vente. Absent = les deux. */
+  transactionType: z.nativeEnum(TransactionType).optional(),
+  /** Famille de bien (habitation, terrain, commerce). */
+  categorie: z.nativeEnum(PropertyCategory).optional(),
+  /** Budget cible mensuel de location (FCFA). Renvoie exact + approchant (± 10 %). */
   budget: z.coerce.number().int().positive().optional(),
+  /** Prix de vente maximum (FCFA) — pour une recherche de bien à acheter. */
+  prixMax: z.coerce.number().int().positive().max(SALE_PRICE_MAX).optional(),
+  /** Prix de vente minimum (FCFA). */
+  prixMin: z.coerce.number().int().positive().max(SALE_PRICE_MAX).optional(),
   commune: z.nativeEnum(Commune).optional(),
   quartier: z.string().trim().min(2).max(80).optional(),
   type: z.nativeEnum(PropertyType).optional(),
-  nombrePiecesMin: z.coerce.number().int().min(1).max(20).optional(),
+  nombrePiecesMin: z.coerce.number().int().min(1).max(50).optional(),
   meuble: z.coerce.boolean().optional(),
   surfaceMin: z.coerce.number().int().positive().optional(),
   tri: z.enum(['RECENT', 'PRIX_ASC', 'PRIX_DESC']).default('RECENT'),
@@ -22,7 +30,11 @@ export type SearchListingsInput = z.infer<typeof searchListingsSchema>;
 /** Filtres réutilisables (sans pagination ni tri) — pour l'assistant et les recherches sauvegardées. */
 export const searchCriteriaSchema = searchListingsSchema
   .pick({
+    transactionType: true,
+    categorie: true,
     budget: true,
+    prixMax: true,
+    prixMin: true,
     commune: true,
     quartier: true,
     type: true,

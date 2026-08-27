@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { Commune, PropertyType } from '@prisma/client';
+import type { Commune, PropertyType, TransactionType } from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { HashingService } from '../common/crypto/hashing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export interface SearchEventInput {
   criteria: Prisma.InputJsonValue;
+  transactionType?: TransactionType | null;
   commune?: Commune | null;
   propertyType?: PropertyType | null;
   budgetCible?: number | null;
@@ -42,6 +43,7 @@ export class AnalyticsService {
       .create({
         data: {
           sessionHash: this.sessionHash(ctx),
+          transactionType: input.transactionType ?? null,
           commune: input.commune ?? null,
           propertyType: input.propertyType ?? null,
           budgetCible: input.budgetCible ?? null,

@@ -1,10 +1,30 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 /** DTO Swagger — la validation réelle passe par les schémas zod de @monbail/domain. */
+const PROPERTY_TYPES = [
+  'STUDIO',
+  'DEUX_PIECES',
+  'TROIS_PIECES',
+  'QUATRE_PIECES',
+  'CINQ_PIECES_PLUS',
+  'APPARTEMENT',
+  'VILLA_BASSE',
+  'DUPLEX',
+  'MAISON',
+  'COUR_COMMUNE',
+  'CHAMBRE_COLOCATION',
+  'TERRAIN_NU',
+  'TERRAIN_AGRICOLE',
+  'MAGASIN',
+  'LOCAL_COMMERCIAL',
+  'ENTREPOT',
+];
+
 export class CreateListingDto {
   @ApiProperty() titre!: string;
   @ApiProperty() description!: string;
-  @ApiProperty({ enum: ['STUDIO', 'DEUX_PIECES', 'TROIS_PIECES', 'QUATRE_PIECES', 'CINQ_PIECES_PLUS', 'VILLA_BASSE', 'DUPLEX', 'CHAMBRE_COLOCATION'] })
+  @ApiProperty({ enum: ['LOCATION', 'VENTE'] }) transactionType!: string;
+  @ApiProperty({ enum: PROPERTY_TYPES })
   type!: string;
   @ApiProperty() commune!: string;
   @ApiProperty() quartier!: string;
@@ -13,11 +33,13 @@ export class CreateListingDto {
   @ApiProperty({ type: 'object', properties: { lat: { type: 'number' }, lng: { type: 'number' } } })
   geo!: { lat: number; lng: number };
   @ApiProperty() surfaceM2!: number;
-  @ApiProperty() nombrePieces!: number;
-  @ApiProperty() meuble!: boolean;
-  @ApiProperty() loyerMensuel!: number;
-  @ApiProperty() avanceDemandee!: number;
-  @ApiProperty() cautionDemandee!: number;
+  @ApiPropertyOptional({ description: 'Requis pour un logement, sans objet pour un terrain.' })
+  nombrePieces?: number;
+  @ApiPropertyOptional({ description: 'Location d’un logement uniquement.' }) meuble?: boolean;
+  @ApiPropertyOptional({ description: 'Location : loyer mensuel (FCFA).' }) loyerMensuel?: number;
+  @ApiPropertyOptional({ description: 'Location : avance demandée (FCFA).' }) avanceDemandee?: number;
+  @ApiPropertyOptional({ description: 'Location : caution demandée (FCFA).' }) cautionDemandee?: number;
+  @ApiPropertyOptional({ description: 'Vente : prix de vente (FCFA).' }) prixVente?: number;
   @ApiProperty() indivision!: boolean;
   @ApiPropertyOptional() compteurCie?: string;
   @ApiPropertyOptional() compteurSodeci?: string;
@@ -35,6 +57,7 @@ export class UpdateListingDto {
   @ApiPropertyOptional() loyerMensuel?: number;
   @ApiPropertyOptional() avanceDemandee?: number;
   @ApiPropertyOptional() cautionDemandee?: number;
+  @ApiPropertyOptional() prixVente?: number;
 }
 
 export class ListingModerationDto {

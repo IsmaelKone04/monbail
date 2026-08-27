@@ -69,6 +69,11 @@ export const envSchema = z.object({
   SMS_PROVIDER: z.enum(['console', 'twilio', 'orange']).default('console'),
   FRAUD_REVIEW_THRESHOLD: z.coerce.number().int().default(70),
   BAROMETER_MIN_SAMPLE: z.coerce.number().int().positive().default(5),
+  // Recalcul quotidien de l'agrégat du baromètre (cron à 3 h). Désactivable en test.
+  BAROMETER_REFRESH_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
 
   // Alertes des recherches sauvegardées : balayage périodique toutes les 5 min.
   SAVED_SEARCH_ALERTS_ENABLED: z

@@ -114,15 +114,48 @@ export const ListingStatus = {
 } as const;
 export type ListingStatus = (typeof ListingStatus)[keyof typeof ListingStatus];
 
+/**
+ * Nature de la transaction proposée sur une annonce.
+ * Une annonce = une seule transaction ; un bien proposé à la fois à la location et
+ * à la vente donne lieu à deux annonces distinctes.
+ */
+export const TransactionType = {
+  LOCATION: 'LOCATION',
+  VENTE: 'VENTE',
+} as const;
+export type TransactionType = (typeof TransactionType)[keyof typeof TransactionType];
+
+/**
+ * Grande famille de bien. Détermine les règles de saisie (pièces, meublé,
+ * surface) et la segmentation du baromètre.
+ */
+export const PropertyCategory = {
+  HABITATION: 'HABITATION',
+  TERRAIN: 'TERRAIN',
+  COMMERCE: 'COMMERCE',
+} as const;
+export type PropertyCategory = (typeof PropertyCategory)[keyof typeof PropertyCategory];
+
 export const PropertyType = {
+  // Habitation
   STUDIO: 'STUDIO',
   DEUX_PIECES: 'DEUX_PIECES',
   TROIS_PIECES: 'TROIS_PIECES',
   QUATRE_PIECES: 'QUATRE_PIECES',
   CINQ_PIECES_PLUS: 'CINQ_PIECES_PLUS',
+  APPARTEMENT: 'APPARTEMENT',
   VILLA_BASSE: 'VILLA_BASSE',
   DUPLEX: 'DUPLEX',
+  MAISON: 'MAISON',
+  COUR_COMMUNE: 'COUR_COMMUNE',
   CHAMBRE_COLOCATION: 'CHAMBRE_COLOCATION',
+  // Terrain
+  TERRAIN_NU: 'TERRAIN_NU',
+  TERRAIN_AGRICOLE: 'TERRAIN_AGRICOLE',
+  // Commerce
+  MAGASIN: 'MAGASIN',
+  LOCAL_COMMERCIAL: 'LOCAL_COMMERCIAL',
+  ENTREPOT: 'ENTREPOT',
 } as const;
 export type PropertyType = (typeof PropertyType)[keyof typeof PropertyType];
 

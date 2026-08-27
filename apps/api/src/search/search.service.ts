@@ -62,14 +62,20 @@ export class SearchService {
 
   async assistantBudget(input: BudgetAssistantInput, ctx: Ctx): Promise<BudgetAssistantResult> {
     const fourchette = budgetRange(input.budget);
-    const where = this.listings.publicWhere({ ...input, budget: input.budget }, 'plafond');
+    // L'assistant budget raisonne sur la location résidentielle mensuelle.
+    const where = this.listings.publicWhere(
+      { ...input, budget: input.budget, transactionType: 'LOCATION' },
+      'plafond',
+    );
     const summaries = await this.listings.publicSummaries(where, {
       take: BUDGET_ASSISTANT_MAX_RESULTS * 4,
       orderBy: { loyerMensuel: 'desc' },
     });
 
     const { correspondancesExactes, correspondancesApprochantes } = repartirParBudget(
-      summaries.map((s) => ({ ...s, loyer: s.loyerMensuel })),
+      summaries
+        .filter((s) => s.loyerMensuel != null)
+        .map((s) => ({ ...s, loyer: s.loyerMensuel as number })),
       input.budget,
     );
     const strip = (l: ListingSummary & { loyer: number }): ListingSummary => {
@@ -87,7 +93,8 @@ export class SearchService {
 
     this.analytics.recordSearchEvent(
       {
-        criteria: this.criteriaJson(input),
+        criteria: this.criteriaJson({ ...input, transactionType: 'LOCATION' }),
+        transactionType: 'LOCATION',
         commune: input.commune ?? null,
         propertyType: input.type ?? null,
         budgetCible: input.budget,
@@ -102,19 +109,19 @@ export class SearchService {
   // ── Assistant solvabilité (règle du tiers + colocation) ────────────────────
 
   async soutenabilite(input: AffordabilityInput, ctx: Ctx): Promise<AffordabilityResult> {
-    const sampleWhere: Prisma.RentSampleWhereInput = {};
+    const sampleWhere: Prisma.MarketSampleWhereInput = { transactionType: 'LOCATION' };
     if (input.commune) sampleWhere.commune = input.commune;
     if (input.type) sampleWhere.propertyType = input.type;
 
-    const echantillon = await this.prisma.rentSample.findMany({
+    const echantillon = await this.prisma.marketSample.findMany({
       where: sampleWhere,
-      select: { loyerMensuel: true },
-      orderBy: { loyerMensuel: 'asc' },
+      select: { montant: true },
+      orderBy: { montant: 'asc' },
       take: 500,
     });
     const median =
       echantillon.length >= MEDIAN_MIN_SAMPLE
-        ? echantillon[Math.floor((echantillon.length - 1) / 2)]!.loyerMensuel
+        ? echantillon[Math.floor((echantillon.length - 1) / 2)]!.montant
         : 0;
 
     const conseil = conseilSolvabilite({
@@ -124,7 +131,12 @@ export class SearchService {
 
     const exemples = await this.listings.publicSummaries(
       this.listings.publicWhere(
-        { commune: input.commune, type: input.type, budget: conseil.loyerSoutenableSeul },
+        {
+          transactionType: 'LOCATION',
+          commune: input.commune,
+          type: input.type,
+          budget: conseil.loyerSoutenableSeul,
+        },
         conseil.loyerSoutenableSeul > 0 ? 'plafond' : 'ignore',
       ),
       { take: 6, orderBy: { loyerMensuel: 'desc' } },
@@ -133,6 +145,7 @@ export class SearchService {
     this.analytics.recordSearchEvent(
       {
         criteria: { revenuMensuel: input.revenuMensuel, commune: input.commune ?? null, type: input.type ?? null },
+        transactionType: 'LOCATION',
         commune: input.commune ?? null,
         propertyType: input.type ?? null,
         budgetCible: conseil.loyerSoutenableSeul,

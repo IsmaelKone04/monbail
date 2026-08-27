@@ -1,7 +1,12 @@
 import Link from 'next/link';
 import type { ListingSummary } from '@monbail/domain';
 import { Badge } from '@/components/ui';
-import { COMMUNE_LABEL, PROPERTY_TYPE_LABEL, VERIF_LABEL, formatXOF } from '@/lib/labels';
+import {
+  COMMUNE_LABEL,
+  PROPERTY_TYPE_LABEL,
+  VERIF_LABEL,
+  montantAnnonce,
+} from '@/lib/labels';
 
 export function ListingCard({ listing }: { listing: ListingSummary }) {
   return (
@@ -23,6 +28,13 @@ export function ListingCard({ listing }: { listing: ListingSummary }) {
             Photos en cours de préparation
           </div>
         )}
+        <span
+          className={`absolute right-2 top-2 rounded px-1.5 py-0.5 text-[11px] font-semibold text-white ${
+            listing.transactionType === 'VENTE' ? 'bg-brand-dark/90' : 'bg-slate-700/85'
+          }`}
+        >
+          {listing.transactionType === 'VENTE' ? 'À vendre' : 'À louer'}
+        </span>
         {listing.zoneNonDesservie && (
           <span className="absolute left-2 top-2 rounded bg-amber-500/90 px-1.5 py-0.5 text-[11px] font-medium text-white">
             Zone non desservie
@@ -37,11 +49,12 @@ export function ListingCard({ listing }: { listing: ListingSummary }) {
           {PROPERTY_TYPE_LABEL[listing.type]} · {COMMUNE_LABEL[listing.commune]} — {listing.quartier}
         </p>
         <p className="text-xs text-slate-500">
-          {listing.surfaceM2} m² · {listing.nombrePieces} pièce(s)
+          {listing.surfaceM2} m²
+          {listing.nombrePieces ? ` · ${listing.nombrePieces} pièce(s)` : ''}
           {listing.meuble ? ' · meublé' : ''}
         </p>
         <div className="flex items-center justify-between pt-1">
-          <span className="font-bold text-brand-dark">{formatXOF(listing.loyerMensuel)}/mois</span>
+          <span className="font-bold text-brand-dark">{montantAnnonce(listing)}</span>
           <Badge tone={listing.verificationLevel === 'NON_VERIFIE' ? 'neutral' : 'success'}>
             {VERIF_LABEL[listing.verificationLevel]}
           </Badge>

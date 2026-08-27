@@ -20,6 +20,7 @@ import { OrganisationsModule } from './organisations/organisations.module.js';
 import { ListingsModule } from './listings/listings.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { SearchModule } from './search/search.module.js';
+import { BarometreModule } from './barometre/barometre.module.js';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { SearchModule } from './search/search.module.js';
     ListingsModule,
     NotificationsModule,
     SearchModule,
+    BarometreModule,
   ],
   controllers: [AppController],
   providers: [

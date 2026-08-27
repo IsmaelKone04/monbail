@@ -388,6 +388,88 @@ données ; `schemas/search` : bornes budget assistant, coercition query-string,
 recherches sauvegardées, résumé de critères) + 11 (api — dont défaut
 `SAVED_SEARCH_ALERTS_ENABLED`). E2E `docker compose` (voir plus bas).
 
-**Prochaine étape** : jalon M4 — baromètre des loyers (agrégat prix moyen au m²
-par commune / quartier / type, échantillon minimal, vue matérialisée + endpoint
-public et écran web).
+**Prochaine étape** : jalon M4 — marché élargi + baromètre.
+
+---
+
+## 2026-08-27 — Jalon M4 : marché élargi (location/vente, terrain, commerce) + baromètre
+
+**Objet** — Le modèle ne gérait que la **location résidentielle**. Ismaël a rappelé
+le périmètre réel du marché ivoirien : location **et** vente de terrains/parcelles,
+location de logements meublés (jamais l'achat « meublé »), vente/achat/location de
+maisons « en tout genre » y compris **cours communes**, location et vente de
+**magasins**. M4 étend le catalogue et la nature des transactions, puis livre le
+baromètre segmenté en conséquence.
+
+**Arbitrages**
+
+- **Une annonce = une transaction** (`LOCATION` | `VENTE`). Un bien proposé aux deux
+  donne deux annonces. La « location-vente » (bail avec option d'achat) est
+  explicitement repoussée aux évolutions futures (cahier des charges § 19) car elle
+  impacte aussi la machine à états du séquestre.
+- **Catalogue à deux niveaux** : `PropertyType` étendu (appartement, maison, cour
+  commune, terrain nu/agricole, magasin, local commercial, entrepôt) + `PropertyCategory`
+  (`HABITATION` / `TERRAIN` / `COMMERCE`) stockée sur l'annonce pour l'indexation et
+  la segmentation du baromètre. Règles de saisie par catégorie
+  (`packages/domain/catalogue.ts`) : pièces requises ou non, meublé applicable ou non,
+  bornes de surface.
+- **Champs financiers conditionnels** : `loyerMensuel` / `avanceDemandee` /
+  `cautionDemandee` deviennent nullables (location) ; `prixVente` ajouté (vente).
+  `meuble` refusé hors location d'un logement (« jamais l'achat de maison meublée »).
+  `referenceFonciere` obligatoire pour une vente.
+- **Plafonds loi n°2019-576** appliqués uniquement `LOCATION` + `HABITATION`. Décision
+  d'Ismaël : sur le **bail commercial**, avance et caution sont **libres, seulement
+  déclarées** (le plafond vise le bail d'habitation).
+- **`RentSample` → `MarketSample`** (renommage + `transactionType`, `category`,
+  `montant`) : un seul modèle pour loyers et prix, pré-requis d'un baromètre segmenté.
+- **Baromètre = agrégat matérialisé** (`BarometreAgregat`) recalculé par `@Cron`
+  quotidien (`BAROMETER_REFRESH_ENABLED`), + recalcul à la volée si la table est vide,
+  + `POST /barometre/recalculer` (admin). Médiane/moyenne calculées en SQL
+  (`percentile_cont`). Seuil d'exposition `BAROMETER_MIN_SAMPLE` (défaut 5).
+- **Séquestre de vente hors périmètre M4** : une annonce `VENTE` se publie, se
+  cherche, se discute ; l'escrow spécifique (arrhes + acte notarié) est cadré au M5.
+
+**Livré — API**
+
+- `POST /listings` accepte `transactionType`, `prixVente`, types élargis ; validation
+  zod `superRefine` (surface selon catégorie, pièces, meublé, cohérence
+  location/vente, plafonds légaux ciblés). `category` dérivée à l'écriture.
+- Recherche `/listings` : filtres `transactionType`, `categorie`, `prixMin`/`prixMax` ;
+  tri prix sur `prixVente` en mode vente. Assistant budget et solvabilité restent
+  cantonnés à la location (mensualité).
+- `GET /barometre` (public) — synthèse par commune + détail par type
+  (loyer|prix au m² médian/moyen, fourchette, échantillon). `POST /barometre/recalculer`
+  (admin).
+- Data Lake : `search_event` et `listing_lifecycle_event` gagnent `transactionType` ;
+  `MarketSample` alimenté à la publication pour location **et** vente.
+
+**Livré — Web**
+
+- Formulaire d'annonce : bascule Location/Vente, sélecteur de type groupé par
+  catégorie, champs conditionnels (prix de vente vs loyer/avance/caution), meublé et
+  pièces masqués quand hors sujet, aides de plafond adaptées au bail commercial.
+- `/annonces` : onglets Tout / Location / Vente, filtre « Prix maximum » en mode
+  vente, badge « À vendre / À louer » sur les cartes. Détail d'annonce : bloc prix de
+  vente (avec rappel notaire/titre) vs bloc loyer, prix au m².
+- `/barometre` (nouveau, public) : onglets location/vente, filtre commune, tableau de
+  synthèse par commune + tableau détaillé par type. Lien dans l'en-tête.
+- `/compte/annonces`, `/admin/annonces` : transaction et montant adaptés.
+
+**Schéma / migrations** — `20260830090000_m4_marche_elargi` (enums `TransactionType`,
+`PropertyCategory` ; `PropertyType` étendu ; `RentSampleSource` → `MarketSampleSource` ;
+`Listing` : `transactionType`, `category`, `prixVente`, colonnes location nullables ;
+`RentSample` → `MarketSample` + colonnes ; `analytics` : `transactionType`,
+`loyerAffiche` → `montantAffiche`). `20260830093000_m4_barometre` (`BarometreAgregat`).
+
+**Seed** — 8 annonces de démonstration couvrant les cas (studio meublé, 2 pièces, 3
+pièces, villa non desservie, cour commune, villa à vendre, terrain à vendre, magasin
+en location) + historique de marché synthétique (~90 `MarketSample`) pour que le
+baromètre soit lisible dès le premier lancement + recherche sauvegardée de type vente.
+
+**Tests** — 78 domain (dont `catalogue` : familles, règles, meublé, plafonds ;
+`barometre` : médiane/moyenne/agrégat sous et au-dessus du seuil ; `schemas/listing` :
+vente terrain/maison, bail commercial, meublé refusé) + 12 api (dont défaut
+`BAROMETER_REFRESH_ENABLED`). E2E `docker compose` M4 (voir plus bas).
+
+**Prochaine étape** : jalon M5 — séquestre + simulateur Mobile Money (initiation /
+webhook / statut / remboursement ; `analytics.transaction_outcome`).

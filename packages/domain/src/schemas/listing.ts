@@ -1,21 +1,25 @@
 import { z } from 'zod';
 import {
-  LEGAL,
   LISTING_PHOTO_MAX,
   LISTING_PHOTO_MIN,
   RENT_MAX,
   RENT_MIN,
-  SURFACE_MAX,
-  SURFACE_MIN,
+  SALE_PRICE_MAX,
+  SALE_PRICE_MIN,
+  TERRAIN_SURFACE_MAX,
 } from '../constants.js';
+import { meubleApplicable, plafondsLegauxApplicables, regleDeType } from '../catalogue.js';
 import {
   Commune,
   ListingReportMotif,
   ListingStatus,
+  PropertyCategory,
   PropertyType,
   RattachementType,
+  TransactionType,
   VerificationLevel,
 } from '../enums.js';
+import { verifierAvanceCaution } from '../legal.js';
 import { geoPoint } from './common.js';
 
 /**
@@ -33,6 +37,8 @@ export const identifiantBien = z
 const listingCore = z.object({
   titre: z.string().trim().min(8, 'Titre trop court').max(120),
   description: z.string().trim().min(20, 'Décrivez le bien en quelques phrases').max(4000),
+  /** Location ou vente. Une annonce ne porte que sur une transaction. */
+  transactionType: z.nativeEnum(TransactionType),
   type: z.nativeEnum(PropertyType),
   commune: z.nativeEnum(Commune),
   quartier: z.string().trim().min(2).max(80),
@@ -40,12 +46,17 @@ const listingCore = z.object({
   adresseDeclaree: z.string().trim().min(5, 'Adresse trop imprécise').max(200),
   reperes: z.string().trim().max(240).optional(),
   geo: geoPoint,
-  surfaceM2: z.number().int().min(SURFACE_MIN).max(SURFACE_MAX),
-  nombrePieces: z.number().int().min(1).max(20),
+  /** Surface : habitable pour un logement, au sol pour un terrain ou un local. */
+  surfaceM2: z.number().int().min(1).max(TERRAIN_SURFACE_MAX),
+  /** Nombre de pièces — requis pour un logement, sans objet pour un terrain. */
+  nombrePieces: z.number().int().min(1).max(50).optional(),
   meuble: z.boolean().default(false),
-  loyerMensuel: z.number().int().min(RENT_MIN).max(RENT_MAX),
-  avanceDemandee: z.number().int().nonnegative(),
-  cautionDemandee: z.number().int().nonnegative(),
+  // ── Location ────────────────────────────────────────────────────────────────
+  loyerMensuel: z.number().int().min(RENT_MIN).max(RENT_MAX).optional(),
+  avanceDemandee: z.number().int().nonnegative().optional(),
+  cautionDemandee: z.number().int().nonnegative().optional(),
+  // ── Vente ───────────────────────────────────────────────────────────────────
+  prixVente: z.number().int().min(SALE_PRICE_MIN).max(SALE_PRICE_MAX).optional(),
   /** Bien détenu en indivision successorale ? Déclaration obligatoire (source de litiges). */
   indivision: z.boolean().default(false),
 
@@ -71,30 +82,128 @@ const listingCore = z.object({
     .max(LISTING_PHOTO_MAX, `${LISTING_PHOTO_MAX} photos maximum`),
 });
 
-export const createListingSchema = listingCore
-  .refine(
-    (v) => v.avanceDemandee <= v.loyerMensuel * LEGAL.MAX_AVANCE_MOIS + v.loyerMensuel * 0.005,
-    {
-      message: `L'avance ne peut pas dépasser ${LEGAL.MAX_AVANCE_MOIS} mois de loyer (loi n°2019-576)`,
-      path: ['avanceDemandee'],
-    },
-  )
-  .refine(
-    (v) => v.cautionDemandee <= v.loyerMensuel * LEGAL.MAX_CAUTION_MOIS + v.loyerMensuel * 0.005,
-    {
-      message: `La caution ne peut pas dépasser ${LEGAL.MAX_CAUTION_MOIS} mois de loyer (loi n°2019-576)`,
-      path: ['cautionDemandee'],
-    },
-  )
-  .refine(
-    (v) =>
-      v.zoneNonDesservie || Boolean(v.compteurCie ?? v.compteurSodeci ?? v.referenceFonciere),
-    {
+export const createListingSchema = listingCore.superRefine((v, ctx) => {
+  const regle = regleDeType(v.type);
+
+  // ── Surface cohérente avec la famille de bien ──────────────────────────────
+  if (v.surfaceM2 < regle.surfaceMin || v.surfaceM2 > regle.surfaceMax) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['surfaceM2'],
+      message: `Surface attendue entre ${regle.surfaceMin} et ${regle.surfaceMax} m² pour ce type de bien.`,
+    });
+  }
+
+  // ── Nombre de pièces ──────────────────────────────────────────────────────
+  if (regle.piecesRequises && (v.nombrePieces === undefined || v.nombrePieces === null)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['nombrePieces'],
+      message: 'Indiquez le nombre de pièces.',
+    });
+  }
+
+  // ── Meublé : location d'un logement uniquement ─────────────────────────────
+  if (v.meuble && !meubleApplicable(v.transactionType, v.type)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['meuble'],
+      message: 'Le meublé ne s’applique qu’à la location d’un logement.',
+    });
+  }
+
+  if (v.transactionType === TransactionType.LOCATION) {
+    // ── Champs financiers de location ───────────────────────────────────────
+    if (v.loyerMensuel === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['loyerMensuel'],
+        message: 'Indiquez le loyer mensuel.',
+      });
+    }
+    if (v.avanceDemandee === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['avanceDemandee'],
+        message: 'Indiquez l’avance demandée (0 si aucune).',
+      });
+    }
+    if (v.cautionDemandee === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['cautionDemandee'],
+        message: 'Indiquez la caution demandée (0 si aucune).',
+      });
+    }
+    if (v.prixVente !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['prixVente'],
+        message: 'Une annonce de location ne comporte pas de prix de vente.',
+      });
+    }
+    // ── Plafonds loi n°2019-576 : bail d'habitation seulement ───────────────
+    if (
+      plafondsLegauxApplicables(v.transactionType, v.type) &&
+      v.loyerMensuel !== undefined &&
+      v.avanceDemandee !== undefined &&
+      v.cautionDemandee !== undefined
+    ) {
+      const legal = verifierAvanceCaution({
+        loyerMensuel: v.loyerMensuel,
+        avance: v.avanceDemandee,
+        caution: v.cautionDemandee,
+      });
+      if (!legal.conforme) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['avanceDemandee'],
+          message: legal.violations.join(' '),
+        });
+      }
+    }
+  } else {
+    // ── Vente ──────────────────────────────────────────────────────────────
+    if (v.prixVente === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['prixVente'],
+        message: 'Indiquez le prix de vente.',
+      });
+    }
+    for (const champ of ['loyerMensuel', 'avanceDemandee', 'cautionDemandee'] as const) {
+      if (v[champ] !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [champ],
+          message: 'Une annonce de vente ne comporte pas de loyer, d’avance ni de caution.',
+        });
+      }
+    }
+    // Vendre un bien exige une preuve foncière (ACD, lettre d'attribution, titre).
+    if (!v.referenceFonciere) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['referenceFonciere'],
+        message:
+          'Une référence foncière (ACD, lettre d’attribution, titre foncier) est obligatoire pour une vente.',
+      });
+    }
+  }
+
+  // ── Rattachement du bien à une adresse réelle (anti double-annonce) ────────
+  if (
+    !v.zoneNonDesservie &&
+    !(v.compteurCie ?? v.compteurSodeci ?? v.referenceFonciere)
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['compteurCie'],
       message:
         'Indiquez au moins un rattachement (compteur CIE, compteur SODECI ou référence foncière), ou cochez « quartier non desservi ».',
-      path: ['compteurCie'],
-    },
-  );
+    });
+  }
+});
 export type CreateListingInput = z.infer<typeof createListingSchema>;
 
 export const updateListingSchema = z
@@ -107,6 +216,7 @@ export const updateListingSchema = z
     loyerMensuel: z.number().int().min(RENT_MIN).max(RENT_MAX).optional(),
     avanceDemandee: z.number().int().nonnegative().optional(),
     cautionDemandee: z.number().int().nonnegative().optional(),
+    prixVente: z.number().int().min(SALE_PRICE_MIN).max(SALE_PRICE_MAX).optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), {
     message: 'Aucune modification fournie',
@@ -151,14 +261,23 @@ const proprietaireResume = z.object({
 export const listingSummarySchema = z.object({
   id: z.string().uuid(),
   titre: z.string(),
+  transactionType: z.nativeEnum(TransactionType),
   type: z.nativeEnum(PropertyType),
+  categorie: z.nativeEnum(PropertyCategory),
   commune: z.nativeEnum(Commune),
   quartier: z.string(),
   surfaceM2: z.number(),
-  nombrePieces: z.number(),
+  /** `null` pour un terrain ou un local sans découpage en pièces. */
+  nombrePieces: z.number().nullable(),
   meuble: z.boolean(),
-  loyerMensuel: z.number(),
-  loyerM2: z.number(),
+  /** Loyer mensuel (FCFA) — `null` pour une annonce de vente. */
+  loyerMensuel: z.number().nullable(),
+  /** Loyer au m² (FCFA) — `null` pour une annonce de vente. */
+  loyerM2: z.number().nullable(),
+  /** Prix de vente (FCFA) — `null` pour une annonce de location. */
+  prixVente: z.number().nullable(),
+  /** Prix de vente au m² (FCFA) — `null` pour une annonce de location. */
+  prixVenteM2: z.number().nullable(),
   status: z.nativeEnum(ListingStatus),
   verificationLevel: z.nativeEnum(VerificationLevel),
   zoneNonDesservie: z.boolean(),
@@ -173,10 +292,10 @@ export const listingSchema = listingSummarySchema.extend({
   adresseDeclaree: z.string(),
   reperes: z.string().nullable(),
   geo: geoPoint.nullable(),
-  avanceDemandee: z.number(),
-  cautionDemandee: z.number(),
-  avanceMois: z.number(),
-  cautionMois: z.number(),
+  avanceDemandee: z.number().nullable(),
+  cautionDemandee: z.number().nullable(),
+  avanceMois: z.number().nullable(),
+  cautionMois: z.number().nullable(),
   indivision: z.boolean(),
   /** Quels rattachements sont au dossier (valeurs masquées côté public). */
   rattachements: z.array(z.nativeEnum(RattachementType)),
@@ -206,9 +325,12 @@ export type ListingModerationView = z.infer<typeof listingModerationViewSchema>;
 export const listingModerationRowSchema = z.object({
   id: z.string().uuid(),
   titre: z.string(),
+  transactionType: z.nativeEnum(TransactionType),
+  type: z.nativeEnum(PropertyType),
   commune: z.nativeEnum(Commune),
   quartier: z.string(),
-  loyerMensuel: z.number(),
+  /** Loyer mensuel (FCFA) pour une location, prix de vente (FCFA) pour une vente. */
+  montant: z.number(),
   proprietaireNom: z.string(),
   proprietaireKyc: z.string(),
   zoneNonDesservie: z.boolean(),

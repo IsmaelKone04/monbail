@@ -4,7 +4,12 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LEGAL, updateListingSchema, type MyListing } from '@monbail/domain';
+import {
+  LEGAL,
+  plafondsLegauxApplicables,
+  updateListingSchema,
+  type MyListing,
+} from '@monbail/domain';
 import { RequireAuth } from '@/components/require-auth';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { formatXOF } from '@/lib/labels';
@@ -29,6 +34,7 @@ function ModifierInner() {
     loyerMensuel: '',
     avanceDemandee: '',
     cautionDemandee: '',
+    prixVente: '',
   });
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,9 +46,10 @@ function ModifierInner() {
       description: listing.description,
       reperes: listing.reperes ?? '',
       adresseDeclaree: listing.adresseDeclaree,
-      loyerMensuel: String(listing.loyerMensuel),
-      avanceDemandee: String(listing.avanceDemandee),
-      cautionDemandee: String(listing.cautionDemandee),
+      loyerMensuel: listing.loyerMensuel != null ? String(listing.loyerMensuel) : '',
+      avanceDemandee: listing.avanceDemandee != null ? String(listing.avanceDemandee) : '',
+      cautionDemandee: listing.cautionDemandee != null ? String(listing.cautionDemandee) : '',
+      prixVente: listing.prixVente != null ? String(listing.prixVente) : '',
     });
   }, [listing]);
 
@@ -69,6 +76,8 @@ function ModifierInner() {
     );
   }
 
+  const isLocation = listing.transactionType === 'LOCATION';
+  const plafondsOk = plafondsLegauxApplicables(listing.transactionType, listing.type);
   const plafond = (Number(form.loyerMensuel) || 0) * LEGAL.MAX_AVANCE_MOIS;
 
   async function submit(e: React.FormEvent): Promise<void> {
@@ -79,9 +88,13 @@ function ModifierInner() {
       description: form.description,
       reperes: form.reperes || null,
       adresseDeclaree: form.adresseDeclaree,
-      loyerMensuel: Number(form.loyerMensuel),
-      avanceDemandee: Number(form.avanceDemandee),
-      cautionDemandee: Number(form.cautionDemandee),
+      ...(isLocation
+        ? {
+            loyerMensuel: Number(form.loyerMensuel),
+            avanceDemandee: Number(form.avanceDemandee),
+            cautionDemandee: Number(form.cautionDemandee),
+          }
+        : { prixVente: Number(form.prixVente) }),
     };
     const parsed = updateListingSchema.safeParse(payload);
     if (!parsed.success) {
@@ -141,17 +154,25 @@ function ModifierInner() {
           </Field>
         </Card>
 
-        <Card className="grid gap-3 sm:grid-cols-3">
-          <Field label="Loyer (FCFA)">
-            <Input type="number" value={form.loyerMensuel} onChange={(e) => upd('loyerMensuel', e.target.value)} />
-          </Field>
-          <Field label="Avance (FCFA)" hint={`Max ${formatXOF(plafond)}`}>
-            <Input type="number" value={form.avanceDemandee} onChange={(e) => upd('avanceDemandee', e.target.value)} />
-          </Field>
-          <Field label="Caution (FCFA)" hint={`Max ${formatXOF(plafond)}`}>
-            <Input type="number" value={form.cautionDemandee} onChange={(e) => upd('cautionDemandee', e.target.value)} />
-          </Field>
-        </Card>
+        {isLocation ? (
+          <Card className="grid gap-3 sm:grid-cols-3">
+            <Field label="Loyer (FCFA)">
+              <Input type="number" value={form.loyerMensuel} onChange={(e) => upd('loyerMensuel', e.target.value)} />
+            </Field>
+            <Field label="Avance (FCFA)" hint={plafondsOk ? `Max ${formatXOF(plafond)}` : 'Montant libre'}>
+              <Input type="number" value={form.avanceDemandee} onChange={(e) => upd('avanceDemandee', e.target.value)} />
+            </Field>
+            <Field label="Caution (FCFA)" hint={plafondsOk ? `Max ${formatXOF(plafond)}` : 'Montant libre'}>
+              <Input type="number" value={form.cautionDemandee} onChange={(e) => upd('cautionDemandee', e.target.value)} />
+            </Field>
+          </Card>
+        ) : (
+          <Card>
+            <Field label="Prix de vente (FCFA)">
+              <Input type="number" value={form.prixVente} onChange={(e) => upd('prixVente', e.target.value)} />
+            </Field>
+          </Card>
+        )}
 
         <Button type="submit" loading={busy}>
           Enregistrer

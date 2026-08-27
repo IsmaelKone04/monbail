@@ -31,6 +31,9 @@ export function SiteHeader() {
           <Link href="/assistant-budget" className="font-medium text-slate-600 hover:text-brand">
             Assistant budget
           </Link>
+          <Link href="/barometre" className="font-medium text-slate-600 hover:text-brand">
+            Baromètre
+          </Link>
 
           {status === 'loading' && <span className="text-slate-400">…</span>}
 
