@@ -346,14 +346,41 @@ iOS (après Android) ; intégration réelle des API Mobile Money (simulateur fon
 au MVP, connecteurs prêts) ; scoring crédit avancé pour le paiement fractionné
 (règles simples au départ).
 
-## 17. Décisions à valider par Ismaël
+## 17. Décisions validées (2026-08-27)
 
-1. Bascule vers un **monorepo pnpm/Turborepo** avec `apps/` + `packages/` (au lieu de
-   `/backend` `/frontend` `/docker`).
-2. Ajout d'un **client mobile natif React Native (Expo)** au périmètre.
-3. Modèle économique : **frais de déblocage précoce + commission séquestre + gestion
-   locative** comme socle anti-contournement (plutôt qu'une commission unique).
+Ismaël a délégué les arbitrages et donné le feu vert au développement. Sont
+**verrouillés** :
+
+1. **Monorepo pnpm/Turborepo** (`apps/` + `packages/`) — remplace `/backend` `/frontend`
+   `/docker`.
+2. **Client mobile natif React Native (Expo)** au périmètre, livré après le socle web.
+3. **Modèle économique anti-contournement** : frais de déblocage précoce + commission
+   séquestre à la source + gestion locative récurrente + monbail Score portable.
 4. **Caution systématiquement séquestrée par monbail** toute la durée du bail.
-5. Principe du **réseau d'agents vérificateurs salariés** (coût opérationnel réel).
-6. Périmètre exact du **MVP livrable en une passe** : confirmer que P1–P8 + baromètre
-   + chat sont dans le premier lot, P9–P17 en itérations suivantes.
+5. **Réseau d'agents vérificateurs salariés** (affectation aléatoire, double contrôle).
+6. **Backend NestJS** + Prisma + PostgreSQL + Redis + BullMQ ; temps réel Socket.IO +
+   adapter Redis ; stockage S3-compatible (MinIO local) ; paiement via interface
+   `PrestatairePaiement` + simulateur Mobile Money fonctionnel ; déploiement VPS unique
+   via `docker-compose`.
+7. **MVP livré en tranches verticales** M0→M7, un commit local par jalon ; P1–P8 +
+   baromètre + chat dans le premier lot, P9–P17 en itérations suivantes.
+
+## 18. Souveraineté des données & évolution IA *(note `question.txt`)*
+
+Dès le MVP, la base isole deux espaces **physiquement séparés** (multiSchema Prisma) :
+
+| Schéma      | Contenu                                | Données personnelles |
+| ----------- | -------------------------------------- | -------------------- |
+| `public`    | Métier (comptes, annonces, séquestres) | Oui                  |
+| `analytics` | Data Lake append-only                  | **Non** — identifiants hachés et salés |
+
+Le schéma `analytics` capte : recherches (`search_event`), cycle de vie des annonces
+(`listing_lifecycle_event`), issues réelles de transactions au séquestre
+(`transaction_outcome`), signaux de fraude corrélés (`fraud_signal`). Écriture
+**asynchrone** (BullMQ), hors du chemin critique des requêtes.
+
+Cible (hors périmètre MVP, dépend du volume) : moteur de prix dynamique, appariement
+intelligent, anti-fraude prédictif ; puis valorisation B2B (banques/assurances) et
+publique (urbanisme, lien avec le simulateur de trafic d'Abidjan). Le pipeline
+d'entraînement ne lira **que** `analytics`. Détail complet :
+[SOUVERAINETE-DONNEES.md](./SOUVERAINETE-DONNEES.md).

@@ -5,10 +5,13 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **phase de cadrage métier**. Le code n'a pas encore été généré.
-> La logique métier et l'architecture fonctionnelle sont en cours de validation —
-> voir [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
-> [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md) et [docs/RAPPORT.md](docs/RAPPORT.md).
+> État d'avancement : **jalon M0 — fondations**. Arbitrages techniques validés,
+> monorepo initialisé, socle API NestJS (config, Prisma, Redis, health) + schéma de
+> données complet + squelette web Next.js + infra Docker (`docker-compose.yml`).
+> Suite : M1 Auth/KYC. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
+> [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
+> [docs/SOUVERAINETE-DONNEES.md](docs/SOUVERAINETE-DONNEES.md).
 
 ---
 
@@ -105,7 +108,16 @@ empiler des sources de valeur dont la sortie de plateforme fait perdre le béné
 - **Détection comportementale du contournement** + sanctions graduées (perte de badge,
   déclassement, suspension, perte de la garantie).
 
-## Stack technique *(proposée — en attente de validation)*
+## Souveraineté des données & IA
+
+Dès le MVP, la base isole un schéma PostgreSQL **`analytics`** séparé, *append-only* et
+**sans donnée personnelle** (identifiants hachés et salés), alimenté de façon
+asynchrone. Il constitue le socle d'un futur moteur de prix dynamique, d'appariement
+intelligent et d'anti-fraude prédictif — sans jamais exposer les données nominatives
+au pipeline d'entraînement. Détail :
+[docs/SOUVERAINETE-DONNEES.md](docs/SOUVERAINETE-DONNEES.md).
+
+## Stack technique *(validée — jalon M0)*
 
 | Couche | Choix | Justification courte |
 |---|---|---|
@@ -120,14 +132,48 @@ empiler des sources de valeur dont la sortie de plateforme fait perdre le béné
 
 ## Installation & lancement local
 
-> À venir — sera renseigné à l'issue du scaffolding initial (jalon M0). Objectif :
+### Tout-en-conteneurs (recommandé)
 
 ```bash
 git clone <url>
 cd monbail
-cp .env.example .env      # renseigner les clés locales
-docker compose up --build # PostgreSQL, Redis, MinIO, API, Web
+cp .env.example .env         # les valeurs par défaut suffisent en local
+docker compose up --build    # PostgreSQL, Redis, MinIO, API, Web
 ```
+
+- Web : http://localhost:3000
+- API : http://localhost:3001/api — doc Swagger : http://localhost:3001/api/docs
+- Santé API : http://localhost:3001/api/health
+- Console MinIO : http://localhost:9001
+
+Les migrations Prisma sont appliquées automatiquement au démarrage du conteneur `api`.
+Pour injecter les données de démonstration (comptes + annonces types) :
+
+```bash
+docker compose exec api pnpm db:seed
+```
+
+### Développement hors conteneur
+
+Prérequis : Node ≥ 20, pnpm ≥ 9, une base PostgreSQL et un Redis accessibles.
+
+```bash
+pnpm install
+pnpm --filter @monbail/domain build
+docker compose up -d postgres redis minio   # ou vos propres services
+cp .env.example .env                          # ajuster DATABASE_URL / REDIS_HOST
+pnpm --filter @monbail/api db:migrate
+pnpm --filter @monbail/api db:seed
+pnpm dev                                       # api + web en watch (Turborepo)
+```
+
+### Comptes de démonstration (après `db:seed`)
+
+| Rôle | Téléphone | Mot de passe |
+|---|---|---|
+| Admin | `+2250700000000` | `monbail123` |
+| Propriétaire | `+2250101010101` | `monbail123` |
+| Locataire | `+2250202020202` | `monbail123` |
 
 ## Documentation
 

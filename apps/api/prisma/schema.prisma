@@ -1,0 +1,883 @@
+// monbail — schéma de données
+// Deux espaces logiques :
+//   - "public"    : données opérationnelles (nominatives, chiffrées au repos côté disque VPS)
+//   - "analytics" : Data Lake append-only, SANS PII, pour le futur entraînement IA
+//     (voir docs/SOUVERAINETE-DONNEES.md). Les identifiants y sont pseudonymisés (hash).
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["public", "analytics"]
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Enums
+// ──────────────────────────────────────────────────────────────────────────────
+
+enum UserRole {
+  LOCATAIRE
+  PROPRIETAIRE
+  GESTIONNAIRE
+  ADMIN
+
+  @@schema("public")
+}
+
+enum KycStatus {
+  NON_VERIFIE
+  EN_COURS
+  VERIFIE
+  REJETE
+  SUSPENDU
+
+  @@schema("public")
+}
+
+enum KycDocumentType {
+  CNI_RECTO
+  CNI_VERSO
+  PASSEPORT
+  SELFIE
+  TITRE_PROPRIETE
+  ATTESTATION_VILLAGEOISE
+  MANDAT_GESTION
+  RCCM
+  AGREMENT
+  CARTE_PRO
+  ATTESTATION_FISCALE
+
+  @@schema("public")
+}
+
+enum KycDocumentStatus {
+  EN_ATTENTE
+  VALIDE
+  REJETE
+
+  @@schema("public")
+}
+
+enum MobileMoneyOperator {
+  ORANGE
+  MTN
+  MOOV
+  WAVE
+
+  @@schema("public")
+}
+
+enum OrganisationStatus {
+  EN_ATTENTE
+  AGREEE
+  SUSPENDUE
+  REJETEE
+
+  @@schema("public")
+}
+
+enum OrganisationRole {
+  PROPRIETAIRE_ORG
+  AGENT
+  COMPTABLE
+
+  @@schema("public")
+}
+
+enum PropertyType {
+  STUDIO
+  DEUX_PIECES
+  TROIS_PIECES
+  QUATRE_PIECES
+  CINQ_PIECES_PLUS
+  VILLA_BASSE
+  DUPLEX
+  CHAMBRE_COLOCATION
+
+  @@schema("public")
+}
+
+enum Commune {
+  COCODY
+  YOPOUGON
+  MARCORY
+  KOUMASSI
+  TREICHVILLE
+  ABOBO
+  ADJAME
+  PLATEAU
+  PORT_BOUET
+  ATTECOUBE
+  BINGERVILLE
+  SONGON
+  ANYAMA
+
+  @@schema("public")
+}
+
+enum ListingStatus {
+  BROUILLON
+  EN_MODERATION
+  PUBLIEE
+  RESERVEE
+  LOUEE
+  LIBEREE
+  SUSPENDUE
+  REJETEE
+  EN_LITIGE
+
+  @@schema("public")
+}
+
+enum VerificationLevel {
+  NON_VERIFIE
+  DOCUMENTS_VERIFIES
+  PROPRIETE_VERIFIEE_SUR_PLACE
+  MANDAT_AGENCE_VERIFIE
+
+  @@schema("public")
+}
+
+enum VisitOutcome {
+  PLANIFIEE
+  CONFORME
+  NON_CONFORME
+  BIEN_INTROUVABLE
+  PROPRIETAIRE_ABSENT
+  ANNULEE
+
+  @@schema("public")
+}
+
+enum ListingReportMotif {
+  BIEN_EN_LITIGE
+  PHOTOS_VOLEES
+  DEJA_LOUE
+  FAUX_PROPRIETAIRE
+  PRIX_ABUSIF
+  COORDONNEES_DANS_ANNONCE
+  AUTRE
+
+  @@schema("public")
+}
+
+enum ReportStatus {
+  OUVERT
+  EN_EXAMEN
+  FONDE
+  NON_FONDE
+
+  @@schema("public")
+}
+
+enum EscrowState {
+  INITIEE
+  PAIEMENT_EN_ATTENTE
+  FONDS_SECURISES
+  AVANCE_LIBEREE
+  BAIL_ACTIF
+  REMBOURSEMENT_LOCATAIRE
+  LITIGE
+  CLOTUREE
+
+  @@schema("public")
+}
+
+enum PaymentPurpose {
+  DEBLOCAGE_CONTACT
+  SEQUESTRE_AVANCE_CAUTION
+  LOYER_MENSUEL
+  REMBOURSEMENT
+  FRAIS_SERVICE
+
+  @@schema("public")
+}
+
+enum PaymentStatus {
+  INITIE
+  EN_ATTENTE
+  REUSSI
+  ECHOUE
+  ANNULE
+  REMBOURSE
+
+  @@schema("public")
+}
+
+enum DepositState {
+  DETENUE
+  RESTITUEE_LOCATAIRE
+  VERSEE_PROPRIETAIRE
+  PARTAGEE
+  EN_LITIGE
+
+  @@schema("public")
+}
+
+enum DisputeStatus {
+  OUVERT
+  INSTRUCTION
+  TRANCHE
+  CLOS
+
+  @@schema("public")
+}
+
+enum DisputeDecision {
+  LIBERER_PROPRIETAIRE
+  REMBOURSER_LOCATAIRE
+  PARTAGE
+
+  @@schema("public")
+}
+
+enum GuaranteeFundEntryType {
+  DOTATION
+  PRELEVEMENT_COMMISSION
+  INDEMNISATION_VICTIME
+  RECOUVREMENT
+
+  @@schema("public")
+}
+
+enum NotificationChannel {
+  PUSH
+  SMS
+  WHATSAPP
+  EMAIL
+  IN_APP
+
+  @@schema("public")
+}
+
+enum NotificationStatus {
+  EN_FILE
+  ENVOYEE
+  ECHOUEE
+  LUE
+
+  @@schema("public")
+}
+
+enum RentSampleSource {
+  ANNONCE_PUBLIEE
+  BAIL_CONCLU
+
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Comptes & identité
+// ──────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  phone        String    @unique // format +225XXXXXXXXXX
+  passwordHash String
+  fullName     String
+  email        String?   @unique
+  role         UserRole  @default(LOCATAIRE)
+  kycStatus    KycStatus @default(NON_VERIFIE)
+
+  // Réputation portable (voir monbail Score). Null tant que non calculé.
+  monbailScore Int?
+  scoreUpdatedAt DateTime?
+
+  isSuspended     Boolean   @default(false)
+  suspensionReason String?
+  lastSeenAt      DateTime?
+
+  // Empreintes anti-multicompte (hashées).
+  deviceFingerprint String?
+  signupIpHash      String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  refreshTokens      RefreshToken[]
+  kycDocuments       KycDocument[]        @relation("KycOwner")
+  kycReviews         KycDocument[]        @relation("KycReviewer")
+  mobileMoneyAccounts MobileMoneyAccount[]
+  organisationMemberships OrganisationMember[]
+  ownedOrganisations Organisation[]      @relation("OrgOwner")
+  listings           Listing[]           @relation("ListingOwner")
+  moderatedListings  ListingModeration[]
+  verificationVisits VerificationVisit[]  @relation("VisitAgent")
+  savedSearches      SavedSearch[]
+  contactUnlocks     ContactUnlock[]
+  conversationsAsLocataire Conversation[] @relation("ConvLocataire")
+  conversationsAsProprietaire Conversation[] @relation("ConvProprietaire")
+  messages           Message[]
+  escrowsAsLocataire EscrowTransaction[]  @relation("EscrowLocataire")
+  escrowsAsProprietaire EscrowTransaction[] @relation("EscrowProprietaire")
+  escrowEvents       EscrowEvent[]
+  disputesOpened     Dispute[]           @relation("DisputeOpener")
+  disputesArbitrated Dispute[]           @relation("DisputeArbitre")
+  listingReports     ListingReport[]
+  auditLogs          AuditLog[]
+  notifications      Notification[]
+
+  @@index([role])
+  @@index([kycStatus])
+  @@schema("public")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  userAgent String?
+  ipHash    String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@schema("public")
+}
+
+model KycDocument {
+  id            String            @id @default(uuid()) @db.Uuid
+  userId        String            @db.Uuid
+  user          User              @relation("KycOwner", fields: [userId], references: [id], onDelete: Cascade)
+  type          KycDocumentType
+  storageKey    String
+  status        KycDocumentStatus @default(EN_ATTENTE)
+  rejectionReason String?
+  reviewedById  String?           @db.Uuid
+  reviewedBy    User?             @relation("KycReviewer", fields: [reviewedById], references: [id])
+  reviewedAt    DateTime?
+  createdAt     DateTime          @default(now())
+
+  @@index([userId])
+  @@index([status])
+  @@schema("public")
+}
+
+model MobileMoneyAccount {
+  id          String              @id @default(uuid()) @db.Uuid
+  userId      String              @db.Uuid
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  operator    MobileMoneyOperator
+  phone       String
+  accountName String              // nom nominatif renvoyé par l'opérateur
+  verifiedAt  DateTime?
+  createdAt   DateTime            @default(now())
+
+  @@unique([operator, phone])
+  @@index([userId])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Organisations / agences agréées
+// ──────────────────────────────────────────────────────────────────────────────
+
+model Organisation {
+  id             String             @id @default(uuid()) @db.Uuid
+  raisonSociale  String
+  rccm           String             @unique
+  numeroAgrement String             @unique
+  status         OrganisationStatus @default(EN_ATTENTE)
+  ownerId        String             @db.Uuid
+  owner          User               @relation("OrgOwner", fields: [ownerId], references: [id])
+  documents      OrganisationDocument[]
+  members        OrganisationMember[]
+  listings       Listing[]
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  @@schema("public")
+}
+
+model OrganisationDocument {
+  id             String        @id @default(uuid()) @db.Uuid
+  organisationId String        @db.Uuid
+  organisation   Organisation  @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  type           KycDocumentType
+  storageKey     String
+  createdAt      DateTime      @default(now())
+
+  @@index([organisationId])
+  @@schema("public")
+}
+
+model OrganisationMember {
+  id             String           @id @default(uuid()) @db.Uuid
+  organisationId String           @db.Uuid
+  organisation   Organisation     @relation(fields: [organisationId], references: [id], onDelete: Cascade)
+  userId         String           @db.Uuid
+  user           User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role           OrganisationRole @default(AGENT)
+  createdAt      DateTime         @default(now())
+
+  @@unique([organisationId, userId])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Annonces
+// ──────────────────────────────────────────────────────────────────────────────
+
+model Listing {
+  id           String        @id @default(uuid()) @db.Uuid
+  ownerId      String        @db.Uuid
+  owner        User          @relation("ListingOwner", fields: [ownerId], references: [id])
+  organisationId String?     @db.Uuid
+  organisation Organisation?  @relation(fields: [organisationId], references: [id])
+
+  titre        String
+  description  String
+  propertyType PropertyType
+  commune      Commune
+  quartier     String
+  reperes      String?       // repères d'adressage informel ("après la pharmacie X")
+  latitude     Float?
+  longitude    Float?
+
+  surfaceM2      Int
+  nombrePieces   Int
+  meuble         Boolean  @default(false)
+
+  loyerMensuel    Int
+  avanceDemandee  Int
+  cautionDemandee Int
+
+  // Clé d'unicité physique du bien : numéro de compteur CIE (électricité) ou SODECI (eau).
+  // Empêche la double publication du même logement par deux comptes.
+  numeroCompteur String  @unique
+  indivision     Boolean @default(false)
+
+  status            ListingStatus     @default(BROUILLON)
+  verificationLevel VerificationLevel @default(NON_VERIFIE)
+
+  publishedAt DateTime?
+  rentedAt    DateTime?
+  releasedAt  DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  photos        ListingPhoto[]
+  moderations   ListingModeration[]
+  reports       ListingReport[]
+  visits        VerificationVisit[]
+  contactUnlocks ContactUnlock[]
+  conversations Conversation[]
+  escrows       EscrowTransaction[]
+  lifecycleEvents ListingLifecycleEvent[]
+
+  @@index([status, commune])
+  @@index([commune, propertyType])
+  @@index([loyerMensuel])
+  @@index([ownerId])
+  @@schema("public")
+}
+
+model ListingPhoto {
+  id             String   @id @default(uuid()) @db.Uuid
+  listingId      String   @db.Uuid
+  listing        Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  storageKey     String   // original privé
+  watermarkedKey String?  // version filigranée servie publiquement
+  phash          String?  // hash perceptuel — détection de photos volées / réutilisées
+  ordre          Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@index([listingId])
+  @@index([phash])
+  @@schema("public")
+}
+
+model ListingModeration {
+  id          String        @id @default(uuid()) @db.Uuid
+  listingId   String        @db.Uuid
+  listing     Listing       @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  moderatorId String        @db.Uuid
+  moderator   User          @relation(fields: [moderatorId], references: [id])
+  approuve    Boolean
+  note        String?
+  createdAt   DateTime      @default(now())
+
+  @@index([listingId])
+  @@schema("public")
+}
+
+model ListingReport {
+  id         String             @id @default(uuid()) @db.Uuid
+  listingId  String             @db.Uuid
+  listing    Listing            @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  reporterId String             @db.Uuid
+  reporter   User               @relation(fields: [reporterId], references: [id])
+  motif      ListingReportMotif
+  details    String?
+  status     ReportStatus       @default(OUVERT)
+  createdAt  DateTime           @default(now())
+
+  @@index([listingId])
+  @@index([status])
+  @@schema("public")
+}
+
+model VerificationVisit {
+  id          String       @id @default(uuid()) @db.Uuid
+  listingId   String       @db.Uuid
+  listing     Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  agentId     String       @db.Uuid
+  agent       User         @relation("VisitAgent", fields: [agentId], references: [id])
+  scheduledAt DateTime
+  completedAt DateTime?
+  outcome     VisitOutcome @default(PLANIFIEE)
+  gpsLat      Float?
+  gpsLng      Float?
+  photos      String[]     // storageKeys des photos géotaguées prises sur place
+  notes       String?
+  createdAt   DateTime     @default(now())
+
+  @@index([listingId])
+  @@index([agentId])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Recherche
+// ──────────────────────────────────────────────────────────────────────────────
+
+model SavedSearch {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  criteria     Json
+  alertEnabled Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Mise en relation payante (déblocage contact)
+// ──────────────────────────────────────────────────────────────────────────────
+
+model ContactUnlock {
+  id         String   @id @default(uuid()) @db.Uuid
+  listingId  String   @db.Uuid
+  listing    Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  locataireId String  @db.Uuid
+  locataire  User     @relation(fields: [locataireId], references: [id])
+  paymentId  String?  @unique @db.Uuid
+  payment    Payment? @relation(fields: [paymentId], references: [id])
+  createdAt  DateTime @default(now())
+
+  @@unique([listingId, locataireId])
+  @@index([locataireId])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Messagerie interne
+// ──────────────────────────────────────────────────────────────────────────────
+
+model Conversation {
+  id             String    @id @default(uuid()) @db.Uuid
+  listingId      String    @db.Uuid
+  listing        Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  locataireId    String    @db.Uuid
+  locataire      User      @relation("ConvLocataire", fields: [locataireId], references: [id])
+  proprietaireId String    @db.Uuid
+  proprietaire   User      @relation("ConvProprietaire", fields: [proprietaireId], references: [id])
+  contactDebloque Boolean  @default(false)
+  lastMessageAt  DateTime?
+  createdAt      DateTime  @default(now())
+
+  messages Message[]
+  escrows  EscrowTransaction[]
+
+  @@unique([listingId, locataireId])
+  @@index([proprietaireId])
+  @@schema("public")
+}
+
+model Message {
+  id             String       @id @default(uuid()) @db.Uuid
+  conversationId String       @db.Uuid
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String       @db.Uuid
+  sender         User         @relation(fields: [senderId], references: [id])
+  body           String       // texte original (conservé pour la modération / preuve)
+  bodyMasked     String       // texte servi au destinataire (coordonnées masquées)
+  suspect        Boolean      @default(false)
+  avertissementArnaque Boolean @default(false)
+  readAt         DateTime?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Séquestre / paiements / caution
+// ──────────────────────────────────────────────────────────────────────────────
+
+model EscrowTransaction {
+  id             String       @id @default(uuid()) @db.Uuid
+  listingId      String       @db.Uuid
+  listing        Listing      @relation(fields: [listingId], references: [id])
+  conversationId String?      @db.Uuid
+  conversation   Conversation? @relation(fields: [conversationId], references: [id])
+  locataireId    String       @db.Uuid
+  locataire      User         @relation("EscrowLocataire", fields: [locataireId], references: [id])
+  proprietaireId String       @db.Uuid
+  proprietaire   User         @relation("EscrowProprietaire", fields: [proprietaireId], references: [id])
+
+  state EscrowState @default(INITIEE)
+
+  loyerMensuel    Int
+  avance          Int
+  caution         Int
+  fraisService    Int
+  commission      Int // prélevée à la source sur l'avance
+  netProprietaire Int // avance - commission
+  currency        String @default("XOF")
+
+  // Fenêtre de rétractation locataire (heures) figée à l'ouverture.
+  retractationDeadline DateTime?
+  fondsSecurisesAt     DateTime?
+  avanceLibereeAt      DateTime?
+  clotureeAt           DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  events   EscrowEvent[]
+  payments Payment[]
+  deposit  Deposit?
+  dispute  Dispute?
+  guaranteeFundEntries GuaranteeFundEntry[]
+
+  @@index([state])
+  @@index([locataireId])
+  @@index([proprietaireId])
+  @@schema("public")
+}
+
+model EscrowEvent {
+  id        String      @id @default(uuid()) @db.Uuid
+  escrowId  String      @db.Uuid
+  escrow    EscrowTransaction @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  fromState EscrowState
+  toState   EscrowState
+  evenement String
+  actorId   String?     @db.Uuid
+  actor     User?       @relation(fields: [actorId], references: [id])
+  payload   Json?
+  createdAt DateTime    @default(now())
+
+  @@index([escrowId, createdAt])
+  @@schema("public")
+}
+
+model Payment {
+  id           String         @id @default(uuid()) @db.Uuid
+  escrowId     String?        @db.Uuid
+  escrow       EscrowTransaction? @relation(fields: [escrowId], references: [id])
+  purpose      PaymentPurpose
+  provider     String         // "simulator" | "cinetpay" | "bizao"
+  providerRef  String?        @unique
+  operator     MobileMoneyOperator?
+  payerPhone   String?
+  amount       Int
+  currency     String         @default("XOF")
+  status       PaymentStatus  @default(INITIE)
+  initiatedAt  DateTime       @default(now())
+  settledAt    DateTime?
+  failureReason String?
+  rawWebhook   Json?
+
+  contactUnlock ContactUnlock?
+
+  @@index([escrowId])
+  @@index([status])
+  @@schema("public")
+}
+
+model Deposit {
+  id          String       @id @default(uuid()) @db.Uuid
+  escrowId    String       @unique @db.Uuid
+  escrow      EscrowTransaction @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  montant     Int
+  currency    String       @default("XOF")
+  state       DepositState @default(DETENUE)
+  heldSince   DateTime     @default(now())
+  releasedAt  DateTime?
+  partLocataire Int?
+  partProprietaire Int?
+  note        String?
+
+  @@schema("public")
+}
+
+model Dispute {
+  id          String          @id @default(uuid()) @db.Uuid
+  escrowId    String          @unique @db.Uuid
+  escrow      EscrowTransaction @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  openedById  String          @db.Uuid
+  openedBy    User            @relation("DisputeOpener", fields: [openedById], references: [id])
+  motif       String
+  description String
+  status      DisputeStatus   @default(OUVERT)
+  arbitreId   String?         @db.Uuid
+  arbitre     User?           @relation("DisputeArbitre", fields: [arbitreId], references: [id])
+  decision    DisputeDecision?
+  partProprietaire Int?
+  motivation  String?
+  resolvedAt  DateTime?
+  createdAt   DateTime        @default(now())
+
+  @@schema("public")
+}
+
+model GuaranteeFundEntry {
+  id        String                 @id @default(uuid()) @db.Uuid
+  escrowId  String?                @db.Uuid
+  escrow    EscrowTransaction?     @relation(fields: [escrowId], references: [id])
+  type      GuaranteeFundEntryType
+  montant   Int // signé : négatif = sortie
+  motif     String
+  createdAt DateTime               @default(now())
+
+  @@index([type])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Baromètre des loyers
+// ──────────────────────────────────────────────────────────────────────────────
+
+model RentSample {
+  id           String          @id @default(uuid()) @db.Uuid
+  commune      Commune
+  quartier     String?
+  propertyType PropertyType
+  surfaceM2    Int
+  loyerMensuel Int
+  prixM2       Float
+  source       RentSampleSource
+  listingId    String?         @db.Uuid
+  sampledAt    DateTime        @default(now())
+
+  @@index([commune, propertyType])
+  @@index([sampledAt])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Journalisation & notifications
+// ──────────────────────────────────────────────────────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actor      User?    @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  ipHash     String?
+  userAgent  String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@schema("public")
+}
+
+model Notification {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @db.Uuid
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel   NotificationChannel
+  template  String
+  payload   Json
+  status    NotificationStatus  @default(EN_FILE)
+  sentAt    DateTime?
+  createdAt DateTime            @default(now())
+
+  @@index([userId, status])
+  @@schema("public")
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// SCHÉMA analytics — Data Lake, append-only, AUCUNE donnée personnelle
+// Voir docs/SOUVERAINETE-DONNEES.md
+// ══════════════════════════════════════════════════════════════════════════════
+
+model SearchEvent {
+  id           BigInt   @id @default(autoincrement())
+  sessionHash  String   // hash rotatif quotidien, non ré-identifiable
+  commune      Commune?
+  propertyType PropertyType?
+  budgetCible  Int?
+  criteria     Json
+  resultCount  Int
+  heureLocale  Int      // 0-23, heure d'Abidjan
+  createdAt    DateTime @default(now())
+
+  @@index([commune, createdAt])
+  @@map("search_event")
+  @@schema("analytics")
+}
+
+model ListingLifecycleEvent {
+  id           BigInt   @id @default(autoincrement())
+  listingId    String   @db.Uuid
+  listing      Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  event        String   // PUBLIEE | VUE | RESERVEE | LOUEE | RETIREE
+  commune      Commune
+  propertyType PropertyType
+  surfaceM2    Int
+  loyerAffiche Int
+  joursExposition Int?
+  createdAt    DateTime @default(now())
+
+  @@index([event, createdAt])
+  @@map("listing_lifecycle_event")
+  @@schema("analytics")
+}
+
+model TransactionOutcome {
+  id             BigInt   @id @default(autoincrement())
+  escrowRef      String   // hash de l'id de séquestre
+  commune        Commune
+  propertyType   PropertyType
+  surfaceM2      Int
+  loyerDemande   Int
+  loyerConclu    Int
+  ecartNegociation Int
+  joursConclusion Int
+  createdAt      DateTime @default(now())
+
+  @@index([commune, propertyType])
+  @@map("transaction_outcome")
+  @@schema("analytics")
+}
+
+model FraudSignal {
+  id           BigInt   @id @default(autoincrement())
+  ipHash       String?
+  mmAccountHash String?
+  deviceHash   String?
+  pattern      String   // ex "NUMERO_DANS_ANNONCE", "MULTICOMPTE", "AVANCE_HORS_PLATEFORME"
+  severite     Int      // 1-5
+  confirme     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([pattern, createdAt])
+  @@map("fraud_signal")
+  @@schema("analytics")
+}

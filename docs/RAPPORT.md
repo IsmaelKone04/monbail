@@ -51,3 +51,64 @@ Web), schéma Prisma initial, `.env.example`, healthchecks.
 
 **Décision stack backend** : NestJS retenu (proposé, en attente de confirmation
 explicite d'Ismaël avant `git init`).
+
+---
+
+## 2026-08-27 — Arbitrages validés + démarrage du scaffolding (M0)
+
+**Décision d'Ismaël** : « je te laisse décider les meilleures options pour le projet,
+décide la démarche la plus optimale et efficace puis on y va. » → tous les arbitrages
+proposés le 2026-08-27 sont **verrouillés** :
+
+| Sujet | Choix verrouillé |
+| --- | --- |
+| Backend | NestJS + Prisma + PostgreSQL + Redis + BullMQ |
+| Structure | Monorepo pnpm + Turborepo (`apps/*`, `packages/*`) |
+| Web | Next.js (App Router) + Tailwind, responsive PWA |
+| Mobile | React Native (Expo), additif — livré après le socle web |
+| Temps réel | Socket.IO + adapter Redis, auth JWT au handshake |
+| Stockage | S3-compatible, MinIO en local |
+| Paiement | Interface `PrestatairePaiement` + simulateur Mobile Money fonctionnel |
+| Déploiement | VPS unique, `docker-compose` = source de vérité |
+
+**Démarche** : tranches verticales, un commit local par jalon —
+M0 Fondations → M1 Auth/KYC → M2 Annonces → M3 Recherche/budget → M4 Baromètre →
+M5 Séquestre/paiement → M6 Chat → M7 Durcissement + mobile core + docs finales.
+Chaque jalon livre l'API **et** les écrans web correspondants.
+
+**Nouvelle exigence intégrée** (note `question.txt` — Souveraineté IA) :
+[docs/SOUVERAINETE-DONNEES.md](./SOUVERAINETE-DONNEES.md) créé. Dès le MVP, un schéma
+PostgreSQL `analytics` **physiquement séparé**, append-only, **sans PII** (identifiants
+hachés), alimenté de façon asynchrone (BullMQ) hors du chemin critique. 4 tables :
+`search_event`, `listing_lifecycle_event`, `transaction_outcome`, `fraud_signal`.
+Le pipeline d'entraînement IA (dynamic pricing, matchmaking, anti-fraude prédictif)
+ne lira que ce schéma. Modèles ML eux-mêmes = hors périmètre MVP.
+
+**Livré (M0, en cours)** :
+
+- `packages/domain` consolidé en package double format (ESM + CJS via `tsup`) pour être
+  consommé sans friction par l'API NestJS (CommonJS), le web et le mobile.
+- `apps/api` : squelette NestJS complet qui boote — `main.ts` (helmet, CORS, pipe de
+  validation, Swagger sur `/api/docs`, shutdown hooks), `ConfigModule` typé avec
+  validation d'environnement **zod fail-fast**, `PrismaModule`, `RedisModule` (ioredis),
+  `HealthModule` (`/api/health` vérifie Postgres + Redis, `/api/health/live` pour Docker),
+  logs structurés `nestjs-pino`.
+- `apps/api/prisma/schema.prisma` : **schéma de données complet** — 25+ modèles couvrant
+  comptes/KYC, organisations agréées, annonces + photos + modération + signalements +
+  visites de vérification, recherche sauvegardée, déblocage de contact payant, messagerie
+  masquée, séquestre (machine à états + journal d'événements append-only), paiements,
+  caution, litiges/arbitrage, fonds de garantie, baromètre, journal d'audit,
+  notifications ; + schéma `analytics` (4 tables). Seed `prisma/seed.ts` (admin +
+  propriétaire + locataire + 3 annonces types + échantillons baromètre).
+- `apps/web` : squelette Next.js (App Router, Tailwind avec palette monbail, TanStack
+  Query, sortie `standalone`), page d'accueil consommant `@monbail/domain`, route de
+  santé.
+- `docker/` : Dockerfiles multi-étapes `api` et `web`, `docker/postgres/init.sql`
+  (extensions `pg_trgm`/`unaccent` + schéma `analytics`).
+- `docker-compose.yml` maître : Postgres 16, Redis 7, MinIO (+ init bucket), API, Web —
+  avec **healthchecks** et `depends_on: condition: service_healthy` (l'API ne démarre
+  qu'une fois Postgres/Redis prêts ; le web qu'une fois l'API saine).
+- `.gitattributes` (normalisation LF), `.dockerignore`.
+
+**Reste pour clore M0** : générer la migration Prisma initiale et vérifier
+`docker compose up --build` de bout en bout (nécessite Docker en local).

@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/.expo
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+.git
+.github
+docker/volumes
+**/.env
+!.env.example
+**/.DS_Store
+*.md
+!README.md

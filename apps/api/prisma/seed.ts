@@ -1,0 +1,169 @@
+/* eslint-disable no-console */
+import { PrismaClient, type Prisma } from '@prisma/client';
+import * as argon2 from 'argon2';
+
+const prisma = new PrismaClient();
+
+const MDP_DEMO = 'monbail123';
+
+async function hash(pw: string): Promise<string> {
+  return argon2.hash(pw, { type: argon2.argon2id });
+}
+
+async function main(): Promise<void> {
+  const passwordHash = await hash(MDP_DEMO);
+
+  const admin = await prisma.user.upsert({
+    where: { phone: '+2250700000000' },
+    update: {},
+    create: {
+      phone: '+2250700000000',
+      passwordHash,
+      fullName: 'Admin monbail',
+      email: 'admin@monbail.ci',
+      role: 'ADMIN',
+      kycStatus: 'VERIFIE',
+    },
+  });
+
+  const proprietaire = await prisma.user.upsert({
+    where: { phone: '+2250101010101' },
+    update: {},
+    create: {
+      phone: '+2250101010101',
+      passwordHash,
+      fullName: 'Konan Yao',
+      role: 'PROPRIETAIRE',
+      kycStatus: 'VERIFIE',
+      monbailScore: 82,
+      scoreUpdatedAt: new Date(),
+    },
+  });
+
+  const locataire = await prisma.user.upsert({
+    where: { phone: '+2250202020202' },
+    update: {},
+    create: {
+      phone: '+2250202020202',
+      passwordHash,
+      fullName: 'Aïcha Traoré',
+      role: 'LOCATAIRE',
+      kycStatus: 'VERIFIE',
+      monbailScore: 74,
+      scoreUpdatedAt: new Date(),
+    },
+  });
+
+  await prisma.mobileMoneyAccount.upsert({
+    where: { operator_phone: { operator: 'WAVE', phone: '+2250101010101' } },
+    update: {},
+    create: {
+      userId: proprietaire.id,
+      operator: 'WAVE',
+      phone: '+2250101010101',
+      accountName: 'KONAN YAO',
+      verifiedAt: new Date(),
+    },
+  });
+
+  const annonces: Prisma.ListingCreateInput[] = [
+    {
+      owner: { connect: { id: proprietaire.id } },
+      titre: 'Studio meublé à Cocody Angré',
+      description: 'Studio propre, eau et électricité individuelles, proche du carrefour Duncan.',
+      propertyType: 'STUDIO',
+      commune: 'COCODY',
+      quartier: 'Angré 8e Tranche',
+      reperes: 'Après la pharmacie Saint-Jean, immeuble bleu à droite',
+      latitude: 5.397,
+      longitude: -3.983,
+      surfaceM2: 24,
+      nombrePieces: 1,
+      meuble: true,
+      loyerMensuel: 120_000,
+      avanceDemandee: 240_000,
+      cautionDemandee: 240_000,
+      numeroCompteur: 'CIE-COCODY-000123',
+      status: 'PUBLIEE',
+      verificationLevel: 'PROPRIETE_VERIFIEE_SUR_PLACE',
+      publishedAt: new Date(),
+    },
+    {
+      owner: { connect: { id: proprietaire.id } },
+      titre: 'Deux pièces à Yopougon Selmer',
+      description: 'Appartement 2 pièces, cour commune calme, forage disponible.',
+      propertyType: 'DEUX_PIECES',
+      commune: 'YOPOUGON',
+      quartier: 'Selmer',
+      reperes: 'Non loin de l’école EPP Selmer 2',
+      latitude: 5.345,
+      longitude: -4.09,
+      surfaceM2: 40,
+      nombrePieces: 2,
+      meuble: false,
+      loyerMensuel: 75_000,
+      avanceDemandee: 150_000,
+      cautionDemandee: 150_000,
+      numeroCompteur: 'CIE-YOP-004567',
+      status: 'PUBLIEE',
+      verificationLevel: 'DOCUMENTS_VERIFIES',
+      publishedAt: new Date(),
+    },
+    {
+      owner: { connect: { id: proprietaire.id } },
+      titre: 'Trois pièces à Marcory Résidentiel',
+      description: 'Trois pièces spacieuses, quartier résidentiel sécurisé, parking.',
+      propertyType: 'TROIS_PIECES',
+      commune: 'MARCORY',
+      quartier: 'Résidentiel',
+      latitude: 5.3,
+      longitude: -3.983,
+      surfaceM2: 65,
+      nombrePieces: 3,
+      meuble: false,
+      loyerMensuel: 180_000,
+      avanceDemandee: 360_000,
+      cautionDemandee: 360_000,
+      numeroCompteur: 'CIE-MAR-007890',
+      status: 'PUBLIEE',
+      verificationLevel: 'DOCUMENTS_VERIFIES',
+      publishedAt: new Date(),
+    },
+  ];
+
+  for (const data of annonces) {
+    const listing = await prisma.listing.upsert({
+      where: { numeroCompteur: data.numeroCompteur },
+      update: {},
+      create: data,
+    });
+    await prisma.rentSample.create({
+      data: {
+        commune: data.commune,
+        quartier: data.quartier,
+        propertyType: data.propertyType,
+        surfaceM2: data.surfaceM2,
+        loyerMensuel: data.loyerMensuel,
+        prixM2: Math.round((data.loyerMensuel / data.surfaceM2) * 100) / 100,
+        source: 'ANNONCE_PUBLIEE',
+        listingId: listing.id,
+      },
+    });
+  }
+
+  console.log('Seed terminé :');
+  console.table([
+    { role: 'ADMIN', phone: admin.phone, mdp: MDP_DEMO },
+    { role: 'PROPRIETAIRE', phone: proprietaire.phone, mdp: MDP_DEMO },
+    { role: 'LOCATAIRE', phone: locataire.phone, mdp: MDP_DEMO },
+  ]);
+}
+
+main()
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  })
+  .finally(() => {
+    void prisma.$disconnect();
+  });
