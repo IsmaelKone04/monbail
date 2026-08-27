@@ -1,0 +1,31 @@
+/** Constantes métier partagées. Devise unique : franc CFA (XOF), sans décimales. */
+
+export const CURRENCY = 'XOF' as const;
+
+/**
+ * Loi n°2019-576 du 26 juin 2019 relative au bail à usage d'habitation.
+ * Plafonds appliqués à la publication d'une annonce et dans le bail généré.
+ */
+export const LEGAL = {
+  /** Avance de loyer maximale, en nombre de mois. */
+  MAX_AVANCE_MOIS: 2,
+  /** Caution (dépôt de garantie) maximale, en nombre de mois. */
+  MAX_CAUTION_MOIS: 2,
+} as const;
+
+/** Fourchette de tolérance de l'assistant budget pour les correspondances approchantes. */
+export const BUDGET_TOLERANCE = 0.1;
+
+/** Règle du tiers : part maximale recommandée du revenu consacrée au loyer. */
+export const AFFORDABILITY_RATIO = 1 / 3;
+
+/** Taille minimale d'échantillon avant d'exposer un agrégat du baromètre. */
+export const BAROMETER_MIN_SAMPLE_DEFAULT = 5;
+
+/** Bornes de saisie d'un loyer mensuel (FCFA) — garde-fou anti-erreur de saisie. */
+export const RENT_MIN = 15_000;
+export const RENT_MAX = 5_000_000;
+
+/** Bornes de surface habitable (m²). */
+export const SURFACE_MIN = 6;
+export const SURFACE_MAX = 2_000;

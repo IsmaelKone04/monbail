@@ -1,0 +1,144 @@
+/**
+ * Énumérations métier partagées entre l'API, le web et le mobile.
+ * Les valeurs sont stables : elles sont persistées en base et exposées par l'API.
+ */
+
+export const UserRole = {
+  LOCATAIRE: 'LOCATAIRE',
+  PROPRIETAIRE: 'PROPRIETAIRE',
+  GESTIONNAIRE: 'GESTIONNAIRE',
+  ADMIN: 'ADMIN',
+} as const;
+export type UserRole = (typeof UserRole)[keyof typeof UserRole];
+
+/** Statut du parcours de vérification d'identité (KYC). */
+export const KycStatus = {
+  NON_VERIFIE: 'NON_VERIFIE',
+  EN_COURS: 'EN_COURS',
+  VERIFIE: 'VERIFIE',
+  REJETE: 'REJETE',
+  SUSPENDU: 'SUSPENDU',
+} as const;
+export type KycStatus = (typeof KycStatus)[keyof typeof KycStatus];
+
+export const KycDocumentType = {
+  CNI_RECTO: 'CNI_RECTO',
+  CNI_VERSO: 'CNI_VERSO',
+  PASSEPORT: 'PASSEPORT',
+  SELFIE: 'SELFIE',
+  TITRE_PROPRIETE: 'TITRE_PROPRIETE',
+  MANDAT_GESTION: 'MANDAT_GESTION',
+  RCCM: 'RCCM',
+  AGREMENT: 'AGREMENT',
+  CARTE_PRO: 'CARTE_PRO',
+  ATTESTATION_FISCALE: 'ATTESTATION_FISCALE',
+} as const;
+export type KycDocumentType = (typeof KycDocumentType)[keyof typeof KycDocumentType];
+
+/** Niveau de vérification affiché sur une annonce. */
+export const VerificationLevel = {
+  NON_VERIFIE: 'NON_VERIFIE',
+  DOCUMENTS_VERIFIES: 'DOCUMENTS_VERIFIES',
+  PROPRIETE_VERIFIEE_SUR_PLACE: 'PROPRIETE_VERIFIEE_SUR_PLACE',
+  MANDAT_AGENCE_VERIFIE: 'MANDAT_AGENCE_VERIFIE',
+} as const;
+export type VerificationLevel = (typeof VerificationLevel)[keyof typeof VerificationLevel];
+
+/** Cycle de vie d'une annonce. */
+export const ListingStatus = {
+  BROUILLON: 'BROUILLON',
+  EN_MODERATION: 'EN_MODERATION',
+  PUBLIEE: 'PUBLIEE',
+  RESERVEE: 'RESERVEE',
+  LOUEE: 'LOUEE',
+  LIBEREE: 'LIBEREE',
+  SUSPENDUE: 'SUSPENDUE',
+  REJETEE: 'REJETEE',
+  EN_LITIGE: 'EN_LITIGE',
+} as const;
+export type ListingStatus = (typeof ListingStatus)[keyof typeof ListingStatus];
+
+export const PropertyType = {
+  STUDIO: 'STUDIO',
+  DEUX_PIECES: 'DEUX_PIECES',
+  TROIS_PIECES: 'TROIS_PIECES',
+  QUATRE_PIECES: 'QUATRE_PIECES',
+  CINQ_PIECES_PLUS: 'CINQ_PIECES_PLUS',
+  VILLA_BASSE: 'VILLA_BASSE',
+  DUPLEX: 'DUPLEX',
+  CHAMBRE_COLOCATION: 'CHAMBRE_COLOCATION',
+} as const;
+export type PropertyType = (typeof PropertyType)[keyof typeof PropertyType];
+
+/**
+ * Communes du Grand Abidjan couvertes par le MVP.
+ * Utilisées pour le filtre de recherche et l'agrégation du baromètre.
+ */
+export const Commune = {
+  COCODY: 'COCODY',
+  YOPOUGON: 'YOPOUGON',
+  MARCORY: 'MARCORY',
+  KOUMASSI: 'KOUMASSI',
+  TREICHVILLE: 'TREICHVILLE',
+  ABOBO: 'ABOBO',
+  ADJAME: 'ADJAME',
+  PLATEAU: 'PLATEAU',
+  PORT_BOUET: 'PORT_BOUET',
+  ATTECOUBE: 'ATTECOUBE',
+  BINGERVILLE: 'BINGERVILLE',
+  SONGON: 'SONGON',
+  ANYAMA: 'ANYAMA',
+} as const;
+export type Commune = (typeof Commune)[keyof typeof Commune];
+
+/**
+ * Machine à états du séquestre (escrow).
+ * Voir `escrow-state-machine.ts` pour les transitions autorisées.
+ */
+export const EscrowState = {
+  INITIEE: 'INITIEE',
+  PAIEMENT_EN_ATTENTE: 'PAIEMENT_EN_ATTENTE',
+  FONDS_SECURISES: 'FONDS_SECURISES',
+  AVANCE_LIBEREE: 'AVANCE_LIBEREE',
+  BAIL_ACTIF: 'BAIL_ACTIF',
+  REMBOURSEMENT_LOCATAIRE: 'REMBOURSEMENT_LOCATAIRE',
+  LITIGE: 'LITIGE',
+  CLOTUREE: 'CLOTUREE',
+} as const;
+export type EscrowState = (typeof EscrowState)[keyof typeof EscrowState];
+
+export const PaymentStatus = {
+  EN_ATTENTE: 'EN_ATTENTE',
+  CONFIRME: 'CONFIRME',
+  ECHOUE: 'ECHOUE',
+  REMBOURSE: 'REMBOURSE',
+  ANNULE: 'ANNULE',
+} as const;
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus];
+
+export const PaymentPurpose = {
+  DEBLOCAGE_CONTACT: 'DEBLOCAGE_CONTACT',
+  DEPOT_SEQUESTRE: 'DEPOT_SEQUESTRE',
+  LOYER_MENSUEL: 'LOYER_MENSUEL',
+  LIBERATION_BAILLEUR: 'LIBERATION_BAILLEUR',
+  REMBOURSEMENT: 'REMBOURSEMENT',
+  RESTITUTION_CAUTION: 'RESTITUTION_CAUTION',
+} as const;
+export type PaymentPurpose = (typeof PaymentPurpose)[keyof typeof PaymentPurpose];
+
+export const MobileMoneyOperator = {
+  ORANGE: 'ORANGE',
+  MTN: 'MTN',
+  MOOV: 'MOOV',
+  WAVE: 'WAVE',
+} as const;
+export type MobileMoneyOperator = (typeof MobileMoneyOperator)[keyof typeof MobileMoneyOperator];
+
+export const DepositState = {
+  CONSERVEE: 'CONSERVEE',
+  EN_RESTITUTION: 'EN_RESTITUTION',
+  RESTITUEE: 'RESTITUEE',
+  RETENUE_PARTIELLE: 'RETENUE_PARTIELLE',
+  EN_LITIGE: 'EN_LITIGE',
+} as const;
+export type DepositState = (typeof DepositState)[keyof typeof DepositState];
