@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { UserRole } from '../enums.js';
+import { KycStatus, UserRole } from '../enums.js';
 import { password, phoneCI } from './common.js';
 
 /** Rôle choisi à l'inscription : Locataire ou Propriétaire (Gestionnaire = onboarding entreprise dédié). */
@@ -32,6 +32,35 @@ export const authTokensSchema = z.object({
   accessTokenExpiresIn: z.number(),
 });
 export type AuthTokens = z.infer<typeof authTokensSchema>;
+
+/** Identité renvoyée au client après authentification (jamais le hash du mot de passe). */
+export const authUserSchema = z.object({
+  id: z.string().uuid(),
+  phone: z.string(),
+  fullName: z.string(),
+  email: z.string().nullable(),
+  role: z.nativeEnum(UserRole),
+  kycStatus: z.nativeEnum(KycStatus),
+  organisationId: z.string().uuid().nullable(),
+});
+export type AuthUser = z.infer<typeof authUserSchema>;
+
+export const authSessionSchema = z.object({
+  user: authUserSchema,
+  tokens: authTokensSchema,
+});
+export type AuthSession = z.infer<typeof authSessionSchema>;
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1),
+    newPassword: password,
+  })
+  .refine((v) => v.currentPassword !== v.newPassword, {
+    message: 'Le nouveau mot de passe doit différer de l’actuel',
+    path: ['newPassword'],
+  });
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
 export interface JwtPayload {
   sub: string;

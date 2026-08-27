@@ -3,6 +3,8 @@ export * from './constants.js';
 export * from './schemas/common.js';
 export * from './schemas/auth.js';
 export * from './schemas/user.js';
+export * from './schemas/upload.js';
+export * from './schemas/organisation.js';
 export * from './schemas/listing.js';
 export * from './schemas/search.js';
 export * from './schemas/escrow.js';

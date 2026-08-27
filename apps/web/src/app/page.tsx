@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { budgetRange } from '@monbail/domain';
 
 const exemples = [
@@ -21,6 +22,21 @@ export default function HomePage() {
         monbail met en relation bailleurs et locataires vérifiés, sécurise l’avance et la caution
         dans un séquestre, et garde vos numéros privés jusqu’à l’accord.
       </p>
+
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Link
+          href="/inscription"
+          className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
+        >
+          Créer un compte
+        </Link>
+        <Link
+          href="/connexion"
+          className="rounded-lg border border-brand px-4 py-2.5 text-sm font-semibold text-brand hover:bg-brand-light"
+        >
+          Se connecter
+        </Link>
+      </div>
 
       <section className="mt-10">
         <h2 className="text-lg font-semibold">Assistant budget (± 10 %)</h2>

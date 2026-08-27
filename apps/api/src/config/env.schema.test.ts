@@ -5,6 +5,7 @@ const base = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
   JWT_ACCESS_SECRET: 'access_secret_min_16_chars',
   JWT_REFRESH_SECRET: 'refresh_secret_min_16_chars',
+  HASH_PEPPER: 'pepper_min_16_characters',
 };
 
 describe('validateEnv', () => {
@@ -30,5 +31,17 @@ describe('validateEnv', () => {
 
   it('échoue si un secret JWT est trop court', () => {
     expect(() => validateEnv({ ...base, JWT_ACCESS_SECRET: 'court' })).toThrow();
+  });
+
+  it('échoue si HASH_PEPPER est absent ou trop court', () => {
+    expect(() => validateEnv({ ...base, HASH_PEPPER: undefined })).toThrow();
+    expect(() => validateEnv({ ...base, HASH_PEPPER: 'court' })).toThrow();
+  });
+
+  it('applique les valeurs par défaut du stockage et d’argon2', () => {
+    const env = validateEnv(base);
+    expect(env.UPLOAD_URL_TTL).toBe(900);
+    expect(env.UPLOAD_MAX_MB).toBe(10);
+    expect(env.ARGON2_MEMORY_COST).toBe(19_456);
   });
 });

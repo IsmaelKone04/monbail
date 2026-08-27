@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 import { AppConfigModule, AppConfigService } from './config/config.module.js';
@@ -6,6 +7,16 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { HealthModule } from './health/health.module.js';
 import { AppController } from './app.controller.js';
+import { CryptoModule } from './common/crypto/crypto.module.js';
+import { AuditModule } from './common/audit/audit.module.js';
+import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
+import { RolesGuard } from './common/guards/roles.guard.js';
+import { KycVerifiedGuard } from './common/guards/kyc-verified.guard.js';
+import { StorageModule } from './storage/storage.module.js';
+import { AuthModule } from './auth/auth.module.js';
+import { UsersModule } from './users/users.module.js';
+import { KycModule } from './kyc/kyc.module.js';
+import { OrganisationsModule } from './organisations/organisations.module.js';
 
 @Module({
   imports: [
@@ -26,8 +37,20 @@ import { AppController } from './app.controller.js';
     ScheduleModule.forRoot(),
     PrismaModule,
     RedisModule,
+    CryptoModule,
+    AuditModule,
+    StorageModule,
     HealthModule,
+    AuthModule,
+    UsersModule,
+    KycModule,
+    OrganisationsModule,
   ],
   controllers: [AppController],
+  providers: [
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: KycVerifiedGuard },
+  ],
 })
 export class AppModule {}

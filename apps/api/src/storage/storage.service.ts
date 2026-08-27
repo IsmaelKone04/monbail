@@ -1,0 +1,153 @@
+import { BadRequestException, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import {
+  CreateBucketCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  PutBucketPolicyCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { UploadContentType, UploadPurpose, UploadSignInput, UploadTicket } from '@monbail/domain';
+import { AppConfigService } from '../config/config.module.js';
+
+const EXTENSION: Record<UploadContentType, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'application/pdf': 'pdf',
+};
+
+/** Préfixe de stockage et visibilité par contexte d'upload. */
+const LAYOUT: Record<UploadPurpose, { prefix: string; public: boolean }> = {
+  KYC: { prefix: 'kyc', public: false },
+  ORG_DOC: { prefix: 'organisations', public: false },
+  VISIT_PHOTO: { prefix: 'visites', public: false },
+  LISTING_PHOTO: { prefix: 'public/annonces', public: true },
+};
+
+@Injectable()
+export class StorageService implements OnModuleInit {
+  private readonly logger = new Logger(StorageService.name);
+  /** Client interne : opérations serveur → serveur (nom de service Docker `minio`). */
+  private readonly client: S3Client;
+  /**
+   * Client de signature : les URL signées remises au navigateur doivent viser
+   * l'hôte public (`S3_PUBLIC_URL`), car SigV4 signe l'en-tête Host.
+   */
+  private readonly signingClient: S3Client;
+  private readonly bucket: string;
+  private readonly publicBase: string;
+  private readonly urlTtl: number;
+  private readonly maxBytes: number;
+
+  constructor(private readonly config: AppConfigService) {
+    this.bucket = config.get('S3_BUCKET');
+    this.publicBase = config.get('S3_PUBLIC_URL').replace(/\/$/, '');
+    this.urlTtl = config.get('UPLOAD_URL_TTL');
+    this.maxBytes = config.get('UPLOAD_MAX_MB') * 1024 * 1024;
+    const common = {
+      region: config.get('S3_REGION'),
+      forcePathStyle: config.get('S3_FORCE_PATH_STYLE'),
+      credentials: {
+        accessKeyId: config.get('S3_ACCESS_KEY'),
+        secretAccessKey: config.get('S3_SECRET_KEY'),
+      },
+    };
+    this.client = new S3Client({ ...common, endpoint: config.get('S3_ENDPOINT') });
+    this.signingClient = new S3Client({ ...common, endpoint: config.get('S3_PUBLIC_URL') });
+  }
+
+  /** Crée le bucket et ouvre en lecture publique le préfixe `public/` si besoin. */
+  async onModuleInit(): Promise<void> {
+    try {
+      await this.client.send(new HeadBucketCommand({ Bucket: this.bucket }));
+    } catch {
+      try {
+        await this.client.send(new CreateBucketCommand({ Bucket: this.bucket }));
+        this.logger.log(`Bucket « ${this.bucket} » créé`);
+      } catch (error) {
+        this.logger.warn(`Bucket « ${this.bucket} » non initialisé : ${(error as Error).message}`);
+        return;
+      }
+    }
+    try {
+      await this.client.send(
+        new PutBucketPolicyCommand({
+          Bucket: this.bucket,
+          Policy: JSON.stringify({
+            Version: '2012-10-17',
+            Statement: [
+              {
+                Effect: 'Allow',
+                Principal: { AWS: ['*'] },
+                Action: ['s3:GetObject'],
+                Resource: [`arn:aws:s3:::${this.bucket}/public/*`],
+              },
+            ],
+          }),
+        }),
+      );
+    } catch (error) {
+      this.logger.warn(`Politique publique non appliquée : ${(error as Error).message}`);
+    }
+  }
+
+  private buildKey(purpose: UploadPurpose, ownerId: string): string {
+    const { prefix } = LAYOUT[purpose];
+    const now = new Date();
+    const yyyymm = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+    return `${prefix}/${ownerId}/${yyyymm}/${randomUUID()}`;
+  }
+
+  /**
+   * Génère une URL signée de dépôt (PUT direct navigateur → stockage objet).
+   * L'API ne transporte jamais le fichier lui-même.
+   */
+  async createUploadTicket(input: UploadSignInput, ownerId: string): Promise<UploadTicket> {
+    if (input.sizeBytes > this.maxBytes) {
+      throw new BadRequestException(
+        `Fichier trop volumineux (${this.config.get('UPLOAD_MAX_MB')} Mo maximum)`,
+      );
+    }
+    const key = `${this.buildKey(input.purpose, ownerId)}.${EXTENSION[input.contentType]}`;
+    const uploadUrl = await getSignedUrl(
+      this.signingClient,
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: key,
+        ContentType: input.contentType,
+      }),
+      { expiresIn: this.urlTtl },
+    );
+    return {
+      uploadUrl,
+      storageKey: key,
+      publicUrl: LAYOUT[input.purpose].public ? this.publicUrl(key) : null,
+      expiresIn: this.urlTtl,
+      requiredHeaders: { 'Content-Type': input.contentType },
+    };
+  }
+
+  /** URL de lecture temporaire d'un objet privé (revue KYC par un admin). */
+  createDownloadUrl(storageKey: string, ttlSeconds = this.urlTtl): Promise<string> {
+    return getSignedUrl(
+      this.signingClient,
+      new GetObjectCommand({ Bucket: this.bucket, Key: storageKey }),
+      { expiresIn: ttlSeconds },
+    );
+  }
+
+  publicUrl(storageKey: string): string {
+    return `${this.publicBase}/${this.bucket}/${storageKey}`;
+  }
+
+  /** Vérifie qu'une clé appartient bien au contexte et au propriétaire attendus. */
+  assertOwnedKey(storageKey: string, purpose: UploadPurpose, ownerId: string): void {
+    const expected = `${LAYOUT[purpose].prefix}/${ownerId}/`;
+    if (!storageKey.startsWith(expected)) {
+      throw new BadRequestException('Clé de stockage invalide pour ce contexte');
+    }
+  }
+}

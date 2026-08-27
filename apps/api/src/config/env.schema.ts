@@ -24,7 +24,17 @@ export const envSchema = z.object({
   JWT_ACCESS_TTL: z.coerce.number().int().positive().default(900),
   JWT_REFRESH_TTL: z.coerce.number().int().positive().default(2_592_000),
 
+  // Poivre (pepper) commun au hachage pseudonymisant des identifiants techniques
+  // (IP, empreinte d'appareil) — jamais réversible, jamais stocké en clair.
+  HASH_PEPPER: z.string().min(16),
+
+  // Coût argon2id (paramètres OWASP par défaut, ajustables selon le VPS).
+  ARGON2_MEMORY_COST: z.coerce.number().int().positive().default(19_456),
+  ARGON2_TIME_COST: z.coerce.number().int().positive().default(2),
+  ARGON2_PARALLELISM: z.coerce.number().int().positive().default(1),
+
   S3_ENDPOINT: z.string().url().default('http://localhost:9000'),
+  S3_PUBLIC_URL: z.string().url().default('http://localhost:9000'),
   S3_REGION: z.string().default('us-east-1'),
   S3_ACCESS_KEY: z.string().default('monbail'),
   S3_SECRET_KEY: z.string().default('monbail_dev_password'),
@@ -33,6 +43,10 @@ export const envSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((v) => v === 'true'),
+  // Durée de validité (secondes) des URL signées d'upload.
+  UPLOAD_URL_TTL: z.coerce.number().int().positive().default(900),
+  // Taille maximale (Mo) acceptée pour une pièce justificative.
+  UPLOAD_MAX_MB: z.coerce.number().int().positive().default(10),
 
   PAYMENT_PROVIDER: z.enum(['simulator', 'cinetpay', 'bizao']).default('simulator'),
   PAYMENT_CURRENCY: z.string().default('XOF'),

@@ -1,18 +1,46 @@
-/** URL de l'API vue depuis le navigateur (exposée au bundle client). */
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+import { API_INTERNAL_URL, API_URL } from './config';
 
-/**
- * URL de l'API vue depuis le serveur Next (Server Components, route handlers).
- * En conteneur, le navigateur joint `localhost:3001` mais le serveur doit passer
- * par le nom de service Docker (`http://api:3001/api`).
- */
-export const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? API_URL;
+export { API_URL, API_INTERNAL_URL };
 
+export interface FieldError {
+  champ: string;
+  message: string;
+}
+
+/** Erreur d'API normalisée (statut HTTP + message français + détails par champ). */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly erreurs: FieldError[] = [],
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+interface ApiErrorBody {
+  message?: string | string[];
+  erreurs?: FieldError[];
+}
+
+export async function readApiError(res: Response): Promise<ApiError> {
+  let body: ApiErrorBody = {};
+  try {
+    body = (await res.json()) as ApiErrorBody;
+  } catch {
+    /* réponse sans corps JSON */
+  }
+  const message = Array.isArray(body.message)
+    ? body.message.join(', ')
+    : (body.message ?? `Erreur ${res.status}`);
+  return new ApiError(res.status, message, body.erreurs ?? []);
+}
+
+/** Lecture non authentifiée (Server Components inclus via `server: true`). */
 export async function apiGet<T>(path: string, opts?: { server?: boolean }): Promise<T> {
   const base = opts?.server ? API_INTERNAL_URL : API_URL;
   const res = await fetch(`${base}${path}`, { cache: 'no-store' });
-  if (!res.ok) {
-    throw new Error(`API ${path} → ${res.status}`);
-  }
+  if (!res.ok) throw await readApiError(res);
   return res.json() as Promise<T>;
 }

@@ -5,10 +5,12 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M0 — fondations**. Arbitrages techniques validés,
-> monorepo initialisé, socle API NestJS (config, Prisma, Redis, health) + schéma de
-> données complet + squelette web Next.js + infra Docker (`docker-compose.yml`).
-> Suite : M1 Auth/KYC. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> État d'avancement : **jalon M1 — authentification & KYC livré**. Inscription /
+> connexion (téléphone + mot de passe), JWT access + refresh avec rotation, RBAC par
+> rôle, parcours KYC complet (dépôt de pièces via URL signées MinIO, revue admin,
+> preuve Mobile Money), onboarding d'agence (RCCM + agrément), écrans web
+> correspondants. Socle M0 (config, Prisma, Redis, health, schéma de données complet,
+> infra Docker) inchangé. Suite : M2 Annonces. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
 > [docs/SOUVERAINETE-DONNEES.md](docs/SOUVERAINETE-DONNEES.md).
@@ -169,11 +171,29 @@ pnpm dev                                       # api + web en watch (Turborepo)
 
 ### Comptes de démonstration (après `db:seed`)
 
-| Rôle | Téléphone | Mot de passe |
+| Rôle | Téléphone | Mot de passe | KYC |
+|---|---|---|---|
+| Admin | `+2250700000000` | `monbail123` | vérifié |
+| Propriétaire | `+2250101010101` | `monbail123` | vérifié |
+| Locataire | `+2250202020202` | `monbail123` | vérifié |
+
+Un nouveau compte créé via `/inscription` démarre au statut KYC *non vérifié* : le
+parcours `Mon compte › Vérifier mon identité` permet de le faire passer *en cours*,
+puis l'admin le valide depuis `Administration › Vérifications KYC`.
+
+### Parcours & routes livrés au M1
+
+| Domaine | API (`/api/…`) | Web |
 |---|---|---|
-| Admin | `+2250700000000` | `monbail123` |
-| Propriétaire | `+2250101010101` | `monbail123` |
-| Locataire | `+2250202020202` | `monbail123` |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `POST /auth/change-password`, `GET /auth/me` | `/inscription`, `/connexion`, `/compte/mot-de-passe` |
+| Profil | `GET /users/me`, `PATCH /users/me`, `GET /users/:id` | `/compte`, `/compte/profil` |
+| Uploads | `POST /uploads/sign` (URL signée MinIO, upload direct navigateur → stockage) | — |
+| KYC | `GET /kyc/me`, `POST /kyc/submit`, `GET /kyc/pending` *(admin)*, `GET /kyc/:userId` *(admin)*, `POST /kyc/decisions` *(admin)* | `/compte/verification`, `/admin/kyc` |
+| Agences | `POST /organisations/onboarding`, `GET /organisations/mine`, `GET /organisations/pending` *(admin)*, `POST /organisations/:id/decisions` *(admin)* | `/compte/agence`, `/admin/agences` |
+
+Sécurité : mots de passe **argon2id**, refresh tokens opaques stockés hachés (SHA-256 +
+poivre) avec **rotation** et détection de réutilisation, IP/empreintes **pseudonymisées**
+avant journalisation, pièces KYC servies uniquement via URL signées à durée limitée.
 
 ## Documentation
 

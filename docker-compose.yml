@@ -87,7 +87,9 @@ services:
       REDIS_PORT: 6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev_access_secret_change_me_please}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_change_me_please}
+      HASH_PEPPER: ${HASH_PEPPER:-dev_hash_pepper_change_me_please}
       S3_ENDPOINT: http://minio:9000
+      S3_PUBLIC_URL: ${S3_PUBLIC_URL:-http://localhost:9000}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-monbail}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-monbail_dev_password}
       S3_BUCKET: ${S3_BUCKET:-monbail-media}

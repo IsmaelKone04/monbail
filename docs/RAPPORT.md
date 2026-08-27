@@ -124,3 +124,79 @@ périmée faisait sauter l'émission des `.js` par `nest build`).
 **Prochaine étape** : jalon M1 — authentification (inscription/connexion, JWT access +
 refresh, argon2), RBAC (guards par rôle), parcours KYC (dépôt de pièces, revue admin,
 preuve Mobile Money), écrans web correspondants.
+
+---
+
+## 2026-08-27 — Jalon M1 : authentification & KYC
+
+**Contexte** : Ismaël confirme vouloir *« une application complète et fonctionnelle à
+la fin, pas juste un MVP »*. Chaque parcours du jalon est donc livré de bout en bout
+(API + écrans web + tests), sans stub.
+
+**Livré — API**
+
+- **Authentification** : `POST /auth/register` (locataire ou propriétaire uniquement —
+  le rôle gestionnaire s'obtient par l'onboarding d'agence), `/auth/login`,
+  `/auth/refresh`, `/auth/logout`, `/auth/change-password`, `GET /auth/me`.
+  - Mots de passe **argon2id** (paramètres OWASP configurables `ARGON2_*`).
+  - **Access token** JWT court (15 min) ; **refresh token** = chaîne opaque aléatoire
+    stockée hachée (SHA-256 + poivre `HASH_PEPPER`), **à usage unique avec rotation**.
+    La réapparition d'un refresh révoqué coupe toutes les sessions de l'utilisateur
+    (détection de vol).
+  - Changement de mot de passe → révocation de toutes les sessions.
+- **RBAC** : `JwtAuthGuard` global (routes `@Public()` exemptées), `RolesGuard`
+  (`@Roles(...)`, ADMIN passe partout), `KycVerifiedGuard` (`@RequireKyc()` — prêt
+  pour M2/M5).
+- **Stockage objet** : `StorageService` sur S3/MinIO avec **deux clients** — interne
+  (serveur→serveur, hostname Docker) et de **signature** (hôte public, car SigV4 signe
+  l'en-tête Host). `POST /uploads/sign` renvoie une URL PUT signée ; le navigateur
+  téléverse en direct, l'API ne transporte jamais l'octet. Pièces KYC/agence en
+  préfixe privé, lues via URL GET signées à durée limitée. Contrôle que la clé
+  appartient bien au contexte et au propriétaire.
+- **KYC** : `POST /kyc/submit` (≥ CNI recto/verso + selfie + compte Mobile Money
+  nominatif ; un compte MM ne peut être rattaché qu'à un utilisateur), passage à
+  `EN_COURS`. Revue admin : `GET /kyc/pending`, `GET /kyc/:userId` (URLs de lecture
+  signées), `POST /kyc/decisions` → `VERIFIE` (documents validés, compte MM marqué
+  vérifié) ou `REJETE` (motif obligatoire) + notification in-app.
+- **Onboarding agence** : `POST /organisations/onboarding` (raison sociale, RCCM,
+  numéro d'agrément, carte professionnelle, pièces jointes ; unicité RCCM/agrément ;
+  l'utilisateur passe `GESTIONNAIRE` et devient `PROPRIETAIRE_ORG`). Décision admin :
+  `GET /organisations/pending`,
+  `GET /organisations/:id`, `POST /organisations/:id/decisions` → `AGREEE` / `REJETEE`.
+- **Journal d'audit** : chaque action sensible (register, login, échec de login,
+  soumission/décision KYC, agrément…) tracée dans `AuditLog`, IP pseudonymisée.
+- **Validation** : `ZodValidationPipe` — les schémas partagés `@monbail/domain` (zod)
+  valident les corps de requête ; erreurs 400 détaillées par champ, en français.
+
+**Livré — Web** (Next.js App Router, TanStack Query)
+
+- `SessionProvider` : access token en mémoire, refresh token en `localStorage`,
+  rafraîchissement transparent sur 401, hydratation de session au chargement.
+- Écrans : `/inscription`, `/connexion` (avec redirection `?suite=`), `/compte`
+  (identité, badges, score, état KYC), `/compte/profil`, `/compte/mot-de-passe`,
+  `/compte/verification` (upload des 3 pièces + formulaire Mobile Money, suivi de
+  progression, vue lecture seule si dossier en cours/vérifié), `/compte/agence`
+  (onboarding ou récapitulatif), `/admin/kyc` et `/admin/agences` (file d'attente,
+  ouverture des pièces, validation/rejet motivé). En-tête de site avec état de session
+  et badge KYC.
+
+**Arbitrages**
+
+- **Refresh token en `localStorage`** (et non cookie httpOnly) : choix pragmatique
+  pour le MVP SPA + futur client mobile qui partagera la même API. À durcir au M7
+  (cookies httpOnly + CSRF côté web, *secure storage* côté mobile). L'access token
+  reste en mémoire uniquement.
+- **`ContentLength` retiré de la signature d'upload** : le navigateur fixe lui-même
+  l'en-tête ; le garde-fou de taille reste côté API (refus de signer au-delà de
+  `UPLOAD_MAX_MB`).
+- **Enums partagés étendus** dans `@monbail/domain` (OrganisationStatus/Role,
+  KycDocumentStatus, ATTESTATION_VILLAGEOISE) pour garder la parité avec Prisma et
+  typer les réponses d'API côté web.
+
+**Tests** : 31 (domain, dont schémas auth/KYC/upload) + 6 (api, env) au vert.
+`docker compose up --build` : 5 conteneurs sains ; parcours inscription → KYC → revue
+admin → agrément vérifié de bout en bout (URLs signées MinIO incluses).
+
+**Prochaine étape** : jalon M2 — annonces (CRUD, plafonds légaux, unicité par compteur
+CIE/SODECI, upload + filigrane des photos via worker BullMQ, file de modération) et
+écrans web de publication / recherche.

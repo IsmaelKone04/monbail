@@ -8,7 +8,9 @@ import {
 import { ApiTags } from '@nestjs/swagger';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RedisHealthIndicator } from './redis.health.js';
+import { Public } from '../common/decorators/public.decorator.js';
 
+@Public()
 @ApiTags('health')
 @Controller('health')
 export class HealthController {

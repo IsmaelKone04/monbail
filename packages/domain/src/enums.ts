@@ -27,6 +27,7 @@ export const KycDocumentType = {
   PASSEPORT: 'PASSEPORT',
   SELFIE: 'SELFIE',
   TITRE_PROPRIETE: 'TITRE_PROPRIETE',
+  ATTESTATION_VILLAGEOISE: 'ATTESTATION_VILLAGEOISE',
   MANDAT_GESTION: 'MANDAT_GESTION',
   RCCM: 'RCCM',
   AGREMENT: 'AGREMENT',
@@ -34,6 +35,29 @@ export const KycDocumentType = {
   ATTESTATION_FISCALE: 'ATTESTATION_FISCALE',
 } as const;
 export type KycDocumentType = (typeof KycDocumentType)[keyof typeof KycDocumentType];
+
+export const KycDocumentStatus = {
+  EN_ATTENTE: 'EN_ATTENTE',
+  VALIDE: 'VALIDE',
+  REJETE: 'REJETE',
+} as const;
+export type KycDocumentStatus = (typeof KycDocumentStatus)[keyof typeof KycDocumentStatus];
+
+/** Statut d'une agence immobilière dans le parcours d'agrément. */
+export const OrganisationStatus = {
+  EN_ATTENTE: 'EN_ATTENTE',
+  AGREEE: 'AGREEE',
+  SUSPENDUE: 'SUSPENDUE',
+  REJETEE: 'REJETEE',
+} as const;
+export type OrganisationStatus = (typeof OrganisationStatus)[keyof typeof OrganisationStatus];
+
+export const OrganisationRole = {
+  PROPRIETAIRE_ORG: 'PROPRIETAIRE_ORG',
+  AGENT: 'AGENT',
+  COMPTABLE: 'COMPTABLE',
+} as const;
+export type OrganisationRole = (typeof OrganisationRole)[keyof typeof OrganisationRole];
 
 /** Niveau de vérification affiché sur une annonce. */
 export const VerificationLevel = {
