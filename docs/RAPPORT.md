@@ -110,5 +110,17 @@ ne lira que ce schéma. Modèles ML eux-mêmes = hors périmètre MVP.
   qu'une fois Postgres/Redis prêts ; le web qu'une fois l'API saine).
 - `.gitattributes` (normalisation LF), `.dockerignore`.
 
-**Reste pour clore M0** : générer la migration Prisma initiale et vérifier
-`docker compose up --build` de bout en bout (nécessite Docker en local).
+**M0 clôturé** : migration Prisma initiale générée et appliquée ; `docker compose
+up --build` vérifié de bout en bout — les 5 conteneurs (Postgres, Redis, MinIO, API,
+Web) démarrent sains, `/api/health` renvoie `postgres: up` + `redis: up`, le web joint
+l'API, le seed s'exécute. Commit `e2e7c4a`.
+
+Détails techniques réglés au passage : `packages/domain` en double format ESM/CJS
+(tsup) ; `outputFileTracingRoot` Next désactivé hors Docker (les symlinks pnpm du
+mode `standalone` échouent sous Windows) ; `HOSTNAME=0.0.0.0` pour que le healthcheck
+du conteneur web réponde ; `*.tsbuildinfo` exclu du contexte Docker (une info de build
+périmée faisait sauter l'émission des `.js` par `nest build`).
+
+**Prochaine étape** : jalon M1 — authentification (inscription/connexion, JWT access +
+refresh, argon2), RBAC (guards par rôle), parcours KYC (dépôt de pièces, revue admin,
+preuve Mobile Money), écrans web correspondants.
