@@ -51,4 +51,11 @@ describe('validateEnv', () => {
     expect(env.PHOTO_WORKER_CONCURRENCY).toBe(3);
     expect(env.WATERMARK_TEXT).toContain('monbail');
   });
+
+  it('active les alertes des recherches sauvegardées par défaut', () => {
+    expect(validateEnv(base).SAVED_SEARCH_ALERTS_ENABLED).toBe(true);
+    expect(validateEnv({ ...base, SAVED_SEARCH_ALERTS_ENABLED: 'false' }).SAVED_SEARCH_ALERTS_ENABLED).toBe(
+      false,
+    );
+  });
 });

@@ -19,6 +19,18 @@ export const BUDGET_TOLERANCE = 0.1;
 /** Règle du tiers : part maximale recommandée du revenu consacrée au loyer. */
 export const AFFORDABILITY_RATIO = 1 / 3;
 
+/**
+ * En deçà de ce ratio (budget soutenable seul / loyer médian de la zone visée),
+ * l'assistant budget suggère la colocation plutôt qu'une location en solo.
+ */
+export const COLOCATION_SUGGESTION_RATIO = 0.8;
+
+/** Nombre maximal d'exemples d'annonces renvoyés par l'assistant budget. */
+export const BUDGET_ASSISTANT_MAX_RESULTS = 24;
+
+/** Fenêtre (jours) pendant laquelle une annonce nouvellement publiée déclenche une alerte. */
+export const SAVED_SEARCH_ALERT_WINDOW_DAYS = 7;
+
 /** Taille minimale d'échantillon avant d'exposer un agrégat du baromètre. */
 export const BAROMETER_MIN_SAMPLE_DEFAULT = 5;
 

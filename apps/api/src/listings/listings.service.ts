@@ -30,6 +30,7 @@ import {
   type SearchListingsInput,
 } from '@monbail/domain';
 import type { Listing as PrismaListing, ListingPhoto, Prisma } from '@prisma/client';
+import { AnalyticsService } from '../analytics/analytics.service.js';
 import { AuditService } from '../common/audit/audit.service.js';
 import { HashingService } from '../common/crypto/hashing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -60,6 +61,7 @@ export class ListingsService {
     private readonly hashing: HashingService,
     private readonly users: UsersService,
     private readonly photoQueue: PhotoQueue,
+    private readonly analytics: AnalyticsService,
   ) {}
 
   // ── Création / gestion par le propriétaire ─────────────────────────────────
@@ -258,18 +260,47 @@ export class ListingsService {
 
   // ── Consultation publique ─────────────────────────────────────────────────
 
-  async search(input: SearchListingsInput): Promise<ListingPage> {
+  /**
+   * Construit le filtre Prisma des annonces publiées visibles à partir de
+   * critères de recherche. `budgetMode` :
+   *  - `bande`  : loyer dans la fourchette ± 10 % (recherche classique) ;
+   *  - `plafond`: loyer ≤ budget + 10 % (assistant budget, qui reclasse ensuite) ;
+   *  - `ignore` : le budget ne filtre pas.
+   */
+  publicWhere(
+    c: Partial<SearchListingsInput>,
+    budgetMode: 'bande' | 'plafond' | 'ignore' = 'bande',
+  ): Prisma.ListingWhereInput {
     const where: Prisma.ListingWhereInput = { status: ListingStatus.PUBLIEE };
-    if (input.commune) where.commune = input.commune;
-    if (input.quartier) where.quartier = { contains: input.quartier, mode: 'insensitive' };
-    if (input.type) where.propertyType = input.type;
-    if (input.meuble !== undefined) where.meuble = input.meuble;
-    if (input.nombrePiecesMin) where.nombrePieces = { gte: input.nombrePiecesMin };
-    if (input.surfaceMin) where.surfaceM2 = { gte: input.surfaceMin };
-    if (input.budget) {
-      const { min, max } = budgetRange(input.budget);
-      where.loyerMensuel = { gte: min, lte: max };
+    if (c.commune) where.commune = c.commune;
+    if (c.quartier) where.quartier = { contains: c.quartier, mode: 'insensitive' };
+    if (c.type) where.propertyType = c.type;
+    if (c.meuble !== undefined) where.meuble = c.meuble;
+    if (c.nombrePiecesMin) where.nombrePieces = { gte: c.nombrePiecesMin };
+    if (c.surfaceMin) where.surfaceM2 = { gte: c.surfaceMin };
+    if (c.budget && budgetMode !== 'ignore') {
+      const { min, max } = budgetRange(c.budget);
+      where.loyerMensuel = budgetMode === 'plafond' ? { lte: max } : { gte: min, lte: max };
     }
+    return where;
+  }
+
+  /** Résumés d'annonces publiées correspondant aux critères (sans pagination). */
+  async publicSummaries(
+    where: Prisma.ListingWhereInput,
+    opts: { take?: number; orderBy?: Prisma.ListingOrderByWithRelationInput } = {},
+  ): Promise<ListingSummary[]> {
+    const rows = await this.prisma.listing.findMany({
+      where,
+      orderBy: opts.orderBy ?? { publishedAt: 'desc' },
+      take: opts.take,
+      include: { photos: { orderBy: { ordre: 'asc' }, take: 1 } },
+    });
+    return rows.map((r) => this.toSummary(r));
+  }
+
+  async search(input: SearchListingsInput, ctx?: Ctx): Promise<ListingPage> {
+    const where = this.publicWhere(input, 'bande');
 
     const orderBy: Prisma.ListingOrderByWithRelationInput =
       input.tri === 'PRIX_ASC'
@@ -288,6 +319,28 @@ export class ListingsService {
         include: { photos: { orderBy: { ordre: 'asc' }, take: 1 } },
       }),
     ]);
+
+    if (ctx) {
+      this.analytics.recordSearchEvent(
+        {
+          criteria: {
+            commune: input.commune ?? null,
+            quartier: input.quartier ?? null,
+            type: input.type ?? null,
+            meuble: input.meuble ?? null,
+            nombrePiecesMin: input.nombrePiecesMin ?? null,
+            surfaceMin: input.surfaceMin ?? null,
+            budget: input.budget ?? null,
+            tri: input.tri,
+          },
+          commune: input.commune ?? null,
+          propertyType: input.type ?? null,
+          budgetCible: input.budget ?? null,
+          resultCount: total,
+        },
+        ctx,
+      );
+    }
 
     return {
       items: rows.map((r) => this.toSummary(r)),

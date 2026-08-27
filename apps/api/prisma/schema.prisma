@@ -478,6 +478,7 @@ model Listing {
   conversations Conversation[]
   escrows       EscrowTransaction[]
   lifecycleEvents ListingLifecycleEvent[]
+  savedSearchHits SavedSearchHit[]
 
   @@index([status, commune])
   @@index([commune, propertyType])
@@ -562,14 +563,35 @@ model VerificationVisit {
 // ──────────────────────────────────────────────────────────────────────────────
 
 model SavedSearch {
-  id           String   @id @default(uuid()) @db.Uuid
-  userId       String   @db.Uuid
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  criteria     Json
-  alertEnabled Boolean  @default(true)
-  createdAt    DateTime @default(now())
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label         String
+  criteria      Json
+  alertEnabled  Boolean  @default(true)
+  lastCheckedAt DateTime?
+  createdAt     DateTime @default(now())
+
+  hits SavedSearchHit[]
 
   @@index([userId])
+  @@schema("public")
+}
+
+// Annonce trouvée par l'alerte d'une recherche sauvegardée.
+// Sert à ne notifier qu'une fois et à compter les résultats non consultés.
+model SavedSearchHit {
+  id            String      @id @default(uuid()) @db.Uuid
+  savedSearchId String      @db.Uuid
+  savedSearch   SavedSearch @relation(fields: [savedSearchId], references: [id], onDelete: Cascade)
+  listingId     String      @db.Uuid
+  listing       Listing     @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  notifiedAt    DateTime?
+  seenAt        DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@unique([savedSearchId, listingId])
+  @@index([savedSearchId])
   @@schema("public")
 }
 
@@ -819,9 +841,11 @@ model Notification {
   payload   Json
   status    NotificationStatus  @default(EN_FILE)
   sentAt    DateTime?
+  readAt    DateTime?
   createdAt DateTime            @default(now())
 
   @@index([userId, status])
+  @@index([userId, readAt])
   @@schema("public")
 }
 

@@ -18,6 +18,8 @@ import { UsersModule } from './users/users.module.js';
 import { KycModule } from './kyc/kyc.module.js';
 import { OrganisationsModule } from './organisations/organisations.module.js';
 import { ListingsModule } from './listings/listings.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
+import { SearchModule } from './search/search.module.js';
 
 @Module({
   imports: [
@@ -47,6 +49,8 @@ import { ListingsModule } from './listings/listings.module.js';
     KycModule,
     OrganisationsModule,
     ListingsModule,
+    NotificationsModule,
+    SearchModule,
   ],
   controllers: [AppController],
   providers: [

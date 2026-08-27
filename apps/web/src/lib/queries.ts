@@ -3,19 +3,25 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import type {
   Account,
+  AffordabilityInput,
+  AffordabilityResult,
+  BudgetAssistantInput,
+  BudgetAssistantResult,
   KycDossier,
   Listing,
   ListingModerationRow,
   ListingPage,
   MyListing,
+  NotificationFeed,
   OrganisationSummary,
   OrganisationView,
+  SavedSearchView,
   SearchListingsInput,
 } from '@monbail/domain';
 import { apiGet } from '@/lib/api';
 import { useSession } from '@/lib/session';
 
-function searchQueryString(params: Partial<SearchListingsInput>): string {
+function queryString(params: Record<string, unknown>): string {
   const q = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== '' && value !== null) q.set(key, String(value));
@@ -23,6 +29,7 @@ function searchQueryString(params: Partial<SearchListingsInput>): string {
   const s = q.toString();
   return s ? `?${s}` : '';
 }
+const searchQueryString = queryString;
 
 export function useListingSearch(
   params: Partial<SearchListingsInput>,
@@ -46,6 +53,48 @@ export function useMyListings(enabled: boolean): UseQueryResult<MyListing[]> {
     queryKey: ['listings', 'mine'],
     queryFn: () => authFetch<MyListing[]>('/listings/mine'),
     enabled,
+  });
+}
+
+export function useBudgetAssistant(
+  params: Partial<BudgetAssistantInput>,
+  enabled: boolean,
+): UseQueryResult<BudgetAssistantResult> {
+  return useQuery({
+    queryKey: ['recherche', 'assistant-budget', params],
+    queryFn: () =>
+      apiGet<BudgetAssistantResult>(`/recherche/assistant-budget${queryString(params)}`),
+    enabled,
+  });
+}
+
+export function useAffordability(
+  params: Partial<AffordabilityInput>,
+  enabled: boolean,
+): UseQueryResult<AffordabilityResult> {
+  return useQuery({
+    queryKey: ['recherche', 'soutenabilite', params],
+    queryFn: () => apiGet<AffordabilityResult>(`/recherche/soutenabilite${queryString(params)}`),
+    enabled,
+  });
+}
+
+export function useSavedSearches(enabled: boolean): UseQueryResult<SavedSearchView[]> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['recherche', 'sauvegardees'],
+    queryFn: () => authFetch<SavedSearchView[]>('/recherche/sauvegardees'),
+    enabled,
+  });
+}
+
+export function useNotifications(): UseQueryResult<NotificationFeed> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['notifications'],
+    queryFn: () => authFetch<NotificationFeed>('/notifications'),
+    enabled: status === 'authenticated',
+    refetchInterval: 60_000,
   });
 }
 

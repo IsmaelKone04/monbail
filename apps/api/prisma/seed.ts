@@ -176,6 +176,37 @@ async function main(): Promise<void> {
     });
   }
 
+  // Recherches sauvegardées de démonstration (locataire) + notification d'accueil.
+  await prisma.savedSearch.deleteMany({ where: { userId: locataire.id } });
+  await prisma.savedSearch.createMany({
+    data: [
+      {
+        userId: locataire.id,
+        label: 'Studio meublé à Cocody < 130 000',
+        criteria: { commune: 'COCODY', type: 'STUDIO', meuble: true, budget: 120_000 },
+        alertEnabled: true,
+      },
+      {
+        userId: locataire.id,
+        label: '2 pièces Yopougon',
+        criteria: { commune: 'YOPOUGON', type: 'DEUX_PIECES', budget: 80_000 },
+        alertEnabled: false,
+      },
+    ],
+  });
+
+  await prisma.notification.deleteMany({
+    where: { userId: locataire.id, template: 'BIENVENUE' },
+  });
+  await prisma.notification.create({
+    data: {
+      userId: locataire.id,
+      channel: 'IN_APP',
+      template: 'BIENVENUE',
+      payload: { motif: 'Bienvenue sur monbail. Sauvegardez une recherche pour être alerté.' },
+    },
+  });
+
   console.log('Seed terminé :');
   console.table([
     { role: 'ADMIN', phone: admin.phone, mdp: MDP_DEMO },

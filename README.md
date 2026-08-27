@@ -5,15 +5,17 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M2 — annonces livré**. En plus de l'auth/KYC (M1) :
-> publication d'annonces avec plafonds légaux (loi n°2019-576), **rattachement
-> souple du bien** (compteur CIE/SODECI, référence foncière, ou déclaration
-> « quartier non desservi » avec anti-doublon par proximité GPS), upload de photos
-> **filigranées** par un worker BullMQ, recherche filtrée avec fourchette budget
-> ± 10 %, signalement communautaire, file de modération admin, et les écrans web
-> correspondants (`/annonces`, `/annonces/[id]`, `/compte/annonces*`,
-> `/admin/annonces`). Socle M0 (config, Prisma, Redis, health, schéma de données,
-> infra Docker) inchangé. Suite : M3 Recherche & assistant budget. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> État d'avancement : **jalon M3 — recherche & assistant budget livré**. En plus
+> des annonces (M2) et de l'auth/KYC (M1) : **assistant budget** (correspondances
+> exactes / approchantes ± 10 %), **conseil de solvabilité** (règle du tiers du
+> revenu, recommandation de colocation, médiane de zone), **recherches
+> sauvegardées avec alertes automatiques** (balayage toutes les 5 min), **fil de
+> notifications in-app**, et alimentation du Data Lake `analytics.search_event`.
+> Écrans web : `/assistant-budget`, `/compte/recherches*`, `/notifications`.
+> Rappel M2 : publication d'annonces (plafonds loi n°2019-576), rattachement
+> souple du bien, photos filigranées (worker BullMQ), modération admin. Socle M0
+> (config, Prisma, Redis, health, schéma de données, infra Docker) inchangé.
+> Suite : M4 Baromètre des loyers. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
 > [docs/SOUVERAINETE-DONNEES.md](docs/SOUVERAINETE-DONNEES.md).
@@ -184,7 +186,7 @@ Un nouveau compte créé via `/inscription` démarre au statut KYC *non vérifi�
 parcours `Mon compte › Vérifier mon identité` permet de le faire passer *en cours*,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés (M1 + M2)
+### Parcours & routes livrés (M1 → M3)
 
 | Domaine | API (`/api/…`) | Web |
 |---|---|---|
@@ -196,6 +198,9 @@ puis l'admin le valide depuis `Administration › Vérifications KYC`.
 | Annonces (bailleur) | `POST /listings`, `PATCH /listings/:id`, `POST /listings/:id/resoumettre`, `POST /listings/:id/retirer`, `GET /listings/mine`, `GET /listings/mine/:id` | `/compte/annonces`, `/compte/annonces/nouvelle`, `/compte/annonces/:id/modifier` |
 | Annonces (public) | `GET /listings` (filtres + budget ± 10 %), `GET /listings/:id`, `POST /listings/:id/signalements` | `/annonces`, `/annonces/:id` |
 | Modération | `GET /admin/listings/pending`, `GET /admin/listings/:id`, `POST /admin/listings/:id/moderation` | `/admin/annonces` |
+| Assistant budget | `GET /recherche/assistant-budget` (exact + approchant ± 10 %), `GET /recherche/soutenabilite` (règle du tiers + colocation) | `/assistant-budget` |
+| Recherches sauvegardées | `GET/POST/PATCH/DELETE /recherche/sauvegardees`, `GET /recherche/sauvegardees/:id/resultats`, `POST /recherche/alertes/executer` *(admin)* | `/compte/recherches`, `/compte/recherches/:id` |
+| Notifications | `GET /notifications`, `POST /notifications/:id/lu`, `POST /notifications/tout-lu` | `/notifications` |
 
 Sécurité : mots de passe **argon2id**, refresh tokens opaques stockés hachés (SHA-256 +
 poivre) avec **rotation** et détection de réutilisation, IP/empreintes **pseudonymisées**
@@ -206,6 +211,13 @@ via URL signées à durée limitée (seule la version filigranée des photos est
 référence foncière) — sauf `zoneNonDesservie` pour les quartiers sans branchement
 CIE/SODECI, où l'anti-doublon se fait par proximité GPS (60 m). Plafonds loi
 n°2019-576 (avance et caution ≤ 2 mois) refusés à la publication.
+
+**Assistant budget & alertes** : depuis un budget cible, l'API sépare les annonces
+« dans le budget » (loyer ≤ cible) des « approchantes » (jusqu'à +10 %). Avec un
+revenu mensuel, elle applique la règle du tiers et suggère la colocation si le
+loyer médian de la zone dépasse le budget soutenable seul. Une recherche
+sauvegardée avec alertes est balayée toutes les 5 min : toute nouvelle annonce
+correspondante génère une notification in-app (une seule fois, via `SavedSearchHit`).
 
 ## Documentation
 

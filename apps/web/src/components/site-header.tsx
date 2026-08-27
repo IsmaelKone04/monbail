@@ -4,11 +4,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/session';
 import { Badge } from '@/components/ui';
+import { useNotifications } from '@/lib/queries';
 import { KYC_LABEL, KYC_TONE } from '@/lib/labels';
 
 export function SiteHeader() {
   const { status, user, logout } = useSession();
   const router = useRouter();
+  const { data: notifs } = useNotifications();
 
   async function onLogout(): Promise<void> {
     await logout();
@@ -25,6 +27,9 @@ export function SiteHeader() {
         <nav className="flex items-center gap-3 text-sm">
           <Link href="/annonces" className="font-medium text-slate-600 hover:text-brand">
             Annonces
+          </Link>
+          <Link href="/assistant-budget" className="font-medium text-slate-600 hover:text-brand">
+            Assistant budget
           </Link>
 
           {status === 'loading' && <span className="text-slate-400">…</span>}
@@ -53,11 +58,29 @@ export function SiteHeader() {
                   Mes annonces
                 </Link>
               )}
+              <Link
+                href="/compte/recherches"
+                className="font-medium text-slate-600 hover:text-brand"
+              >
+                Mes recherches
+              </Link>
               {user.role === 'ADMIN' && (
                 <Link href="/admin/kyc" className="font-medium text-slate-600 hover:text-brand">
                   Administration
                 </Link>
               )}
+              <Link
+                href="/notifications"
+                className="relative font-medium text-slate-600 hover:text-brand"
+                aria-label="Notifications"
+              >
+                Notifications
+                {notifs && notifs.nonLues > 0 && (
+                  <span className="ml-1 inline-flex min-w-[1.25rem] justify-center rounded-full bg-brand px-1 text-xs font-semibold text-white">
+                    {notifs.nonLues}
+                  </span>
+                )}
+              </Link>
               <Link
                 href="/compte"
                 className="flex items-center gap-2 font-medium text-slate-700 hover:text-brand"

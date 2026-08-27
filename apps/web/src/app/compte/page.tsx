@@ -86,6 +86,22 @@ function AccountView() {
         )}
       </Card>
 
+      <Card>
+        <h2 className="text-sm font-semibold text-slate-700">Mes recherches & alertes</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Sauvegardez une recherche depuis l’assistant budget : monbail vous alerte dès qu’une
+          nouvelle annonce y correspond.
+        </p>
+        <div className="mt-4 flex gap-2">
+          <Link href="/compte/recherches">
+            <Button variant="secondary">Mes recherches</Button>
+          </Link>
+          <Link href="/assistant-budget">
+            <Button variant="ghost">Assistant budget</Button>
+          </Link>
+        </div>
+      </Card>
+
       {canRunAgency && (
         <Card>
           <h2 className="text-sm font-semibold text-slate-700">Mes annonces</h2>

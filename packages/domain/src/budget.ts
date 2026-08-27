@@ -1,4 +1,8 @@
-import { AFFORDABILITY_RATIO, BUDGET_TOLERANCE } from './constants.js';
+import {
+  AFFORDABILITY_RATIO,
+  BUDGET_TOLERANCE,
+  COLOCATION_SUGGESTION_RATIO,
+} from './constants.js';
 
 /**
  * Assistant budget intelligent.
@@ -66,7 +70,67 @@ export function suggererColocation(params: {
   ratio?: number;
 }): boolean {
   const budget = loyerSoutenable(params.revenuMensuel, params.ratio);
-  return budget > 0 && params.loyerMedianZone > 0 && budget < params.loyerMedianZone * 0.8;
+  return (
+    budget > 0 &&
+    params.loyerMedianZone > 0 &&
+    budget < params.loyerMedianZone * COLOCATION_SUGGESTION_RATIO
+  );
+}
+
+export interface AffordabilityAdvice {
+  /** Loyer mensuel soutenable en location seule (règle du tiers). */
+  loyerSoutenableSeul: number;
+  /** Part du revenu retenue (ex. 0.333…). */
+  ratio: number;
+  /** Loyer médian observé dans la zone visée (0 si échantillon insuffisant). */
+  loyerMedianZone: number;
+  /** La colocation est-elle recommandée ? */
+  colocationSuggeree: boolean;
+  /** Budget soutenable cumulé selon le nombre de colocataires (index 0 = seul). */
+  budgetParTaille: number[];
+  /** Message d'orientation prêt à afficher. */
+  message: string;
+}
+
+/**
+ * Conseil de solvabilité complet pour un locataire : loyer soutenable en solo,
+ * pertinence d'une colocation, et budget cumulé à 2 ou 3 colocataires.
+ */
+export function conseilSolvabilite(params: {
+  revenuMensuel: number;
+  loyerMedianZone?: number;
+  ratio?: number;
+}): AffordabilityAdvice {
+  const ratio = params.ratio ?? AFFORDABILITY_RATIO;
+  const seul = loyerSoutenable(params.revenuMensuel, ratio);
+  const median = Math.max(0, Math.round(params.loyerMedianZone ?? 0));
+  const colocation = suggererColocation({
+    revenuMensuel: params.revenuMensuel,
+    loyerMedianZone: median,
+    ratio,
+  });
+
+  const budgetParTaille = [seul, seul * 2, seul * 3];
+
+  let message: string;
+  if (seul <= 0) {
+    message = 'Renseignez un revenu mensuel pour estimer votre budget.';
+  } else if (median > 0 && seul >= median) {
+    message = `Avec ${seul.toLocaleString('fr-FR')} FCFA de loyer soutenable, vous pouvez viser une location seule dans cette zone.`;
+  } else if (colocation) {
+    message = `Le loyer médian de la zone (${median.toLocaleString('fr-FR')} FCFA) dépasse votre budget soutenable seul (${seul.toLocaleString('fr-FR')} FCFA). À deux, votre budget commun atteindrait ${(seul * 2).toLocaleString('fr-FR')} FCFA : la colocation est une piste sérieuse.`;
+  } else {
+    message = `Visez un loyer autour de ${seul.toLocaleString('fr-FR')} FCFA pour rester dans la règle du tiers du revenu.`;
+  }
+
+  return {
+    loyerSoutenableSeul: seul,
+    ratio,
+    loyerMedianZone: median,
+    colocationSuggeree: colocation,
+    budgetParTaille,
+    message,
+  };
 }
 
 export interface RankedListing {

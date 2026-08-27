@@ -41,8 +41,9 @@ export class ListingsController {
   @ApiOperation({ summary: 'Rechercher des annonces publiées (filtres + budget ± 10 %)' })
   search(
     @Query(new ZodValidationPipe(searchListingsSchema)) query: SearchListingsInput,
+    @ClientInfoParam() ctx: ClientInfo,
   ): Promise<ListingPage> {
-    return this.listings.search(query);
+    return this.listings.search(query, ctx);
   }
 
   @Get('mine')

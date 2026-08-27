@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   budgetRange,
   classerLoyer,
+  conseilSolvabilite,
   loyerSoutenable,
   repartirParBudget,
   suggererColocation,
@@ -57,5 +58,25 @@ describe('suggererColocation', () => {
   });
   it('ne suggère pas si le budget couvre la zone', () => {
     expect(suggererColocation({ revenuMensuel: 600_000, loyerMedianZone: 150_000 })).toBe(false);
+  });
+});
+
+describe('conseilSolvabilite', () => {
+  it('recommande la colocation quand le loyer médian dépasse le budget solo', () => {
+    const c = conseilSolvabilite({ revenuMensuel: 180_000, loyerMedianZone: 120_000 });
+    expect(c.loyerSoutenableSeul).toBe(60_000);
+    expect(c.colocationSuggeree).toBe(true);
+    expect(c.budgetParTaille).toEqual([60_000, 120_000, 180_000]);
+    expect(c.message).toContain('colocation');
+  });
+  it('valide une location seule quand le budget couvre la zone', () => {
+    const c = conseilSolvabilite({ revenuMensuel: 600_000, loyerMedianZone: 150_000 });
+    expect(c.colocationSuggeree).toBe(false);
+    expect(c.message).toContain('location seule');
+  });
+  it('gère l’absence de données de zone', () => {
+    const c = conseilSolvabilite({ revenuMensuel: 300_000 });
+    expect(c.loyerMedianZone).toBe(0);
+    expect(c.colocationSuggeree).toBe(false);
   });
 });

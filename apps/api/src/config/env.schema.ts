@@ -70,6 +70,12 @@ export const envSchema = z.object({
   FRAUD_REVIEW_THRESHOLD: z.coerce.number().int().default(70),
   BAROMETER_MIN_SAMPLE: z.coerce.number().int().positive().default(5),
 
+  // Alertes des recherches sauvegardées : balayage périodique toutes les 5 min.
+  SAVED_SEARCH_ALERTS_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 

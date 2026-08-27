@@ -1,13 +1,15 @@
-import type {
-  Commune,
-  KycStatus,
-  ListingReportMotif,
-  ListingStatus,
-  OrganisationStatus,
-  PropertyType,
-  UserRole,
-  VerificationLevel,
+import {
+  COMMUNE_LABEL,
+  PROPERTY_TYPE_LABEL,
+  type KycStatus,
+  type ListingReportMotif,
+  type ListingStatus,
+  type OrganisationStatus,
+  type UserRole,
+  type VerificationLevel,
 } from '@monbail/domain';
+
+export { COMMUNE_LABEL, PROPERTY_TYPE_LABEL };
 
 export const KYC_LABEL: Record<KycStatus, string> = {
   NON_VERIFIE: 'Non vérifiée',
@@ -53,33 +55,6 @@ export const DOC_LABEL: Record<string, string> = {
   ATTESTATION_FISCALE: 'Attestation fiscale',
 };
 
-export const PROPERTY_TYPE_LABEL: Record<PropertyType, string> = {
-  STUDIO: 'Studio',
-  DEUX_PIECES: '2 pièces',
-  TROIS_PIECES: '3 pièces',
-  QUATRE_PIECES: '4 pièces',
-  CINQ_PIECES_PLUS: '5 pièces ou plus',
-  VILLA_BASSE: 'Villa basse',
-  DUPLEX: 'Duplex',
-  CHAMBRE_COLOCATION: 'Chambre en colocation',
-};
-
-export const COMMUNE_LABEL: Record<Commune, string> = {
-  COCODY: 'Cocody',
-  YOPOUGON: 'Yopougon',
-  MARCORY: 'Marcory',
-  KOUMASSI: 'Koumassi',
-  TREICHVILLE: 'Treichville',
-  ABOBO: 'Abobo',
-  ADJAME: 'Adjamé',
-  PLATEAU: 'Plateau',
-  PORT_BOUET: 'Port-Bouët',
-  ATTECOUBE: 'Attécoubé',
-  BINGERVILLE: 'Bingerville',
-  SONGON: 'Songon',
-  ANYAMA: 'Anyama',
-};
-
 export const LISTING_STATUS_LABEL: Record<ListingStatus, string> = {
   BROUILLON: 'Brouillon',
   EN_MODERATION: 'En modération',
@@ -123,6 +98,51 @@ export const REPORT_MOTIF_LABEL: Record<ListingReportMotif, string> = {
   COORDONNEES_DANS_ANNONCE: 'Numéro de téléphone dans l’annonce',
   AUTRE: 'Autre',
 };
+
+/** Rendu d'une notification in-app : titre + texte, à partir du template et du payload. */
+export function notificationTexte(
+  template: string,
+  payload: Record<string, unknown>,
+): { titre: string; texte: string } {
+  const motif = typeof payload.motif === 'string' ? payload.motif : null;
+  switch (template) {
+    case 'LISTING_PUBLIEE':
+      return { titre: 'Annonce publiée', texte: 'Votre annonce est en ligne.' };
+    case 'LISTING_REJETEE':
+      return {
+        titre: 'Annonce rejetée',
+        texte: motif ?? 'Votre annonce n’a pas été validée.',
+      };
+    case 'LISTING_SUSPENDUE':
+      return {
+        titre: 'Annonce suspendue',
+        texte: motif ?? 'Votre annonce a été suspendue le temps d’une vérification.',
+      };
+    case 'LISTING_A_EXAMINER':
+      return {
+        titre: 'Annonce à examiner',
+        texte: `Une annonce a reçu ${String(payload.signalements ?? 'plusieurs')} signalements.`,
+      };
+    case 'BIENVENUE':
+      return {
+        titre: 'Bienvenue sur monbail',
+        texte: motif ?? 'Sauvegardez une recherche pour être alerté des nouvelles annonces.',
+      };
+    case 'KYC_VALIDE':
+      return { titre: 'Identité vérifiée', texte: 'Votre dossier KYC a été validé.' };
+    case 'KYC_REJETE':
+      return { titre: 'Dossier KYC rejeté', texte: motif ?? 'Votre dossier doit être corrigé.' };
+    case 'RECHERCHE_ALERTE':
+      return {
+        titre: 'Nouvelles annonces pour votre recherche',
+        texte: `${String(payload.nombre ?? 'De nouvelles')} annonce(s) correspondent à « ${String(
+          payload.recherche ?? 'votre recherche',
+        )} ».`,
+      };
+    default:
+      return { titre: template, texte: motif ?? '' };
+  }
+}
 
 export function formatXOF(amount: number): string {
   return `${amount.toLocaleString('fr-FR')} FCFA`;

@@ -30,9 +30,14 @@ export default function AnnoncesPage() {
     <main className="mx-auto max-w-5xl px-5 py-8">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Annonces</h1>
-        <Link href="/compte/annonces/nouvelle" className="text-sm font-medium text-brand hover:underline">
-          Publier une annonce
-        </Link>
+        <div className="flex gap-4 text-sm font-medium">
+          <Link href="/assistant-budget" className="text-brand hover:underline">
+            Assistant budget
+          </Link>
+          <Link href="/compte/annonces/nouvelle" className="text-brand hover:underline">
+            Publier une annonce
+          </Link>
+        </div>
       </div>
 
       <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">

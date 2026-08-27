@@ -1,6 +1,9 @@
 import { z } from 'zod';
+import { RENT_MAX, RENT_MIN } from '../constants.js';
 import { Commune, PropertyType } from '../enums.js';
+import { listingSummarySchema } from './listing.js';
 
+/** Critères de recherche d'annonces publiées. */
 export const searchListingsSchema = z.object({
   /** Budget cible mensuel (FCFA). La recherche renvoie exact + approchant (± 10 %). */
   budget: z.coerce.number().int().positive().optional(),
@@ -16,15 +19,97 @@ export const searchListingsSchema = z.object({
 });
 export type SearchListingsInput = z.infer<typeof searchListingsSchema>;
 
+/** Filtres réutilisables (sans pagination ni tri) — pour l'assistant et les recherches sauvegardées. */
+export const searchCriteriaSchema = searchListingsSchema
+  .pick({
+    budget: true,
+    commune: true,
+    quartier: true,
+    type: true,
+    nombrePiecesMin: true,
+    meuble: true,
+    surfaceMin: true,
+  })
+  .partial();
+export type SearchCriteria = z.infer<typeof searchCriteriaSchema>;
+
+// ── Assistant budget ─────────────────────────────────────────────────────────
+
+export const budgetAssistantSchema = searchCriteriaSchema.extend({
+  budget: z.coerce.number().int().min(RENT_MIN).max(RENT_MAX),
+});
+export type BudgetAssistantInput = z.infer<typeof budgetAssistantSchema>;
+
+export const budgetAssistantResultSchema = z.object({
+  fourchette: z.object({
+    min: z.number().int(),
+    cible: z.number().int(),
+    max: z.number().int(),
+  }),
+  /** Loyer ≤ budget cible. */
+  exactes: z.array(listingSummarySchema),
+  /** Budget cible < loyer ≤ budget + 10 %. */
+  approchantes: z.array(listingSummarySchema),
+  totalExactes: z.number().int(),
+  totalApprochantes: z.number().int(),
+});
+export type BudgetAssistantResult = z.infer<typeof budgetAssistantResultSchema>;
+
+// ── Assistant solvabilité (règle du tiers + colocation) ──────────────────────
+
 export const affordabilitySchema = z.object({
   revenuMensuel: z.coerce.number().int().positive(),
   commune: z.nativeEnum(Commune).optional(),
+  type: z.nativeEnum(PropertyType).optional(),
 });
 export type AffordabilityInput = z.infer<typeof affordabilitySchema>;
 
+export const affordabilityResultSchema = z.object({
+  revenuMensuel: z.number().int(),
+  loyerSoutenableSeul: z.number().int(),
+  ratio: z.number(),
+  loyerMedianZone: z.number().int(),
+  echantillonZone: z.number().int(),
+  colocationSuggeree: z.boolean(),
+  budgetParTaille: z.array(z.number().int()),
+  message: z.string(),
+  exemples: z.array(listingSummarySchema),
+});
+export type AffordabilityResult = z.infer<typeof affordabilityResultSchema>;
+
+// ── Recherches sauvegardées + alertes ───────────────────────────────────────
+
 export const savedSearchSchema = z.object({
-  label: z.string().trim().min(1).max(60),
-  criteres: searchListingsSchema.partial(),
+  label: z.string().trim().min(1, 'Donnez un nom à cette recherche').max(60),
+  criteres: searchCriteriaSchema,
   alertesActives: z.boolean().default(true),
 });
 export type SavedSearchInput = z.infer<typeof savedSearchSchema>;
+
+export const savedSearchUpdateSchema = z
+  .object({
+    label: z.string().trim().min(1).max(60).optional(),
+    alertesActives: z.boolean().optional(),
+  })
+  .refine((v) => v.label !== undefined || v.alertesActives !== undefined, {
+    message: 'Aucune modification fournie',
+  });
+export type SavedSearchUpdateInput = z.infer<typeof savedSearchUpdateSchema>;
+
+export const savedSearchViewSchema = z.object({
+  id: z.string().uuid(),
+  label: z.string(),
+  criteres: searchCriteriaSchema,
+  alertesActives: z.boolean(),
+  creeLe: z.string(),
+  derniereVerification: z.string().nullable(),
+  /** Nombre d'annonces trouvées par l'alerte et pas encore consultées. */
+  nouveauxResultats: z.number().int(),
+});
+export type SavedSearchView = z.infer<typeof savedSearchViewSchema>;
+
+export const savedSearchResultsSchema = z.object({
+  recherche: savedSearchViewSchema,
+  items: z.array(listingSummarySchema),
+});
+export type SavedSearchResults = z.infer<typeof savedSearchResultsSchema>;

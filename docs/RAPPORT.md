@@ -309,3 +309,85 @@ publique, signalement, retrait.
 **Prochaine étape** : jalon M3 — recherche & assistant budget (correspondances
 exactes / approchantes ± 10 %, règle du tiers du revenu, recherches sauvegardées +
 alertes, `analytics.search_event`).
+
+---
+
+## 2026-08-27 — Jalon M3 : assistant budget, recherches sauvegardées, alertes, notifications
+
+**Objet** — Transformer la recherche brute du M2 en un vrai accompagnement du
+locataire : séparation exacte/approchante autour du budget, conseil sur la règle
+du tiers du revenu et la colocation, recherches sauvegardées avec alertes
+automatiques, et un fil de notifications in-app pour rendre tout cela visible.
+
+**Livré — API**
+
+- **Assistant budget** : `GET /recherche/assistant-budget?budget=…` (public).
+  Renvoie la fourchette ± 10 %, les **correspondances exactes** (loyer ≤ budget,
+  triées meilleur rapport d'abord) et les **approchantes** (budget < loyer ≤ +10 %,
+  triées par écart croissant) via `repartirParBudget` du domaine. Filtres
+  commune / quartier / type / meublé / pièces réutilisés depuis `ListingsService`.
+- **Conseil de solvabilité** : `GET /recherche/soutenabilite?revenuMensuel=…`
+  (public). Loyer soutenable seul (règle du tiers, `conseilSolvabilite`), loyer
+  médian de la zone calculé sur `RentSample` (≥ 3 relevés, sinon « donnée
+  insuffisante »), recommandation de colocation et budget cumulé à 2/3, plus
+  quelques annonces d'exemple.
+- **Recherches sauvegardées** : `GET/POST/PATCH/DELETE /recherche/sauvegardees`
+  (+ `GET /recherche/sauvegardees/:id/resultats` qui renvoie les résultats frais
+  et marque les alertes de cette recherche comme vues). Plafond 20 par compte.
+- **Alertes** : balayage `@Cron` toutes les 5 min (`SearchService.alertesCron`,
+  coupure via `SAVED_SEARCH_ALERTS_ENABLED`). Pour chaque recherche active :
+  annonces publiées dans les 7 derniers jours correspondant aux critères,
+  dédoublonnées via `SavedSearchHit` (notification une seule fois), puis
+  notification `RECHERCHE_ALERTE`. `POST /recherche/alertes/executer`
+  (admin) force un passage — utilisé par les tests E2E.
+- **Notifications in-app** : `GET /notifications` (fil + compteur non lues),
+  `POST /notifications/:id/lu`, `POST /notifications/tout-lu`. Le `NotificationsService`
+  centralise `push(userId, template, payload)` (best-effort).
+- **Data Lake** : nouvel `AnalyticsService.recordSearchEvent` (module dédié,
+  sans PII) — alimente `analytics.search_event` depuis la recherche `/listings`
+  **et** l'assistant. `sessionHash` = SHA-256(poivre + jour UTC + IP + user-agent),
+  rotation quotidienne, non ré-identifiable ; `heureLocale` = heure d'Abidjan (UTC+0).
+
+**Livré — Web**
+
+- `/assistant-budget` — formulaire budget (obligatoire) + revenu (optionnel) +
+  filtres ; carte « Conseil de solvabilité » (message, loyer soutenable seul / à
+  deux, médiane de zone, encart colocation) ; sections « Dans votre budget » et
+  « Un peu au-dessus (± 10 %) » ; bouton « Sauvegarder cette recherche » (connecté).
+- `/compte/recherches` — liste des recherches, badge « n nouveaux », activation /
+  désactivation des alertes, suppression, lien vers les résultats.
+- `/compte/recherches/[id]` — résultats frais d'une recherche sauvegardée.
+- `/notifications` — fil, mise en évidence des non lues, « marquer lu » /
+  « tout marquer lu ».
+- En-tête : liens « Assistant budget » (public), « Mes recherches » et
+  « Notifications » avec pastille de compteur (connecté). Carte « Mes recherches &
+  alertes » sur `/compte`, lien depuis l'accueil et depuis `/annonces`.
+
+**Schéma / migration** — `20260829090000_m3_recherche` : `SavedSearch` gagne
+`label` et `lastCheckedAt` ; nouveau modèle `SavedSearchHit`
+(`@@unique([savedSearchId, listingId])`, `notifiedAt`, `seenAt`) ;
+`Notification` gagne `readAt` + index `(userId, readAt)`.
+
+**Arbitrages**
+
+- **Alertes par cron plutôt que par événement de publication** : découplage total
+  (pas de dépendance circulaire `Listings ↔ Search`), rattrape aussi les annonces
+  redevenues visibles autrement ; la latence (≤ 5 min) est sans conséquence pour
+  de la location.
+- **Libellés `Commune` / `PropertyType` remontés dans `@monbail/domain`**
+  (`labels.ts`) : source unique partagée API (textes de notification) / web ;
+  `apps/web/src/lib/labels.ts` les ré-exporte.
+- **Médiane de zone sur `RentSample`** (déjà alimenté par la publication d'annonces
+  au M2) plutôt qu'un nouveau calcul : le baromètre complet arrive au M4, cet
+  usage n'a besoin que d'un ordre de grandeur.
+- **Analytics dans un module isolé** (`AnalyticsModule`) sans dépendance : évite
+  d'alourdir `ListingsModule` / `SearchModule` et garde le Data Lake étanche.
+
+**Tests** — 56 (domain — dont `budget` : `conseilSolvabilite` colocation/solo/sans
+données ; `schemas/search` : bornes budget assistant, coercition query-string,
+recherches sauvegardées, résumé de critères) + 11 (api — dont défaut
+`SAVED_SEARCH_ALERTS_ENABLED`). E2E `docker compose` (voir plus bas).
+
+**Prochaine étape** : jalon M4 — baromètre des loyers (agrégat prix moyen au m²
+par commune / quartier / type, échantillon minimal, vue matérialisée + endpoint
+public et écran web).

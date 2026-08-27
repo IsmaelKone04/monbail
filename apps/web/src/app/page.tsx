@@ -43,8 +43,15 @@ export default function HomePage() {
         <p className="mt-1 text-sm text-slate-600">
           Pour un budget cible de {fourchette.cible.toLocaleString('fr-FR')} FCFA, monbail cherche
           entre {fourchette.min.toLocaleString('fr-FR')} et{' '}
-          {fourchette.max.toLocaleString('fr-FR')} FCFA.
+          {fourchette.max.toLocaleString('fr-FR')} FCFA, sépare les biens dans vos moyens de ceux à
+          portée, et vous conseille sur la règle du tiers du revenu.
         </p>
+        <Link
+          href="/assistant-budget"
+          className="mt-2 inline-block text-sm font-medium text-brand hover:underline"
+        >
+          Ouvrir l’assistant budget →
+        </Link>
       </section>
 
       <section className="mt-10">
