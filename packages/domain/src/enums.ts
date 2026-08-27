@@ -59,6 +59,38 @@ export const OrganisationRole = {
 } as const;
 export type OrganisationRole = (typeof OrganisationRole)[keyof typeof OrganisationRole];
 
+/**
+ * Preuve de rattachement d'un bien à une adresse physique réelle.
+ * Au moins une est exigée à la publication — sauf dans un quartier non desservi
+ * par la CIE/SODECI, où l'adresse déclarée + la géolocalisation précise suffisent.
+ */
+export const RattachementType = {
+  COMPTEUR_CIE: 'COMPTEUR_CIE',
+  COMPTEUR_SODECI: 'COMPTEUR_SODECI',
+  REFERENCE_FONCIERE: 'REFERENCE_FONCIERE',
+} as const;
+export type RattachementType = (typeof RattachementType)[keyof typeof RattachementType];
+
+/** Motif d'un signalement communautaire d'annonce. */
+export const ListingReportMotif = {
+  BIEN_EN_LITIGE: 'BIEN_EN_LITIGE',
+  PHOTOS_VOLEES: 'PHOTOS_VOLEES',
+  DEJA_LOUE: 'DEJA_LOUE',
+  FAUX_PROPRIETAIRE: 'FAUX_PROPRIETAIRE',
+  PRIX_ABUSIF: 'PRIX_ABUSIF',
+  COORDONNEES_DANS_ANNONCE: 'COORDONNEES_DANS_ANNONCE',
+  AUTRE: 'AUTRE',
+} as const;
+export type ListingReportMotif = (typeof ListingReportMotif)[keyof typeof ListingReportMotif];
+
+export const ReportStatus = {
+  OUVERT: 'OUVERT',
+  EN_EXAMEN: 'EN_EXAMEN',
+  FONDE: 'FONDE',
+  NON_FONDE: 'NON_FONDE',
+} as const;
+export type ReportStatus = (typeof ReportStatus)[keyof typeof ReportStatus];
+
 /** Niveau de vérification affiché sur une annonce. */
 export const VerificationLevel = {
   NON_VERIFIE: 'NON_VERIFIE',

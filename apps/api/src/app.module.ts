@@ -17,6 +17,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { KycModule } from './kyc/kyc.module.js';
 import { OrganisationsModule } from './organisations/organisations.module.js';
+import { ListingsModule } from './listings/listings.module.js';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { OrganisationsModule } from './organisations/organisations.module.js';
     UsersModule,
     KycModule,
     OrganisationsModule,
+    ListingsModule,
   ],
   controllers: [AppController],
   providers: [

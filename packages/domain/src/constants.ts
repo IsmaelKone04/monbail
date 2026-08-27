@@ -29,3 +29,20 @@ export const RENT_MAX = 5_000_000;
 /** Bornes de surface habitable (m²). */
 export const SURFACE_MIN = 6;
 export const SURFACE_MAX = 2_000;
+
+/** Nombre de photos exigées / autorisées par annonce. */
+export const LISTING_PHOTO_MIN = 3;
+export const LISTING_PHOTO_MAX = 12;
+
+/**
+ * Rayon (mètres) en deçà duquel deux annonces de même type, dans un quartier
+ * non desservi par la CIE/SODECI (donc sans numéro de compteur pour dédoublonner),
+ * sont considérées comme le même bien et refusées à la publication.
+ */
+export const LISTING_GEO_DEDUP_METERS = 60;
+
+/**
+ * Nombre de signalements communautaires ouverts qui met automatiquement une
+ * annonce en suspension le temps d'un examen humain.
+ */
+export const LISTING_REPORT_SUSPEND_THRESHOLD = 3;

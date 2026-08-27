@@ -1,0 +1,281 @@
+'use client';
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useState } from 'react';
+import { ListingReportMotif, listingReportSchema } from '@monbail/domain';
+import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import { useListing } from '@/lib/queries';
+import {
+  COMMUNE_LABEL,
+  PROPERTY_TYPE_LABEL,
+  REPORT_MOTIF_LABEL,
+  VERIF_LABEL,
+  formatXOF,
+} from '@/lib/labels';
+import { ApiError, useSession } from '@/lib/session';
+
+const RATTACHEMENT_LABEL: Record<string, string> = {
+  COMPTEUR_CIE: 'Compteur CIE au dossier',
+  COMPTEUR_SODECI: 'Compteur SODECI au dossier',
+  REFERENCE_FONCIERE: 'Référence foncière au dossier',
+};
+
+function Gallery({ photos }: { photos: { id: string; url: string | null }[] }) {
+  const ready = photos.filter((p) => p.url);
+  const [active, setActive] = useState(0);
+  if (ready.length === 0) {
+    return (
+      <div className="flex aspect-video items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-400">
+        Photos en cours de filigranage — revenez dans un instant.
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="overflow-hidden rounded-xl bg-slate-100">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ready[active]?.url ?? ''} alt="" className="aspect-video w-full object-cover" />
+      </div>
+      {ready.length > 1 && (
+        <div className="mt-2 flex gap-2 overflow-x-auto">
+          {ready.map((p, i) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setActive(i)}
+              className={`h-16 w-24 flex-shrink-0 overflow-hidden rounded border-2 ${
+                i === active ? 'border-brand' : 'border-transparent'
+              }`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.url ?? ''} alt="" className="h-full w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReportForm({ listingId }: { listingId: string }) {
+  const { status, authFetch } = useSession();
+  const [motif, setMotif] = useState<string>(ListingReportMotif.PHOTOS_VOLEES);
+  const [details, setDetails] = useState('');
+  const [state, setState] = useState<'idle' | 'sent'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (status !== 'authenticated') {
+    return (
+      <p className="text-sm text-slate-500">
+        <Link href="/connexion" className="text-brand hover:underline">
+          Connectez-vous
+        </Link>{' '}
+        pour signaler cette annonce.
+      </p>
+    );
+  }
+  if (state === 'sent') {
+    return <Alert tone="success">Merci. Votre signalement a été transmis à la modération.</Alert>;
+  }
+
+  async function submit(e: React.FormEvent): Promise<void> {
+    e.preventDefault();
+    setError(null);
+    const parsed = listingReportSchema.safeParse({ motif, details });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Formulaire invalide');
+      return;
+    }
+    setBusy(true);
+    try {
+      await authFetch(`/listings/${listingId}/signalements`, {
+        method: 'POST',
+        body: JSON.stringify(parsed.data),
+      });
+      setState('sent');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Envoi impossible');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-3">
+      {error && <Alert tone="error">{error}</Alert>}
+      <Field label="Motif">
+        <Select value={motif} onChange={(e) => setMotif(e.target.value)}>
+          {Object.values(ListingReportMotif).map((m) => (
+            <option key={m} value={m}>
+              {REPORT_MOTIF_LABEL[m]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Détails">
+        <Input
+          value={details}
+          onChange={(e) => setDetails(e.target.value)}
+          placeholder="Ce que vous avez constaté (min. 10 caractères)"
+        />
+      </Field>
+      <Button type="submit" variant="danger" loading={busy}>
+        Envoyer le signalement
+      </Button>
+    </form>
+  );
+}
+
+export default function ListingDetailPage() {
+  const params = useParams<{ id: string }>();
+  const { data: listing, isLoading, error } = useListing(params.id);
+  const [reportOpen, setReportOpen] = useState(false);
+
+  if (isLoading) {
+    return <main className="mx-auto max-w-3xl px-5 py-12 text-sm text-slate-500">Chargement…</main>;
+  }
+  if (error || !listing) {
+    return (
+      <main className="mx-auto max-w-3xl px-5 py-12">
+        <Alert tone="error">Cette annonce est introuvable ou n’est plus disponible.</Alert>
+        <Link href="/annonces" className="mt-4 inline-block text-sm text-brand hover:underline">
+          ← Retour aux annonces
+        </Link>
+      </main>
+    );
+  }
+
+  return (
+    <main className="mx-auto max-w-4xl space-y-6 px-5 py-8">
+      <Link href="/annonces" className="text-sm text-brand hover:underline">
+        ← Toutes les annonces
+      </Link>
+
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-4">
+          <Gallery photos={listing.photos} />
+          <div>
+            <h1 className="text-2xl font-bold">{listing.titre}</h1>
+            <p className="mt-1 text-sm text-slate-500">
+              {PROPERTY_TYPE_LABEL[listing.type]} · {COMMUNE_LABEL[listing.commune]} —{' '}
+              {listing.quartier}
+            </p>
+          </div>
+          <p className="whitespace-pre-line text-sm text-slate-700">{listing.description}</p>
+
+          <Card>
+            <h2 className="text-sm font-semibold text-slate-700">Caractéristiques</h2>
+            <dl className="mt-2 grid grid-cols-2 gap-y-1 text-sm text-slate-600">
+              <dt>Surface</dt>
+              <dd className="text-right font-medium">{listing.surfaceM2} m²</dd>
+              <dt>Pièces</dt>
+              <dd className="text-right font-medium">{listing.nombrePieces}</dd>
+              <dt>Meublé</dt>
+              <dd className="text-right font-medium">{listing.meuble ? 'Oui' : 'Non'}</dd>
+              <dt>Loyer au m²</dt>
+              <dd className="text-right font-medium">{formatXOF(listing.loyerM2)}</dd>
+              <dt>Adresse déclarée</dt>
+              <dd className="text-right font-medium">{listing.adresseDeclaree}</dd>
+              {listing.reperes && (
+                <>
+                  <dt>Repères</dt>
+                  <dd className="text-right font-medium">{listing.reperes}</dd>
+                </>
+              )}
+            </dl>
+          </Card>
+
+          {listing.indivision && (
+            <Alert tone="warning">
+              Le propriétaire déclare que ce bien est détenu en indivision (succession). Exigez
+              l’accord écrit de tous les héritiers avant tout versement.
+            </Alert>
+          )}
+          {listing.zoneNonDesservie && (
+            <Alert tone="warning">
+              Quartier non encore desservi par la CIE/SODECI : eau et électricité par moyens
+              alternatifs (forage, groupe, solaire). Vérifiez sur place avant de vous engager.
+            </Alert>
+          )}
+        </div>
+
+        <div className="space-y-4">
+          <Card>
+            <p className="text-2xl font-bold text-brand-dark">{formatXOF(listing.loyerMensuel)}</p>
+            <p className="text-xs text-slate-500">par mois</p>
+            <dl className="mt-3 space-y-1 text-sm text-slate-600">
+              <div className="flex justify-between">
+                <dt>Avance demandée</dt>
+                <dd className="font-medium">
+                  {formatXOF(listing.avanceDemandee)} ({listing.avanceMois} mois)
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>Caution</dt>
+                <dd className="font-medium">
+                  {formatXOF(listing.cautionDemandee)} ({listing.cautionMois} mois)
+                </dd>
+              </div>
+            </dl>
+            <p className="mt-2 text-xs text-slate-500">
+              Plafonds légaux (loi n°2019-576) : avance et caution limitées à 2 mois chacune.
+            </p>
+          </Card>
+
+          <Card>
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-700">Vérification</h2>
+              <Badge tone={listing.verificationLevel === 'NON_VERIFIE' ? 'neutral' : 'success'}>
+                {VERIF_LABEL[listing.verificationLevel]}
+              </Badge>
+            </div>
+            <ul className="mt-2 space-y-1 text-xs text-slate-600">
+              {listing.rattachements.map((r) => (
+                <li key={r}>✓ {RATTACHEMENT_LABEL[r] ?? r}</li>
+              ))}
+              {listing.rattachements.length === 0 && (
+                <li>Aucun compteur — bien situé en zone non desservie.</li>
+              )}
+            </ul>
+          </Card>
+
+          <Card>
+            <h2 className="text-sm font-semibold text-slate-700">Propriétaire</h2>
+            <p className="mt-1 font-medium">{listing.proprietaire.fullName}</p>
+            <div className="mt-1 flex flex-wrap gap-1">
+              {listing.proprietaire.badges.map((b) => (
+                <Badge key={b} tone="brand">
+                  {b.replace(/_/g, ' ').toLowerCase()}
+                </Badge>
+              ))}
+              {listing.proprietaire.monbailScore != null && (
+                <Badge tone="neutral">score {listing.proprietaire.monbailScore}</Badge>
+              )}
+            </div>
+            <p className="mt-3 text-xs text-slate-500">
+              La messagerie sécurisée (numéros masqués) arrive au prochain jalon. En attendant,
+              n’envoyez jamais d’avance sans avoir visité le bien.
+            </p>
+          </Card>
+
+          <Card>
+            <button
+              type="button"
+              onClick={() => setReportOpen((o) => !o)}
+              className="text-sm font-medium text-red-600 hover:underline"
+            >
+              {reportOpen ? 'Fermer' : 'Signaler cette annonce'}
+            </button>
+            {reportOpen && (
+              <div className="mt-3">
+                <ReportForm listingId={listing.id} />
+              </div>
+            )}
+          </Card>
+        </div>
+      </div>
+    </main>
+  );
+}

@@ -7,6 +7,7 @@ import { cn } from '@/lib/cn';
 const TABS = [
   { href: '/admin/kyc', label: 'Vérifications KYC' },
   { href: '/admin/agences', label: 'Agréments d’agences' },
+  { href: '/admin/annonces', label: 'Modération des annonces' },
 ];
 
 export function AdminNav() {

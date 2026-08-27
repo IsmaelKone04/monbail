@@ -25,16 +25,16 @@ export default function HomePage() {
 
       <div className="mt-6 flex flex-wrap gap-3">
         <Link
-          href="/inscription"
+          href="/annonces"
           className="rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-dark"
         >
-          Créer un compte
+          Voir les annonces
         </Link>
         <Link
-          href="/connexion"
+          href="/inscription"
           className="rounded-lg border border-brand px-4 py-2.5 text-sm font-semibold text-brand hover:bg-brand-light"
         >
-          Se connecter
+          Créer un compte
         </Link>
       </div>
 
@@ -48,7 +48,12 @@ export default function HomePage() {
       </section>
 
       <section className="mt-10">
-        <h2 className="text-lg font-semibold">Quelques biens types</h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">Quelques biens types</h2>
+          <Link href="/annonces" className="text-sm font-medium text-brand hover:underline">
+            Toutes les annonces →
+          </Link>
+        </div>
         <ul className="mt-3 divide-y rounded-lg border">
           {exemples.map((e) => (
             <li key={e.commune} className="flex items-center justify-between px-4 py-3">

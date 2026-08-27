@@ -1,0 +1,755 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  LISTING_GEO_DEDUP_METERS,
+  LISTING_PHOTO_MIN,
+  LISTING_REPORT_SUSPEND_THRESHOLD,
+  ListingStatus,
+  RattachementType,
+  UserRole,
+  VerificationLevel,
+  boundingBox,
+  budgetRange,
+  haversineMeters,
+  verifierAvanceCaution,
+  type CreateListingInput,
+  type Listing,
+  type ListingModerationInput,
+  type ListingModerationRow,
+  type ListingModerationView,
+  type ListingPage,
+  type ListingReportInput,
+  type ListingSummary,
+  type MyListing,
+  type SearchListingsInput,
+} from '@monbail/domain';
+import type { Listing as PrismaListing, ListingPhoto, Prisma } from '@prisma/client';
+import { AuditService } from '../common/audit/audit.service.js';
+import { HashingService } from '../common/crypto/hashing.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { StorageService } from '../storage/storage.service.js';
+import { UsersService } from '../users/users.service.js';
+import { PhotoQueue } from './photo/photo.queue.js';
+
+/** Statuts où le bien n'occupe plus « sa place » : son rattachement redevient libre. */
+const RELEASED: ListingStatus[] = [ListingStatus.REJETEE, ListingStatus.LIBEREE];
+const EDITABLE: ListingStatus[] = [
+  ListingStatus.BROUILLON,
+  ListingStatus.EN_MODERATION,
+  ListingStatus.REJETEE,
+  ListingStatus.SUSPENDUE,
+];
+
+type Ctx = { ip: string | null; userAgent: string | null };
+type ListingWithPhotos = PrismaListing & { photos: ListingPhoto[] };
+
+@Injectable()
+export class ListingsService {
+  private readonly logger = new Logger(ListingsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly storage: StorageService,
+    private readonly audit: AuditService,
+    private readonly hashing: HashingService,
+    private readonly users: UsersService,
+    private readonly photoQueue: PhotoQueue,
+  ) {}
+
+  // ── Création / gestion par le propriétaire ─────────────────────────────────
+
+  async create(userId: string, input: CreateListingInput, ctx: Ctx): Promise<MyListing> {
+    const legal = verifierAvanceCaution({
+      loyerMensuel: input.loyerMensuel,
+      avance: input.avanceDemandee,
+      caution: input.cautionDemandee,
+    });
+    if (!legal.conforme) {
+      throw new BadRequestException(legal.violations.join(' '));
+    }
+
+    for (const key of input.photos) {
+      this.storage.assertOwnedKey(key, 'LISTING_PHOTO', userId);
+    }
+
+    await this.assertRattachementLibre(input, null);
+
+    const organisationId = await this.resolveAgreedOrganisation(userId);
+
+    const listing = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.listing.create({
+        data: {
+          ownerId: userId,
+          organisationId,
+          titre: input.titre,
+          description: input.description,
+          propertyType: input.type,
+          commune: input.commune,
+          quartier: input.quartier,
+          adresseDeclaree: input.adresseDeclaree,
+          reperes: input.reperes ?? null,
+          latitude: input.geo.lat,
+          longitude: input.geo.lng,
+          surfaceM2: input.surfaceM2,
+          nombrePieces: input.nombrePieces,
+          meuble: input.meuble,
+          loyerMensuel: input.loyerMensuel,
+          avanceDemandee: input.avanceDemandee,
+          cautionDemandee: input.cautionDemandee,
+          compteurCie: input.compteurCie ?? null,
+          compteurSodeci: input.compteurSodeci ?? null,
+          referenceFonciere: input.referenceFonciere ?? null,
+          zoneNonDesservie: input.zoneNonDesservie,
+          indivision: input.indivision,
+          status: ListingStatus.EN_MODERATION,
+          verificationLevel: VerificationLevel.NON_VERIFIE,
+          photos: {
+            create: input.photos.map((storageKey, ordre) => ({ storageKey, ordre })),
+          },
+        },
+        include: { photos: { orderBy: { ordre: 'asc' } } },
+      });
+      return created;
+    });
+
+    await this.photoQueue.enqueue(listing.photos.map((p) => p.id));
+
+    await this.audit.record({
+      actorId: userId,
+      action: 'LISTING_CREATED',
+      entityType: 'Listing',
+      entityId: listing.id,
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+      metadata: {
+        commune: input.commune,
+        zoneNonDesservie: input.zoneNonDesservie,
+        rattachement: this.rattachementsOf(listing),
+      },
+    });
+
+    return this.toMyListing(listing);
+  }
+
+  async update(
+    userId: string,
+    id: string,
+    input: Prisma.ListingUpdateInput & {
+      loyerMensuel?: number;
+      avanceDemandee?: number;
+      cautionDemandee?: number;
+    },
+    ctx: Ctx,
+  ): Promise<MyListing> {
+    const listing = await this.ownedOrThrow(userId, id);
+    if (!EDITABLE.includes(listing.status as ListingStatus)) {
+      throw new ConflictException('Cette annonce ne peut plus être modifiée dans son état actuel');
+    }
+
+    const loyer = (input.loyerMensuel as number | undefined) ?? listing.loyerMensuel;
+    const avance = (input.avanceDemandee as number | undefined) ?? listing.avanceDemandee;
+    const caution = (input.cautionDemandee as number | undefined) ?? listing.cautionDemandee;
+    const legal = verifierAvanceCaution({ loyerMensuel: loyer, avance, caution });
+    if (!legal.conforme) throw new BadRequestException(legal.violations.join(' '));
+
+    const updated = await this.prisma.listing.update({
+      where: { id },
+      data: input,
+      include: { photos: { orderBy: { ordre: 'asc' } } },
+    });
+    await this.audit.record({
+      actorId: userId,
+      action: 'LISTING_UPDATED',
+      entityType: 'Listing',
+      entityId: id,
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+      metadata: { champs: Object.keys(input) },
+    });
+    return this.toMyListing(updated);
+  }
+
+  async resubmit(userId: string, id: string, ctx: Ctx): Promise<MyListing> {
+    const listing = await this.ownedOrThrow(userId, id);
+    const resubmittable: ListingStatus[] = [
+      ListingStatus.BROUILLON,
+      ListingStatus.REJETEE,
+      ListingStatus.SUSPENDUE,
+    ];
+    if (!resubmittable.includes(listing.status as ListingStatus)) {
+      throw new ConflictException("Cette annonce n'est pas en attente de re-soumission");
+    }
+    if (listing.photos.length < LISTING_PHOTO_MIN) {
+      throw new BadRequestException(`Au moins ${LISTING_PHOTO_MIN} photos sont requises`);
+    }
+    await this.assertRattachementLibre(
+      {
+        compteurCie: listing.compteurCie,
+        compteurSodeci: listing.compteurSodeci,
+        referenceFonciere: listing.referenceFonciere,
+        zoneNonDesservie: listing.zoneNonDesservie,
+        type: listing.propertyType,
+        geo: { lat: listing.latitude ?? 0, lng: listing.longitude ?? 0 },
+      },
+      id,
+    );
+    const updated = await this.prisma.listing.update({
+      where: { id },
+      data: { status: ListingStatus.EN_MODERATION, moderationMotif: null },
+      include: { photos: { orderBy: { ordre: 'asc' } } },
+    });
+    await this.audit.record({
+      actorId: userId,
+      action: 'LISTING_RESUBMITTED',
+      entityType: 'Listing',
+      entityId: id,
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+    });
+    return this.toMyListing(updated);
+  }
+
+  async withdraw(userId: string, id: string, ctx: Ctx): Promise<MyListing> {
+    const listing = await this.ownedOrThrow(userId, id);
+    const withdrawable: ListingStatus[] = [
+      ListingStatus.EN_MODERATION,
+      ListingStatus.PUBLIEE,
+      ListingStatus.RESERVEE,
+      ListingStatus.SUSPENDUE,
+    ];
+    if (!withdrawable.includes(listing.status as ListingStatus)) {
+      throw new ConflictException('Cette annonce ne peut pas être retirée dans son état actuel');
+    }
+    const updated = await this.prisma.listing.update({
+      where: { id },
+      data: { status: ListingStatus.LIBEREE, releasedAt: new Date() },
+      include: { photos: { orderBy: { ordre: 'asc' } } },
+    });
+    await this.emitLifecycle(updated, 'RETIREE');
+    await this.audit.record({
+      actorId: userId,
+      action: 'LISTING_WITHDRAWN',
+      entityType: 'Listing',
+      entityId: id,
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+    });
+    return this.toMyListing(updated);
+  }
+
+  async listMine(userId: string): Promise<MyListing[]> {
+    const rows = await this.prisma.listing.findMany({
+      where: { ownerId: userId },
+      orderBy: { createdAt: 'desc' },
+      include: { photos: { orderBy: { ordre: 'asc' } } },
+    });
+    return Promise.all(rows.map((r) => this.toMyListing(r)));
+  }
+
+  async getMine(userId: string, id: string): Promise<MyListing> {
+    return this.toMyListing(await this.ownedOrThrow(userId, id));
+  }
+
+  // ── Consultation publique ─────────────────────────────────────────────────
+
+  async search(input: SearchListingsInput): Promise<ListingPage> {
+    const where: Prisma.ListingWhereInput = { status: ListingStatus.PUBLIEE };
+    if (input.commune) where.commune = input.commune;
+    if (input.quartier) where.quartier = { contains: input.quartier, mode: 'insensitive' };
+    if (input.type) where.propertyType = input.type;
+    if (input.meuble !== undefined) where.meuble = input.meuble;
+    if (input.nombrePiecesMin) where.nombrePieces = { gte: input.nombrePiecesMin };
+    if (input.surfaceMin) where.surfaceM2 = { gte: input.surfaceMin };
+    if (input.budget) {
+      const { min, max } = budgetRange(input.budget);
+      where.loyerMensuel = { gte: min, lte: max };
+    }
+
+    const orderBy: Prisma.ListingOrderByWithRelationInput =
+      input.tri === 'PRIX_ASC'
+        ? { loyerMensuel: 'asc' }
+        : input.tri === 'PRIX_DESC'
+          ? { loyerMensuel: 'desc' }
+          : { publishedAt: 'desc' };
+
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.listing.count({ where }),
+      this.prisma.listing.findMany({
+        where,
+        orderBy,
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+        include: { photos: { orderBy: { ordre: 'asc' }, take: 1 } },
+      }),
+    ]);
+
+    return {
+      items: rows.map((r) => this.toSummary(r)),
+      page: input.page,
+      pageSize: input.pageSize,
+      total,
+    };
+  }
+
+  async getPublic(id: string): Promise<Listing> {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id },
+      include: { photos: { orderBy: { ordre: 'asc' } } },
+    });
+    const visible: ListingStatus[] = [
+      ListingStatus.PUBLIEE,
+      ListingStatus.RESERVEE,
+      ListingStatus.LOUEE,
+    ];
+    if (!listing || !visible.includes(listing.status as ListingStatus)) {
+      throw new NotFoundException('Annonce introuvable');
+    }
+    void this.emitLifecycle(listing, 'VUE').catch(() => undefined);
+    return this.toListing(listing);
+  }
+
+  async report(
+    userId: string,
+    id: string,
+    input: ListingReportInput,
+    ctx: Ctx,
+  ): Promise<{ recu: true }> {
+    const listing = await this.prisma.listing.findUnique({ where: { id } });
+    if (!listing) throw new NotFoundException('Annonce introuvable');
+    if (listing.ownerId === userId) {
+      throw new BadRequestException('Vous ne pouvez pas signaler votre propre annonce');
+    }
+    const already = await this.prisma.listingReport.findFirst({
+      where: { listingId: id, reporterId: userId },
+      select: { id: true },
+    });
+    if (already) throw new ConflictException('Vous avez déjà signalé cette annonce');
+
+    await this.prisma.listingReport.create({
+      data: { listingId: id, reporterId: userId, motif: input.motif, details: input.details },
+    });
+
+    const openCount = await this.prisma.listingReport.count({
+      where: { listingId: id, status: 'OUVERT' },
+    });
+    const active: ListingStatus[] = [ListingStatus.PUBLIEE, ListingStatus.RESERVEE];
+    if (
+      openCount >= LISTING_REPORT_SUSPEND_THRESHOLD &&
+      active.includes(listing.status as ListingStatus)
+    ) {
+      await this.prisma.listing.update({
+        where: { id },
+        data: {
+          status: ListingStatus.SUSPENDUE,
+          moderationMotif: `Suspendue automatiquement après ${openCount} signalements`,
+        },
+      });
+      await this.notify(listing.ownerId, 'LISTING_SUSPENDUE', {
+        motif: 'Signalements multiples — en cours de vérification',
+      });
+      await this.notifyAdmins('LISTING_A_EXAMINER', { listingId: id, signalements: openCount });
+    }
+
+    await this.audit.record({
+      actorId: userId,
+      action: 'LISTING_REPORTED',
+      entityType: 'Listing',
+      entityId: id,
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+      metadata: { motif: input.motif },
+    });
+    await this.prisma.fraudSignal
+      .create({
+        data: {
+          ipHash: this.hashing.pseudonymise(ctx.ip),
+          pattern: `SIGNALEMENT_${input.motif}`,
+          severite: 2,
+        },
+      })
+      .catch(() => undefined);
+
+    return { recu: true };
+  }
+
+  // ── Modération (admin) ────────────────────────────────────────────────────
+
+  async listPending(): Promise<ListingModerationRow[]> {
+    const rows = await this.prisma.listing.findMany({
+      where: { status: ListingStatus.EN_MODERATION },
+      orderBy: { createdAt: 'asc' },
+      include: {
+        owner: { select: { fullName: true, kycStatus: true } },
+        _count: { select: { photos: true } },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      titre: r.titre,
+      commune: r.commune,
+      quartier: r.quartier,
+      loyerMensuel: r.loyerMensuel,
+      proprietaireNom: r.owner.fullName,
+      proprietaireKyc: r.owner.kycStatus,
+      zoneNonDesservie: r.zoneNonDesservie,
+      nbPhotos: r._count.photos,
+      soumiseLe: r.createdAt.toISOString(),
+    }));
+  }
+
+  async adminGet(id: string): Promise<ListingModerationView> {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id },
+      include: {
+        photos: { orderBy: { ordre: 'asc' } },
+        owner: { select: { kycStatus: true, phone: true } },
+      },
+    });
+    if (!listing) throw new NotFoundException('Annonce introuvable');
+
+    const base = await this.toMyListing(listing);
+    const photosOriginales = await Promise.all(
+      listing.photos.map(async (p) => ({
+        id: p.id,
+        viewUrl: await this.storage.createDownloadUrl(p.storageKey),
+      })),
+    );
+    return {
+      ...base,
+      proprietaireKyc: listing.owner.kycStatus,
+      proprietairePhone: listing.owner.phone,
+      photosOriginales,
+    };
+  }
+
+  async moderate(
+    adminId: string,
+    id: string,
+    input: ListingModerationInput,
+    ctx: Ctx,
+  ): Promise<ListingModerationView> {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id },
+      include: { owner: { select: { kycStatus: true } } },
+    });
+    if (!listing) throw new NotFoundException('Annonce introuvable');
+
+    const status = listing.status as ListingStatus;
+    if (input.decision === 'PUBLIER' || input.decision === 'REJETER') {
+      if (status !== ListingStatus.EN_MODERATION) {
+        throw new ConflictException("Cette annonce n'est pas en attente de modération");
+      }
+    } else if (
+      !([ListingStatus.PUBLIEE, ListingStatus.RESERVEE, ListingStatus.EN_MODERATION] as ListingStatus[]).includes(
+        status,
+      )
+    ) {
+      throw new ConflictException('Cette annonce ne peut pas être suspendue dans son état actuel');
+    }
+
+    if (input.decision === 'PUBLIER') {
+      const nbPhotos = await this.prisma.listingPhoto.count({ where: { listingId: id } });
+      if (nbPhotos < LISTING_PHOTO_MIN) {
+        throw new BadRequestException(`Au moins ${LISTING_PHOTO_MIN} photos sont requises`);
+      }
+    }
+
+    let next: ListingStatus;
+    let template: string;
+    let verificationLevel = listing.verificationLevel as VerificationLevel;
+
+    if (input.decision === 'PUBLIER') {
+      next = ListingStatus.PUBLIEE;
+      template = 'LISTING_PUBLIEE';
+      verificationLevel =
+        !listing.zoneNonDesservie && listing.owner.kycStatus === 'VERIFIE'
+          ? VerificationLevel.DOCUMENTS_VERIFIES
+          : VerificationLevel.NON_VERIFIE;
+    } else if (input.decision === 'REJETER') {
+      next = ListingStatus.REJETEE;
+      template = 'LISTING_REJETEE';
+    } else {
+      next = ListingStatus.SUSPENDUE;
+      template = 'LISTING_SUSPENDUE';
+    }
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const u = await tx.listing.update({
+        where: { id },
+        data: {
+          status: next,
+          verificationLevel,
+          moderationMotif: input.motif ?? null,
+          publishedAt:
+            input.decision === 'PUBLIER' && !listing.publishedAt ? new Date() : listing.publishedAt,
+        },
+        include: {
+          photos: { orderBy: { ordre: 'asc' } },
+          owner: { select: { kycStatus: true, phone: true } },
+        },
+      });
+      await tx.listingModeration.create({
+        data: {
+          listingId: id,
+          moderatorId: adminId,
+          approuve: input.decision === 'PUBLIER',
+          note: input.motif ?? null,
+        },
+      });
+      if (input.decision === 'PUBLIER') {
+        await tx.rentSample.create({
+          data: {
+            commune: u.commune,
+            quartier: u.quartier,
+            propertyType: u.propertyType,
+            surfaceM2: u.surfaceM2,
+            loyerMensuel: u.loyerMensuel,
+            prixM2: Math.round((u.loyerMensuel / u.surfaceM2) * 100) / 100,
+            source: 'ANNONCE_PUBLIEE',
+            listingId: u.id,
+          },
+        });
+      }
+      await tx.notification.create({
+        data: {
+          userId: u.ownerId,
+          channel: 'IN_APP',
+          template,
+          payload: input.motif ? { motif: input.motif } : {},
+        },
+      });
+      return u;
+    });
+
+    if (input.decision === 'PUBLIER') {
+      await this.emitLifecycle(updated, 'PUBLIEE');
+    }
+    await this.audit.record({
+      actorId: adminId,
+      action: `LISTING_${input.decision}`,
+      entityType: 'Listing',
+      entityId: id,
+      ip: ctx.ip,
+      userAgent: ctx.userAgent,
+      metadata: { motif: input.motif ?? null },
+    });
+
+    const base = await this.toMyListing(updated);
+    const photosOriginales = await Promise.all(
+      updated.photos.map(async (p) => ({
+        id: p.id,
+        viewUrl: await this.storage.createDownloadUrl(p.storageKey),
+      })),
+    );
+    return {
+      ...base,
+      proprietaireKyc: updated.owner.kycStatus,
+      proprietairePhone: updated.owner.phone,
+      photosOriginales,
+    };
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+
+  private async ownedOrThrow(userId: string, id: string): Promise<ListingWithPhotos> {
+    const listing = await this.prisma.listing.findUnique({
+      where: { id },
+      include: { photos: { orderBy: { ordre: 'asc' } } },
+    });
+    if (!listing) throw new NotFoundException('Annonce introuvable');
+    if (listing.ownerId !== userId) throw new ForbiddenException('Cette annonce ne vous appartient pas');
+    return listing;
+  }
+
+  private async resolveAgreedOrganisation(userId: string): Promise<string | null> {
+    const membership = await this.prisma.organisationMember.findFirst({
+      where: { userId, organisation: { status: 'AGREEE' } },
+      select: { organisationId: true },
+    });
+    return membership?.organisationId ?? null;
+  }
+
+  private rattachementsOf(l: {
+    compteurCie: string | null;
+    compteurSodeci: string | null;
+    referenceFonciere: string | null;
+  }): RattachementType[] {
+    const out: RattachementType[] = [];
+    if (l.compteurCie) out.push(RattachementType.COMPTEUR_CIE);
+    if (l.compteurSodeci) out.push(RattachementType.COMPTEUR_SODECI);
+    if (l.referenceFonciere) out.push(RattachementType.REFERENCE_FONCIERE);
+    return out;
+  }
+
+  /**
+   * Vérifie qu'aucune annonce active ne revendique déjà le même bien :
+   * par identifiant (compteur / référence foncière) ou, en zone non desservie,
+   * par proximité GPS.
+   */
+  private async assertRattachementLibre(
+    input: {
+      compteurCie?: string | null;
+      compteurSodeci?: string | null;
+      referenceFonciere?: string | null;
+      zoneNonDesservie: boolean;
+      type: string;
+      geo: { lat: number; lng: number };
+    },
+    selfId: string | null,
+  ): Promise<void> {
+    const notReleased: Prisma.ListingWhereInput = {
+      status: { notIn: RELEASED },
+      ...(selfId ? { id: { not: selfId } } : {}),
+    };
+
+    const idClauses: Prisma.ListingWhereInput[] = [];
+    if (input.compteurCie) idClauses.push({ compteurCie: input.compteurCie });
+    if (input.compteurSodeci) idClauses.push({ compteurSodeci: input.compteurSodeci });
+    if (input.referenceFonciere) idClauses.push({ referenceFonciere: input.referenceFonciere });
+    if (idClauses.length > 0) {
+      const clash = await this.prisma.listing.findFirst({
+        where: { ...notReleased, OR: idClauses },
+        select: { id: true },
+      });
+      if (clash) {
+        throw new ConflictException(
+          'Un logement avec ce compteur ou cette référence foncière est déjà listé. ' +
+            'Si vous êtes le propriétaire légitime, contactez le support.',
+        );
+      }
+    }
+
+    if (input.zoneNonDesservie && input.geo.lat !== 0 && input.geo.lng !== 0) {
+      const box = boundingBox(input.geo, LISTING_GEO_DEDUP_METERS);
+      const nearby = await this.prisma.listing.findMany({
+        where: {
+          ...notReleased,
+          propertyType: input.type as PrismaListing['propertyType'],
+          latitude: { gte: box.minLat, lte: box.maxLat },
+          longitude: { gte: box.minLng, lte: box.maxLng },
+        },
+        select: { latitude: true, longitude: true },
+      });
+      const collision = nearby.some(
+        (n) =>
+          n.latitude != null &&
+          n.longitude != null &&
+          haversineMeters(input.geo, { lat: n.latitude, lng: n.longitude }) <
+            LISTING_GEO_DEDUP_METERS,
+      );
+      if (collision) {
+        throw new ConflictException(
+          'Un logement de même type est déjà listé à cette position. ' +
+            'En zone non desservie, un seul bien par emplacement est autorisé — contactez le support si c’est une erreur.',
+        );
+      }
+    }
+  }
+
+  private async notify(userId: string, template: string, payload: Prisma.InputJsonValue): Promise<void> {
+    await this.prisma.notification
+      .create({ data: { userId, channel: 'IN_APP', template, payload } })
+      .catch((e) => this.logger.warn(`Notification ${template} non créée : ${(e as Error).message}`));
+  }
+
+  private async notifyAdmins(template: string, payload: Prisma.InputJsonValue): Promise<void> {
+    const admins = await this.prisma.user.findMany({
+      where: { role: UserRole.ADMIN },
+      select: { id: true },
+    });
+    await Promise.all(admins.map((a) => this.notify(a.id, template, payload)));
+  }
+
+  private async emitLifecycle(l: PrismaListing, event: string): Promise<void> {
+    const joursExposition =
+      event === 'PUBLIEE'
+        ? 0
+        : l.publishedAt
+          ? Math.round((Date.now() - l.publishedAt.getTime()) / 86_400_000)
+          : null;
+    await this.prisma.listingLifecycleEvent
+      .create({
+        data: {
+          listingId: l.id,
+          event,
+          commune: l.commune,
+          propertyType: l.propertyType,
+          surfaceM2: l.surfaceM2,
+          loyerAffiche: l.loyerMensuel,
+          joursExposition,
+        },
+      })
+      .catch((e) =>
+        this.logger.warn(`Événement analytics ${event} non écrit : ${(e as Error).message}`),
+      );
+  }
+
+  private photoUrl(p: ListingPhoto | undefined): string | null {
+    return p?.watermarkedKey ? this.storage.publicUrl(p.watermarkedKey) : null;
+  }
+
+  private toSummary(l: PrismaListing & { photos: ListingPhoto[] }): ListingSummary {
+    return {
+      id: l.id,
+      titre: l.titre,
+      type: l.propertyType,
+      commune: l.commune,
+      quartier: l.quartier,
+      surfaceM2: l.surfaceM2,
+      nombrePieces: l.nombrePieces,
+      meuble: l.meuble,
+      loyerMensuel: l.loyerMensuel,
+      loyerM2: Math.round((l.loyerMensuel / l.surfaceM2) * 100) / 100,
+      status: l.status as ListingStatus,
+      verificationLevel: l.verificationLevel as VerificationLevel,
+      zoneNonDesservie: l.zoneNonDesservie,
+      photoUrl: this.photoUrl(l.photos[0]),
+      publieLe: l.publishedAt?.toISOString() ?? null,
+    };
+  }
+
+  private async toListing(l: ListingWithPhotos): Promise<Listing> {
+    const proprietaire = await this.users.getPublicProfile(l.ownerId);
+    return {
+      ...this.toSummary(l),
+      description: l.description,
+      adresseDeclaree: l.adresseDeclaree,
+      reperes: l.reperes,
+      geo: l.latitude != null && l.longitude != null ? { lat: l.latitude, lng: l.longitude } : null,
+      avanceDemandee: l.avanceDemandee,
+      cautionDemandee: l.cautionDemandee,
+      avanceMois: Math.round((l.avanceDemandee / l.loyerMensuel) * 10) / 10,
+      cautionMois: Math.round((l.cautionDemandee / l.loyerMensuel) * 10) / 10,
+      indivision: l.indivision,
+      rattachements: this.rattachementsOf(l),
+      photos: l.photos.map((p) => ({
+        id: p.id,
+        url: this.photoUrl(p),
+        pretPourAffichage: p.processedAt != null,
+      })),
+      proprietaire: {
+        id: proprietaire.id,
+        fullName: proprietaire.fullName,
+        monbailScore: proprietaire.monbailScore,
+        badges: proprietaire.badges,
+      },
+    };
+  }
+
+  private async toMyListing(l: ListingWithPhotos): Promise<MyListing> {
+    return {
+      ...(await this.toListing(l)),
+      compteurCie: l.compteurCie,
+      compteurSodeci: l.compteurSodeci,
+      referenceFonciere: l.referenceFonciere,
+      motifModeration: l.moderationMotif,
+      modifiable: EDITABLE.includes(l.status as ListingStatus),
+    };
+  }
+}

@@ -436,6 +436,7 @@ model Listing {
   propertyType PropertyType
   commune      Commune
   quartier     String
+  adresseDeclaree String     // lot / rue / repères — obligatoire, surtout en zone non desservie
   reperes      String?       // repères d'adressage informel ("après la pharmacie X")
   latitude     Float?
   longitude    Float?
@@ -448,13 +449,19 @@ model Listing {
   avanceDemandee  Int
   cautionDemandee Int
 
-  // Clé d'unicité physique du bien : numéro de compteur CIE (électricité) ou SODECI (eau).
-  // Empêche la double publication du même logement par deux comptes.
-  numeroCompteur String  @unique
-  indivision     Boolean @default(false)
+  // Rattachement du bien à une adresse réelle (anti double-location). Au moins un
+  // identifiant est exigé — SAUF si `zoneNonDesservie` : les quartiers en extension
+  // d'Abidjan n'ont pas encore de branchement CIE/SODECI, donc aucun compteur.
+  // Dans ce cas l'anti-doublon bascule sur la proximité GPS.
+  compteurCie       String?
+  compteurSodeci    String?
+  referenceFonciere String?   // n° lot/îlot, ACD, lettre d'attribution, titre foncier
+  zoneNonDesservie  Boolean @default(false)
+  indivision        Boolean @default(false)
 
   status            ListingStatus     @default(BROUILLON)
   verificationLevel VerificationLevel @default(NON_VERIFIE)
+  moderationMotif   String?
 
   publishedAt DateTime?
   rentedAt    DateTime?
@@ -476,6 +483,10 @@ model Listing {
   @@index([commune, propertyType])
   @@index([loyerMensuel])
   @@index([ownerId])
+  @@index([compteurCie])
+  @@index([compteurSodeci])
+  @@index([referenceFonciere])
+  @@index([latitude, longitude])
   @@schema("public")
 }
 
@@ -487,6 +498,8 @@ model ListingPhoto {
   watermarkedKey String?  // version filigranée servie publiquement
   phash          String?  // hash perceptuel — détection de photos volées / réutilisées
   ordre          Int      @default(0)
+  processedAt    DateTime? // horodatage du filigranage réussi
+  processingError String?  // dernière erreur du worker, le cas échéant
   createdAt      DateTime @default(now())
 
   @@index([listingId])

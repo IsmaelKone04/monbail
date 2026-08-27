@@ -44,4 +44,11 @@ describe('validateEnv', () => {
     expect(env.UPLOAD_MAX_MB).toBe(10);
     expect(env.ARGON2_MEMORY_COST).toBe(19_456);
   });
+
+  it('applique les valeurs par défaut du filigranage des photos', () => {
+    const env = validateEnv(base);
+    expect(env.LISTING_PHOTO_WIDTH).toBe(1600);
+    expect(env.PHOTO_WORKER_CONCURRENCY).toBe(3);
+    expect(env.WATERMARK_TEXT).toContain('monbail');
+  });
 });

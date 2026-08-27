@@ -10,6 +10,7 @@ export * from './schemas/search.js';
 export * from './schemas/escrow.js';
 export * from './schemas/chat.js';
 export * from './budget.js';
+export * from './geo.js';
 export * from './escrow-state-machine.js';
 export * from './phone-redaction.js';
 export * from './legal.js';

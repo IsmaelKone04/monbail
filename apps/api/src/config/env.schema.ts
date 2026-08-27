@@ -48,6 +48,13 @@ export const envSchema = z.object({
   // Taille maximale (Mo) acceptée pour une pièce justificative.
   UPLOAD_MAX_MB: z.coerce.number().int().positive().default(10),
 
+  // Filigrane apposé sur les photos d'annonces avant diffusion publique.
+  WATERMARK_TEXT: z.string().default('monbail.ci — vérifiez avant de payer'),
+  // Largeur max (px) de la version publique filigranée.
+  LISTING_PHOTO_WIDTH: z.coerce.number().int().positive().default(1600),
+  // Traitements de filigranage en parallèle dans le worker.
+  PHOTO_WORKER_CONCURRENCY: z.coerce.number().int().positive().default(3),
+
   PAYMENT_PROVIDER: z.enum(['simulator', 'cinetpay', 'bizao']).default('simulator'),
   PAYMENT_CURRENCY: z.string().default('XOF'),
   PAYMENT_SIMULATOR_DELAY_MS: z.coerce.number().int().nonnegative().default(4000),

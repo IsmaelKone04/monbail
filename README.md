@@ -5,12 +5,15 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M1 — authentification & KYC livré**. Inscription /
-> connexion (téléphone + mot de passe), JWT access + refresh avec rotation, RBAC par
-> rôle, parcours KYC complet (dépôt de pièces via URL signées MinIO, revue admin,
-> preuve Mobile Money), onboarding d'agence (RCCM + agrément), écrans web
-> correspondants. Socle M0 (config, Prisma, Redis, health, schéma de données complet,
-> infra Docker) inchangé. Suite : M2 Annonces. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> État d'avancement : **jalon M2 — annonces livré**. En plus de l'auth/KYC (M1) :
+> publication d'annonces avec plafonds légaux (loi n°2019-576), **rattachement
+> souple du bien** (compteur CIE/SODECI, référence foncière, ou déclaration
+> « quartier non desservi » avec anti-doublon par proximité GPS), upload de photos
+> **filigranées** par un worker BullMQ, recherche filtrée avec fourchette budget
+> ± 10 %, signalement communautaire, file de modération admin, et les écrans web
+> correspondants (`/annonces`, `/annonces/[id]`, `/compte/annonces*`,
+> `/admin/annonces`). Socle M0 (config, Prisma, Redis, health, schéma de données,
+> infra Docker) inchangé. Suite : M3 Recherche & assistant budget. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
 > [docs/SOUVERAINETE-DONNEES.md](docs/SOUVERAINETE-DONNEES.md).
@@ -181,7 +184,7 @@ Un nouveau compte créé via `/inscription` démarre au statut KYC *non vérifi�
 parcours `Mon compte › Vérifier mon identité` permet de le faire passer *en cours*,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés au M1
+### Parcours & routes livrés (M1 + M2)
 
 | Domaine | API (`/api/…`) | Web |
 |---|---|---|
@@ -190,10 +193,19 @@ puis l'admin le valide depuis `Administration › Vérifications KYC`.
 | Uploads | `POST /uploads/sign` (URL signée MinIO, upload direct navigateur → stockage) | — |
 | KYC | `GET /kyc/me`, `POST /kyc/submit`, `GET /kyc/pending` *(admin)*, `GET /kyc/:userId` *(admin)*, `POST /kyc/decisions` *(admin)* | `/compte/verification`, `/admin/kyc` |
 | Agences | `POST /organisations/onboarding`, `GET /organisations/mine`, `GET /organisations/pending` *(admin)*, `POST /organisations/:id/decisions` *(admin)* | `/compte/agence`, `/admin/agences` |
+| Annonces (bailleur) | `POST /listings`, `PATCH /listings/:id`, `POST /listings/:id/resoumettre`, `POST /listings/:id/retirer`, `GET /listings/mine`, `GET /listings/mine/:id` | `/compte/annonces`, `/compte/annonces/nouvelle`, `/compte/annonces/:id/modifier` |
+| Annonces (public) | `GET /listings` (filtres + budget ± 10 %), `GET /listings/:id`, `POST /listings/:id/signalements` | `/annonces`, `/annonces/:id` |
+| Modération | `GET /admin/listings/pending`, `GET /admin/listings/:id`, `POST /admin/listings/:id/moderation` | `/admin/annonces` |
 
 Sécurité : mots de passe **argon2id**, refresh tokens opaques stockés hachés (SHA-256 +
 poivre) avec **rotation** et détection de réutilisation, IP/empreintes **pseudonymisées**
-avant journalisation, pièces KYC servies uniquement via URL signées à durée limitée.
+avant journalisation, pièces KYC **et photos d'annonces originales** servies uniquement
+via URL signées à durée limitée (seule la version filigranée des photos est publique).
+
+**Rattachement d'un bien** : au moins un identifiant (compteur CIE, compteur SODECI,
+référence foncière) — sauf `zoneNonDesservie` pour les quartiers sans branchement
+CIE/SODECI, où l'anti-doublon se fait par proximité GPS (60 m). Plafonds loi
+n°2019-576 (avance et caution ≤ 2 mois) refusés à la publication.
 
 ## Documentation
 

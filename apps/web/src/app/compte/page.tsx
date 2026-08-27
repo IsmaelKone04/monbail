@@ -88,6 +88,23 @@ function AccountView() {
 
       {canRunAgency && (
         <Card>
+          <h2 className="text-sm font-semibold text-slate-700">Mes annonces</h2>
+          <p className="mt-1 text-sm text-slate-600">
+            Publiez et suivez vos biens. Chaque annonce passe en modération avant d’être visible.
+          </p>
+          <div className="mt-4 flex gap-2">
+            <Link href="/compte/annonces">
+              <Button variant="secondary">Voir mes annonces</Button>
+            </Link>
+            <Link href="/compte/annonces/nouvelle">
+              <Button>Publier</Button>
+            </Link>
+          </div>
+        </Card>
+      )}
+
+      {canRunAgency && (
+        <Card>
           <h2 className="text-sm font-semibold text-slate-700">Agence immobilière</h2>
           <p className="mt-1 text-sm text-slate-600">
             {account.organisationId

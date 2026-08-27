@@ -23,6 +23,10 @@ export function SiteHeader() {
         </Link>
 
         <nav className="flex items-center gap-3 text-sm">
+          <Link href="/annonces" className="font-medium text-slate-600 hover:text-brand">
+            Annonces
+          </Link>
+
           {status === 'loading' && <span className="text-slate-400">…</span>}
 
           {status === 'anonymous' && (
@@ -41,6 +45,14 @@ export function SiteHeader() {
 
           {status === 'authenticated' && user && (
             <>
+              {(user.role === 'PROPRIETAIRE' || user.role === 'GESTIONNAIRE') && (
+                <Link
+                  href="/compte/annonces"
+                  className="font-medium text-slate-600 hover:text-brand"
+                >
+                  Mes annonces
+                </Link>
+              )}
               {user.role === 'ADMIN' && (
                 <Link href="/admin/kyc" className="font-medium text-slate-600 hover:text-brand">
                   Administration

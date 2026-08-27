@@ -200,3 +200,112 @@ admin → agrément vérifié de bout en bout (URLs signées MinIO incluses).
 **Prochaine étape** : jalon M2 — annonces (CRUD, plafonds légaux, unicité par compteur
 CIE/SODECI, upload + filigrane des photos via worker BullMQ, file de modération) et
 écrans web de publication / recherche.
+
+---
+
+## 2026-08-27 — Jalon M2 : annonces, rattachement souple, filigrane, modération
+
+**Contexte** : livrer le cœur « offre » de la plateforme — publier un bien, le
+retrouver, le modérer — de bout en bout (API + écrans web + tests).
+
+**Décision structurante — l'unicité d'un bien ne peut pas reposer sur le seul
+numéro de compteur.** Le cadrage initial faisait de `numeroCompteur` (CIE/SODECI)
+la clé anti double-location, obligatoire et unique. Or de nombreux quartiers en
+extension du Grand Abidjan (Port-Bouët/Gonzagueville, Songon…) ne sont pas encore
+desservis par la CIE ni la SODECI : ces logements n'ont **aucun compteur**. Retour
+terrain d'Ismaël (5 ans vécus dans un quartier de Port-Bouët sans eau SODECI).
+
+Nouveau modèle de **rattachement** : une annonce prouve son ancrage physique par
+**au moins un** identifiant parmi — compteur CIE, compteur SODECI, référence
+foncière (n° lot/îlot, ACD, lettre d'attribution, titre foncier). Si le quartier
+n'est pas desservi, le bailleur coche `zoneNonDesservie` : l'annonce est acceptée
+sur la base de l'adresse déclarée + la géolocalisation, l'anti-doublon bascule sur
+une **règle de proximité GPS** (rayon 60 m, même type de bien → refus), et
+l'annonce reste au niveau `NON_VERIFIE` (badge « zone non desservie ») tant qu'une
+visite terrain ne l'a pas confirmée. Les identifiants sont normalisés (majuscules,
+sans séparateurs) et l'unicité est vérifiée en transaction contre toutes les
+annonces non terminées (hors `REJETEE` / `LIBEREE`).
+
+**Livré — API** (NestJS, `@monbail/domain`)
+
+- **CRUD annonce propriétaire** : `POST /listings` (KYC vérifié requis, passe en
+  `EN_MODERATION`), `PATCH /listings/:id` (champs éditables, replafonnement légal
+  revérifié), `POST /listings/:id/resoumettre`, `POST /listings/:id/retirer`,
+  `GET /listings/mine`, `GET /listings/mine/:id`.
+- **Plafonds loi n°2019-576** appliqués côté schéma zod **et** revérifiés côté
+  service (`verifierAvanceCaution`) : avance ≤ 2 mois, caution ≤ 2 mois.
+- **Photos** : upload direct navigateur → MinIO (originaux **privés**), puis
+  **filigranage asynchrone** par un worker BullMQ (file `listing-photo-watermark`,
+  4 tentatives, back-off exponentiel). Le worker (sharp) redimensionne à 1600 px,
+  appose un filigrane diagonal répété, produit un WebP servi publiquement sous
+  `public/annonces/`, et calcule un *average hash* 64 bits (détection de photos
+  réutilisées, exploité aux jalons suivants). Tourne dans le processus API —
+  extractible en conteneur dédié sans changement de code.
+- **Recherche publique** : `GET /listings` — filtres commune / quartier / type /
+  meublé / pièces / surface, bande de prix budget ± 10 % (`budgetRange`), tri,
+  pagination. `GET /listings/:id` — détail public (rattachements exposés en
+  catégories, valeurs masquées), émet un événement analytics `VUE`.
+- **Signalement communautaire** : `POST /listings/:id/signalements` (motifs :
+  bien en litige, photos volées, déjà loué, faux propriétaire, prix abusif,
+  coordonnées dans l'annonce…). Au-delà de 3 signalements ouverts, l'annonce est
+  **suspendue automatiquement** et les admins notifiés. Alimente
+  `analytics.fraud_signal`.
+- **Modération admin** : `GET /admin/listings/pending`, `GET /admin/listings/:id`
+  (photos originales en URL signée, rattachements en clair, KYC + téléphone du
+  propriétaire), `POST /admin/listings/:id/moderation` → `PUBLIER` / `REJETER` /
+  `SUSPENDRE`. La publication fixe le `verificationLevel`
+  (`DOCUMENTS_VERIFIES` si KYC vérifié et hors zone non desservie, sinon
+  `NON_VERIFIE`), crée un `RentSample` (source baromètre) et émet l'événement
+  `analytics.listing_lifecycle_event` `PUBLIEE`.
+- Journal d'audit sur toutes les actions (création, modif, modération, signalement).
+
+**Livré — Web**
+
+- `/annonces` — recherche filtrée + grille de cartes + pagination + fourchette
+  budget ± 10 % affichée en direct.
+- `/annonces/[id]` — détail : galerie filigranée, caractéristiques, ventilation
+  loyer/avance/caution avec rappel des plafonds légaux, encart vérification &
+  rattachements, carte propriétaire (badges/score), avertissements indivision et
+  zone non desservie, formulaire de signalement.
+- `/compte/annonces` — liste + statuts + actions (modifier / re-soumettre /
+  retirer), suivi du filigranage, motif de modération affiché.
+- `/compte/annonces/nouvelle` — formulaire complet : localisation + géoloc
+  navigateur, plafonds légaux en direct, bascule « quartier non desservi » qui
+  masque/impose les identifiants, upload multi-photos (3 à 12).
+- `/compte/annonces/[id]/modifier` — édition des champs autorisés.
+- `/admin/annonces` — file de modération + revue (photos, rattachements, KYC) +
+  publication / rejet / suspension motivés.
+- En-tête : lien « Annonces » public, « Mes annonces » pour les bailleurs ; onglet
+  « Modération des annonces » dans l'admin.
+
+**Schéma / migration** : migration `20260828100000_m2_annonces` — `Listing`
+gagne `adresseDeclaree`, `compteurCie`, `compteurSodeci`, `referenceFonciere`,
+`zoneNonDesservie`, `moderationMotif` (et perd `numeroCompteur`) ;
+`ListingPhoto` gagne `processedAt` / `processingError`. Index de recherche sur les
+identifiants et sur `(latitude, longitude)`.
+
+**Arbitrages**
+
+- **Unicité des identifiants vérifiée applicativement** (transaction + index non
+  unique) plutôt que par contrainte partielle PostgreSQL : évite la dérive de
+  schéma Prisma (les index partiels ne s'expriment pas en `schema.prisma`). Une
+  contrainte `UNIQUE ... WHERE status <> 'REJETEE'` en SQL brut reste un
+  durcissement possible au M7.
+- **Worker de filigrane in-process** au MVP : suffisant, observable, et le code est
+  déjà isolé (`listings/photo/`) pour un déport ultérieur.
+- **Annonces du seed sans photo** : le parcours photo réel (upload → filigrane →
+  affichage) est prouvé par les tests E2E ; injecter de fausses images binaires
+  dans le seed n'apporterait rien.
+
+**Tests** : 44 (domain — dont `listing` : plafonds légaux, exigence d'au moins un
+rattachement sauf zone non desservie, normalisation ; `geo` : haversine,
+bounding-box) + 10 (api — dont `image.util` : WebP filigrané, redimensionnement,
+empreintes distinctes). E2E `docker compose` : 14/14 — recherche, détail, refus
+avance illégale, création en modération, refus doublon de compteur (409), refus
+doublon géographique en zone non desservie (409), acceptation hors rayon,
+filigranage effectif des 3 photos par le worker, publication admin, visibilité
+publique, signalement, retrait.
+
+**Prochaine étape** : jalon M3 — recherche & assistant budget (correspondances
+exactes / approchantes ± 10 %, règle du tiers du revenu, recherches sauvegardées +
+alertes, `analytics.search_event`).

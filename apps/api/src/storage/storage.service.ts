@@ -8,6 +8,7 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import type { Readable } from 'node:stream';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { UploadContentType, UploadPurpose, UploadSignInput, UploadTicket } from '@monbail/domain';
 import { AppConfigService } from '../config/config.module.js';
@@ -19,12 +20,16 @@ const EXTENSION: Record<UploadContentType, string> = {
   'application/pdf': 'pdf',
 };
 
-/** Préfixe de stockage et visibilité par contexte d'upload. */
+/**
+ * Préfixe de stockage et visibilité par contexte d'upload.
+ * Les originaux des photos d'annonces restent PRIVÉS : seule la version filigranée
+ * produite par le worker est publiée sous `public/annonces/`.
+ */
 const LAYOUT: Record<UploadPurpose, { prefix: string; public: boolean }> = {
   KYC: { prefix: 'kyc', public: false },
   ORG_DOC: { prefix: 'organisations', public: false },
   VISIT_PHOTO: { prefix: 'visites', public: false },
-  LISTING_PHOTO: { prefix: 'public/annonces', public: true },
+  LISTING_PHOTO: { prefix: 'annonces', public: false },
 };
 
 @Injectable()
@@ -141,6 +146,36 @@ export class StorageService implements OnModuleInit {
 
   publicUrl(storageKey: string): string {
     return `${this.publicBase}/${this.bucket}/${storageKey}`;
+  }
+
+  /** Clé publique de la version filigranée d'une photo d'annonce. */
+  watermarkKey(listingId: string, photoId: string): string {
+    return `public/annonces/${listingId}/${photoId}.webp`;
+  }
+
+  /** Télécharge un objet complet en mémoire (worker de filigranage). */
+  async getObjectBuffer(storageKey: string): Promise<Buffer> {
+    const res = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key: storageKey }),
+    );
+    const stream = res.Body as Readable;
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) {
+      chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : Buffer.from(chunk));
+    }
+    return Buffer.concat(chunks);
+  }
+
+  /** Écrit un objet (dérivé public généré côté serveur). */
+  async putObject(storageKey: string, body: Buffer, contentType: string): Promise<void> {
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: this.bucket,
+        Key: storageKey,
+        Body: body,
+        ContentType: contentType,
+      }),
+    );
   }
 
   /** Vérifie qu'une clé appartient bien au contexte et au propriétaire attendus. */
