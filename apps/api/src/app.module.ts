@@ -27,6 +27,10 @@ import { SearchModule } from './search/search.module.js';
 import { BarometreModule } from './barometre/barometre.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { ChatModule } from './chat/chat.module.js';
+import { ReputationModule } from './reputation/reputation.module.js';
+import { HelpModule } from './help/help.module.js';
+import { SupportModule } from './support/support.module.js';
+import { TrustModule } from './trust/trust.module.js';
 
 @Module({
   imports: [
@@ -72,8 +76,12 @@ import { ChatModule } from './chat/chat.module.js';
     NotificationsModule,
     SearchModule,
     BarometreModule,
+    ReputationModule,
     PaymentsModule,
     ChatModule,
+    HelpModule,
+    SupportModule,
+    TrustModule,
   ],
   controllers: [AppController],
   providers: [

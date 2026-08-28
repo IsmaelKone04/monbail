@@ -15,39 +15,23 @@ hash du commit — la liste sert aussi d'historique des décisions.
 
 - **Ajoutée le** : 2026-09-01
 - **Gravité** : élevée (séparation des pouvoirs / intégrité des litiges)
-- **Statut** : à faire
+- **Statut** : **corrigé** (jalon M8, commit `8b341a4`)
 
-**Contexte.** Le compte `ADMIN` peut ouvrir un séquestre de location, faire une
-offre de vente et démarrer une conversation, alors qu'il est censé seulement
-gérer la plateforme. Deux causes :
+**Problème.** Le compte `ADMIN` pouvait ouvrir un séquestre, faire une offre de
+vente et démarrer une conversation : les routes de transaction n'imposaient aucun
+rôle, et `RolesGuard`/`KycVerifiedGuard` traitent `ADMIN` comme un passe-partout.
+Risque : un admin ouvre un séquestre en tant que locataire, déclenche un litige,
+puis s'auto-arbitre via `POST /admin/escrow/arbitrer` et se vire les fonds.
 
-1. Les routes `/escrow`, `/sequestre-vente`, `/chat/conversations` n'imposent
-   aucun rôle : tout compte authentifié y a accès.
-2. `RolesGuard` **et** `KycVerifiedGuard` traitent `ADMIN` comme un passe-partout
-   (`if (user.role === UserRole.ADMIN) return true;`), donc l'admin saute aussi
-   la vérification KYC.
+**Correctif appliqué.** `NonAdminGuard` (`common/guards/non-admin.guard.ts`) sur
+`POST /escrow`, `POST /escrow/financer`, `POST /sequestre-vente`,
+`POST /sequestre-vente/arrhes`, `POST /chat/conversations`,
+`POST /chat/conversations/:id/messages` → **403 pour un compte `ADMIN`**. Un admin
+qui veut aussi utiliser le marché se crée un compte usager distinct. E2E M8 :
+« l'admin ne peut ni réserver, ni contacter un bailleur » (403).
 
-**Risque concret.** Un admin peut ouvrir un séquestre en tant que locataire,
-déclencher un litige, puis s'auto-arbitrer via `POST /admin/escrow/arbitrer` et se
-virer les fonds. Conflit d'intérêt direct avec ses fonctions de modération, de
-validation KYC et d'arbitrage.
-
-**Correctif envisagé.**
-
-- Garde-fou `assertActeurNonAdmin(role)` dans `EscrowService.open`,
-  `SaleEscrowService.open` et `ChatService.startConversation` →
-  `ForbiddenException` : « Un compte administrateur ne peut pas effectuer de
-  transaction sur la plateforme. »
-- Étendre au rôle agence `GESTIONNAIRE` s'il ne doit pas non plus être partie
-  côté locataire/acheteur (à trancher).
-- Retirer le contournement `ADMIN` de `KycVerifiedGuard` pour ces routes (l'admin
-  n'a pas de KYC de partie).
-- Un admin qui veut aussi utiliser le marché se crée un compte séparé —
-  comportement voulu, à documenter.
-- Tests : E2E « l'admin ne peut ni réserver, ni acheter, ni contacter un
-  bailleur » (403).
-
-**Rattachement** : jalon M8 (Confiance & Support — séparation des pouvoirs).
+**Reste ouvert** : faut-il aussi bloquer le rôle agence `GESTIONNAIRE` côté
+locataire/acheteur ? (à trancher, non bloquant).
 
 ---
 
@@ -55,39 +39,59 @@ validation KYC et d'arbitrage.
 
 - **Ajoutée le** : 2026-09-01
 - **Gravité** : moyenne (anti-désintermédiation FT-16 / FB-09)
+- **Statut** : **corrigé** (jalon M8, commit `8b341a4`)
+
+**Problème.** `analyserMessageChat` ne masquait un numéro que s'il comptait ≥ 8
+chiffres consécutifs (séparateurs de ponctuation tolérés). Contournable en
+insérant des lettres parasites (`05p4j55p`) ou en remplaçant des chiffres par des
+sosies (`o7 o8 o9 1o 11`).
+
+**Correctif appliqué** (`packages/domain/src/phone-redaction.ts`, + 4 tests) :
+
+1. `normaliserLeet` — substitue `o→0`, `l/I→1`, `s→5`, `b→8`, `g/q→9`, `z→2`
+   **uniquement** quand la lettre touche un chiffre.
+2. `masquerTokensObfusques` — masque un token (≤ 24 car.) si : ≥ 8 chiffres ;
+   **ou** ≥ 5 chiffres avec une lettre isolée coincée entre deux chiffres
+   (signature d'un numéro camouflé, pas d'une référence foncière qui a des blocs
+   de lettres) ; **ou** après leet ≥ 8 chiffres. Un suffixe d'unité pur
+   (`150000f`, `500m2`) est exclu.
+3. `NUMERO_INTERROMPU` — regex tolérant une lettre entre chaque chiffre
+   (`(?:\d[\s.-]?[a-zà-ÿ]?[\s.-]?){8,}`), linéaire.
+4. Raison `NUMERO_OBFUSQUE` + gravité `+1` (contournement délibéré = signal fort).
+
+Faux positifs vérifiés non déclenchés : `150000f`, `rdv 15h30 au 8e étage`,
+référence foncière `TF12345COCODYRIV4`.
+
+**Reste** : le cas `07-ab-08-cd-09` (deux lettres consécutives entre chiffres) est
+accepté comme angle mort — diminishing returns.
+
+---
+
+## C3 — `DepositState` divergent entre Prisma et `@monbail/domain`
+
+- **Ajoutée le** : 2026-09-02
+- **Gravité** : basse (le modèle `Deposit` n'est pas encore câblé)
 - **Statut** : à faire
 
-**Contexte.** `analyserMessageChat` masque un numéro s'il compte **≥ 8 chiffres**
-au total (après conversion des chiffres écrits en toutes lettres). Un utilisateur
-peut le contourner en insérant des lettres parasites entre les chiffres, ou en
-remplaçant des chiffres par des lettres ressemblantes :
+Le schéma Prisma définit `DepositState = DETENUE | RESTITUEE_LOCATAIRE |
+VERSEE_PROPRIETAIRE | PARTAGEE | EN_LITIGE` ; `packages/domain/src/enums.ts`
+définit `CONSERVEE | EN_RESTITUTION | RESTITUEE | RETENUE_PARTIELLE | EN_LITIGE`.
+Aucun code ne consomme encore l'enum côté domaine, donc pas d'impact runtime,
+mais à réconcilier avant d'implémenter la restitution de caution (probable M9/M10).
 
-- `05p4j55p23k1` (lettres parasites intercalées) ;
-- `o7 o8 o9 1o 11` (leetspeak : `o`→0, `l`/`i`→1, `s`→5…) ;
-- `zéro cinq . p . quatre` (mélange lettres/mots/ponctuation).
+---
 
-Le comptage brut échoue dès qu'assez de chiffres sont remplacés par des
-sosies, et la regex `NUMERO_BRUT` ne matche pas les runs interrompus par des
-lettres.
+## C4 — Le seed n'était pas idempotent (FK séquestre)
 
-**Correctif envisagé** (dans `packages/domain/src/phone-redaction.ts`, avec tests).
+- **Ajoutée le** : 2026-09-02
+- **Gravité** : basse (dev uniquement)
+- **Statut** : **atténué** (jalon M8, commit `8b341a4`)
 
-1. **Normalisation leet contextuelle** : remplacer `o/O→0`, `l/I→1`, `s/S→5`,
-   `b→8`, `g→9`… **uniquement** quand le caractère est adjacent à un chiffre
-   (évite de massacrer le texte normal).
-2. **Détection de token « quasi-numéro »** : pour chaque token séparé par des
-   espaces, si `longueur ≤ 20`, `≥ 5 chiffres` et `≥ 1 lettre` sans former un mot
-   du dictionnaire courant → masquer le token entier.
-3. **Run élargi** : nouvelle regex tolérant des lettres isolées entre les
-   chiffres (`(?:\d[\s.\-]?[a-z]?){8,}` borné, sans quantificateur imbriqué pour
-   rester linéaire), appliquée après la normalisation leet.
-4. Recalculer la gravité : un token quasi-numéro vaut au moins autant qu'une
-   séquence numérique longue.
-5. Cas de test : les trois exemples ci-dessus + faux positifs à ne pas déclencher
-   (« RDV samedi à 15h30 au 8e étage », « lot B118 îlot 7 »).
-
-**Rattachement** : correctif de sécurité, à traiter avant M12 (idéalement adossé
-à M8).
+`prisma/seed.ts` faisait `listing.deleteMany({ ownerId })` puis recréait, ce qui
+échouait (`P2003`) dès qu'une annonce de démo portait un séquestre ou une
+conversation créés via l'app en test. Atténué : le seed ne supprime plus que les
+annonces sans transaction rattachée et saute la recréation si le compteur CIE
+existe déjà. Une refonte complète en `upsert` reste souhaitable.
 
 ---
 

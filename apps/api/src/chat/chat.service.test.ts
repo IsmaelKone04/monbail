@@ -98,6 +98,7 @@ function makeService() {
       k === 'CHAT_HISTORY_PAGE_SIZE' ? 30 : k === 'CHAT_FRAUD_SEVERITY_THRESHOLD' ? 3 : undefined,
   };
   const realtime = { emitNewMessage: vi.fn(), emitRead: vi.fn(), emitTyping: vi.fn() };
+  const score = { record: vi.fn(async () => undefined) };
 
   const service = new ChatService(
     prisma as never,
@@ -107,6 +108,7 @@ function makeService() {
     hashing as never,
     config as never,
     realtime as never,
+    score as never,
   );
   return { service, realtime, fraudSignals, notifications };
 }

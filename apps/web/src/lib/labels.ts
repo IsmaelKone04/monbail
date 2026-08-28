@@ -3,13 +3,18 @@ import {
   PROPERTY_CATEGORY_LABEL,
   PROPERTY_TYPE_LABEL,
   TRANSACTION_TYPE_LABEL,
+  type DisputeStatus,
   type EscrowState,
+  type HelpArticleCategory,
   type KycStatus,
   type ListingReportMotif,
   type ListingStatus,
   type ListingSummary,
   type OrganisationStatus,
   type SaleEscrowState,
+  type SupportTicketCategory,
+  type SupportTicketPriority,
+  type SupportTicketStatus,
   type UserRole,
   type VerificationLevel,
 } from '@monbail/domain';
@@ -244,6 +249,63 @@ export function formatDate(iso: string): string {
     year: 'numeric',
   });
 }
+
+export const HELP_CATEGORY_LABEL: Record<HelpArticleCategory, string> = {
+  DEMARRAGE: 'Démarrer',
+  SECURITE_FRAUDE: 'Sécurité & fraude',
+  SEQUESTRE_PAIEMENT: 'Séquestre & paiement',
+  ANNONCES: 'Annonces',
+  LITIGES: 'Litiges',
+  COMPTE_KYC: 'Compte & identité',
+};
+
+export const SUPPORT_CATEGORY_LABEL: Record<SupportTicketCategory, string> = {
+  COMPTE: 'Compte',
+  ANNONCE: 'Annonce',
+  PAIEMENT_SEQUESTRE: 'Paiement / séquestre',
+  LITIGE: 'Litige',
+  FRAUDE: 'Fraude / arnaque',
+  SUGGESTION: 'Suggestion',
+  AUTRE: 'Autre',
+};
+
+export const SUPPORT_STATUS_LABEL: Record<SupportTicketStatus, string> = {
+  OUVERT: 'Ouvert',
+  EN_COURS: 'En cours',
+  EN_ATTENTE_USAGER: 'En attente de votre réponse',
+  RESOLU: 'Résolu',
+  FERME: 'Fermé',
+};
+
+export const SUPPORT_STATUS_TONE: Record<SupportTicketStatus, 'neutral' | 'success' | 'warning' | 'danger' | 'brand'> = {
+  OUVERT: 'warning',
+  EN_COURS: 'brand',
+  EN_ATTENTE_USAGER: 'warning',
+  RESOLU: 'success',
+  FERME: 'neutral',
+};
+
+export const SUPPORT_PRIORITY_LABEL: Record<SupportTicketPriority, string> = {
+  BASSE: 'Basse',
+  NORMALE: 'Normale',
+  HAUTE: 'Haute',
+  URGENTE: 'Urgente',
+};
+
+export const DISPUTE_STATUS_LABEL: Record<DisputeStatus, string> = {
+  OUVERT: 'Ouvert',
+  INSTRUCTION: 'En médiation',
+  TRANCHE: 'Tranché',
+  CLOS: 'Clos',
+};
+
+export const SCORE_BADGE_LABEL: Record<string, string> = {
+  TRES_FIABLE: 'Très fiable',
+  FIABLE: 'Fiable',
+  A_SURVEILLER: 'À surveiller',
+  IDENTITE_VERIFIEE: 'Identité vérifiée',
+  AGENCE_AGREEE: 'Agence agréée',
+};
 
 /** Horodatage court pour la messagerie : « 14:32 » aujourd'hui, « 3 sept. » sinon. */
 export function formatChatTime(iso: string): string {

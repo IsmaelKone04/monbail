@@ -1,5 +1,12 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { KycStatus, OrganisationStatus, type Account, type PublicUser, type UpdateProfileInput } from '@monbail/domain';
+import {
+  KycStatus,
+  OrganisationStatus,
+  badgesScore,
+  type Account,
+  type PublicUser,
+  type UpdateProfileInput,
+} from '@monbail/domain';
 import type { KycStatus as KycStatusT, UserRole } from '@monbail/domain';
 import type { Prisma, User } from '@prisma/client';
 import { AuditService } from '../common/audit/audit.service.js';
@@ -92,7 +99,7 @@ export class UsersService {
       });
       if (org?.status === OrganisationStatus.AGREEE) badges.push('AGENCE_AGREEE');
     }
-    if (user.monbailScore != null && user.monbailScore >= 80) badges.push('TRES_FIABLE');
+    for (const b of badgesScore(user.monbailScore)) badges.push(b);
     return badges;
   }
 }

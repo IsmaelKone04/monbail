@@ -1,12 +1,15 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   EscrowState,
   SaleEscrowState,
   arbitrageSchema,
   marquerActeNotarieSchema,
+  postMediationMessageSchema,
   type ArbitrageInput,
   type MarquerActeNotarieInput,
+  type MediationThread,
+  type PostMediationMessageInput,
 } from '@monbail/domain';
 import { ClientInfoParam, type ClientInfo } from '../common/decorators/client-info.decorator.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
@@ -17,6 +20,7 @@ import type { RequestUser } from '../common/types/request-user.js';
 import { ArbitrageDto } from './dto/escrow.dto.js';
 import { MarquerActeNotarieDto } from './dto/sale-escrow.dto.js';
 import { EscrowService, type EscrowView } from './escrow.service.js';
+import { MediationService } from './mediation.service.js';
 import { SaleEscrowService, type SaleEscrowView } from './sale-escrow.service.js';
 
 @ApiTags('séquestre')
@@ -27,6 +31,7 @@ export class AdminEscrowController {
   constructor(
     private readonly escrow: EscrowService,
     private readonly sales: SaleEscrowService,
+    private readonly mediation: MediationService,
   ) {}
 
   @Get()
@@ -58,6 +63,26 @@ export class AdminEscrowController {
     @ClientInfoParam() ctx: ClientInfo,
   ): Promise<EscrowView> {
     return this.escrow.arbitrer(admin.id, dto, ctx);
+  }
+
+  @Get('litiges/:id/mediation')
+  @ApiOperation({ summary: '[Admin] Fil de médiation d’un litige de séquestre' })
+  mediationThread(
+    @CurrentUser() admin: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<MediationThread> {
+    return this.mediation.thread(admin.id, id, true);
+  }
+
+  @Post('litiges/:id/mediation')
+  @ApiOperation({ summary: '[Admin] Écrire dans le fil de médiation (en tant que médiateur)' })
+  postMediation(
+    @CurrentUser() admin: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(postMediationMessageSchema)) dto: PostMediationMessageInput,
+    @ClientInfoParam() ctx: ClientInfo,
+  ): Promise<MediationThread> {
+    return this.mediation.postMessage(admin.id, id, dto, true, ctx);
   }
 
   @Post('relancer-settlement')

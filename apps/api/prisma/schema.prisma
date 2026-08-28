@@ -330,6 +330,67 @@ enum MarketSampleSource {
   @@schema("public")
 }
 
+// ── Confiance & support (M8) ──────────────────────────────────────────────────
+
+enum HelpArticleCategory {
+  DEMARRAGE
+  SECURITE_FRAUDE
+  SEQUESTRE_PAIEMENT
+  ANNONCES
+  LITIGES
+  COMPTE_KYC
+
+  @@schema("public")
+}
+
+enum SupportTicketCategory {
+  COMPTE
+  ANNONCE
+  PAIEMENT_SEQUESTRE
+  LITIGE
+  FRAUDE
+  SUGGESTION
+  AUTRE
+
+  @@schema("public")
+}
+
+enum SupportTicketStatus {
+  OUVERT
+  EN_COURS
+  EN_ATTENTE_USAGER
+  RESOLU
+  FERME
+
+  @@schema("public")
+}
+
+enum SupportTicketPriority {
+  BASSE
+  NORMALE
+  HAUTE
+  URGENTE
+
+  @@schema("public")
+}
+
+// Motif d'un mouvement de monbail Score. Chaque valeur porte un poids fixe
+// (voir packages/domain/src/reputation.ts) — le score est 100 % déterministe.
+enum ScoreEventReason {
+  KYC_VERIFIE
+  ANCIENNETE
+  TRANSACTION_ABOUTIE
+  LITIGE_PERDU
+  LITIGE_GAGNE
+  SIGNALEMENT_FONDE
+  MESSAGE_MASQUE
+  REACTIVITE_CHAT
+  ANNONCE_VERIFIEE_SUR_PLACE
+  AJUSTEMENT_ADMIN
+
+  @@schema("public")
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 // Comptes & identité
 // ──────────────────────────────────────────────────────────────────────────────
@@ -380,9 +441,14 @@ model User {
   saleEscrowEvents            SaleEscrowEvent[]       @relation("SaleEscrowActor")
   disputesOpened              Dispute[]               @relation("DisputeOpener")
   disputesArbitrated          Dispute[]               @relation("DisputeArbitre")
+  disputeMessages             DisputeMessage[]        @relation("DisputeMessageAuthor")
   listingReports              ListingReport[]
   auditLogs                   AuditLog[]
   notifications               Notification[]
+  supportTicketsRequested     SupportTicket[]         @relation("SupportRequester")
+  supportTicketsAssigned      SupportTicket[]         @relation("SupportAssignee")
+  supportMessages             SupportMessage[]        @relation("SupportAuthor")
+  scoreEvents                 ScoreEvent[]
 
   @@index([role])
   @@index([kycStatus])
@@ -966,6 +1032,8 @@ model Dispute {
   resolvedAt       DateTime?
   createdAt        DateTime          @default(now())
 
+  messages DisputeMessage[]
+
   @@schema("public")
 }
 
@@ -1065,6 +1133,110 @@ model Notification {
 
   @@index([userId, status])
   @@index([userId, readAt])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Confiance & support (M8)
+// ──────────────────────────────────────────────────────────────────────────────
+
+// Article du centre d'aide. Corps en Markdown, rendu côté web.
+model HelpArticle {
+  id        String              @id @default(uuid()) @db.Uuid
+  slug      String              @unique
+  titre     String
+  categorie HelpArticleCategory
+  resume    String
+  corps     String // Markdown
+  ordre     Int                 @default(100)
+  publie    Boolean             @default(true)
+  vues      Int                 @default(0)
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@index([categorie, publie])
+  @@schema("public")
+}
+
+// Demande d'assistance. Un usager (ou un e-mail hors compte) ouvre un ticket ;
+// les échanges sont dans SupportMessage.
+model SupportTicket {
+  id          String                @id @default(uuid()) @db.Uuid
+  reference   String                @unique // ex "SUP-4F2A1"
+  requesterId String?               @db.Uuid
+  requester   User?                 @relation("SupportRequester", fields: [requesterId], references: [id])
+  email       String? // renseigné si ticket ouvert sans compte
+  sujet       String
+  categorie   SupportTicketCategory
+  priorite    SupportTicketPriority @default(NORMALE)
+  status      SupportTicketStatus   @default(OUVERT)
+  assigneeId  String?               @db.Uuid
+  assignee    User?                 @relation("SupportAssignee", fields: [assigneeId], references: [id])
+  // Contexte optionnel : rattache le ticket à une entité pour l'agent.
+  entityType  String?
+  entityId    String?
+  lastReplyAt DateTime?
+  resolvedAt  DateTime?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  messages SupportMessage[]
+
+  @@index([status, priorite])
+  @@index([requesterId])
+  @@index([assigneeId])
+  @@schema("public")
+}
+
+model SupportMessage {
+  id        String        @id @default(uuid()) @db.Uuid
+  ticketId  String        @db.Uuid
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String?       @db.Uuid
+  author    User?         @relation("SupportAuthor", fields: [authorId], references: [id])
+  // true = message d'un agent monbail ; false = de l'usager.
+  fromAgent Boolean       @default(false)
+  corps     String
+  // Note interne visible des seuls agents.
+  interne   Boolean       @default(false)
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+  @@schema("public")
+}
+
+// Fil de médiation adossé à un litige de séquestre : les parties et le médiateur
+// échangent avant l'arbitrage. Ne remplace pas la machine à états du litige.
+model DisputeMessage {
+  id            String   @id @default(uuid()) @db.Uuid
+  disputeId     String   @db.Uuid
+  dispute       Dispute  @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  authorId      String   @db.Uuid
+  author        User     @relation("DisputeMessageAuthor", fields: [authorId], references: [id])
+  // true = médiateur/admin ; false = une des parties.
+  fromMediateur Boolean  @default(false)
+  corps         String
+  createdAt     DateTime @default(now())
+
+  @@index([disputeId, createdAt])
+  @@schema("public")
+}
+
+// Journal append-only des mouvements de monbail Score. La somme (bornée 0-100)
+// donne le score courant ; sert aussi à expliquer le score à l'usager.
+model ScoreEvent {
+  id        String           @id @default(uuid()) @db.Uuid
+  userId    String           @db.Uuid
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reason    ScoreEventReason
+  delta     Int // signé
+  // Clé d'idempotence : évite de recompter deux fois le même fait.
+  factKey   String
+  note      String?
+  createdAt DateTime         @default(now())
+
+  @@unique([userId, factKey])
+  @@index([userId, createdAt])
   @@schema("public")
 }
 

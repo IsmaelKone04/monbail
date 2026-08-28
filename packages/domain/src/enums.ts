@@ -279,3 +279,71 @@ export const DepositState = {
   EN_LITIGE: 'EN_LITIGE',
 } as const;
 export type DepositState = (typeof DepositState)[keyof typeof DepositState];
+
+/** Statut du parcours d'un litige de séquestre. */
+export const DisputeStatus = {
+  OUVERT: 'OUVERT',
+  INSTRUCTION: 'INSTRUCTION',
+  TRANCHE: 'TRANCHE',
+  CLOS: 'CLOS',
+} as const;
+export type DisputeStatus = (typeof DisputeStatus)[keyof typeof DisputeStatus];
+
+// ── Confiance & support (M8) ─────────────────────────────────────────────────
+
+export const HelpArticleCategory = {
+  DEMARRAGE: 'DEMARRAGE',
+  SECURITE_FRAUDE: 'SECURITE_FRAUDE',
+  SEQUESTRE_PAIEMENT: 'SEQUESTRE_PAIEMENT',
+  ANNONCES: 'ANNONCES',
+  LITIGES: 'LITIGES',
+  COMPTE_KYC: 'COMPTE_KYC',
+} as const;
+export type HelpArticleCategory =
+  (typeof HelpArticleCategory)[keyof typeof HelpArticleCategory];
+
+export const SupportTicketCategory = {
+  COMPTE: 'COMPTE',
+  ANNONCE: 'ANNONCE',
+  PAIEMENT_SEQUESTRE: 'PAIEMENT_SEQUESTRE',
+  LITIGE: 'LITIGE',
+  FRAUDE: 'FRAUDE',
+  SUGGESTION: 'SUGGESTION',
+  AUTRE: 'AUTRE',
+} as const;
+export type SupportTicketCategory =
+  (typeof SupportTicketCategory)[keyof typeof SupportTicketCategory];
+
+export const SupportTicketStatus = {
+  OUVERT: 'OUVERT',
+  EN_COURS: 'EN_COURS',
+  EN_ATTENTE_USAGER: 'EN_ATTENTE_USAGER',
+  RESOLU: 'RESOLU',
+  FERME: 'FERME',
+} as const;
+export type SupportTicketStatus =
+  (typeof SupportTicketStatus)[keyof typeof SupportTicketStatus];
+
+export const SupportTicketPriority = {
+  BASSE: 'BASSE',
+  NORMALE: 'NORMALE',
+  HAUTE: 'HAUTE',
+  URGENTE: 'URGENTE',
+} as const;
+export type SupportTicketPriority =
+  (typeof SupportTicketPriority)[keyof typeof SupportTicketPriority];
+
+export const ScoreEventReason = {
+  KYC_VERIFIE: 'KYC_VERIFIE',
+  ANCIENNETE: 'ANCIENNETE',
+  TRANSACTION_ABOUTIE: 'TRANSACTION_ABOUTIE',
+  LITIGE_PERDU: 'LITIGE_PERDU',
+  LITIGE_GAGNE: 'LITIGE_GAGNE',
+  SIGNALEMENT_FONDE: 'SIGNALEMENT_FONDE',
+  MESSAGE_MASQUE: 'MESSAGE_MASQUE',
+  REACTIVITE_CHAT: 'REACTIVITE_CHAT',
+  ANNONCE_VERIFIEE_SUR_PLACE: 'ANNONCE_VERIFIEE_SUR_PLACE',
+  AJUSTEMENT_ADMIN: 'AJUSTEMENT_ADMIN',
+} as const;
+export type ScoreEventReason =
+  (typeof ScoreEventReason)[keyof typeof ScoreEventReason];

@@ -87,6 +87,24 @@ function AccountView() {
       </Card>
 
       <Card>
+        <h2 className="text-sm font-semibold text-slate-700">Confiance & support</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Votre monbail Score, vos demandes de support, le centre d’aide.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href="/compte/score">
+            <Button variant="secondary">Mon monbail Score</Button>
+          </Link>
+          <Link href="/compte/support">
+            <Button variant="ghost">Mes demandes de support</Button>
+          </Link>
+          <Link href="/aide">
+            <Button variant="ghost">Centre d’aide</Button>
+          </Link>
+        </div>
+      </Card>
+
+      <Card>
         <h2 className="text-sm font-semibold text-slate-700">Mes recherches & alertes</h2>
         <p className="mt-1 text-sm text-slate-600">
           Sauvegardez une recherche depuis l’assistant budget : monbail vous alerte dès qu’une

@@ -5,16 +5,21 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M7 — chat temps réel livré**. Messagerie interne
-> bailleur ↔ locataire (une conversation par annonce) en **Socket.IO** (namespace
-> `/chat`, adapter **Redis** pour le multi-instances), **authentifiée au handshake**
-> par l'access token JWT — un socket sans jeton valide est refusé avant tout message.
-> **Anti-fuite de coordonnées** : numéros de téléphone **et** adresses e-mail (même
-> obfusqués) masqués à l'écriture, corps original conservé pour la modération,
-> émission temps réel **par destinataire** (jamais à la ronde). Un message trop
-> insistant ouvre un signalement anti-fraude et alerte les admins. Le REST reste la
-> seule voie d'écriture ; le WebSocket ne fait que diffuser (`message:new`,
-> `message:read`, `conversation:typing`). Détail : [docs/SECURITE.md](docs/SECURITE.md) § 8.
+> État d'avancement : **jalon M8 — confiance & support livré**. **Centre d'aide**
+> (articles Markdown), **tickets de support** (fil usager ↔ agent, notes internes,
+> liens WhatsApp / téléphone), **médiation** adossée au séquestre (les parties et un
+> médiateur monbail échangent avant l'arbitrage, coordonnées masquées), **monbail
+> Score** — réputation portable **100 % déterministe** (journal append-only et
+> idempotent, badges *Très fiable / Fiable / À surveiller*), **page transparence**
+> publique (agrégats arrondis : transactions sécurisées, montant séquestré, délai
+> médian de résolution, fraudes bloquées…), **tableau de bord de modération**.
+> Corrections embarquées : un compte **admin ne peut plus transiger** (séparation
+> des pouvoirs — `NonAdminGuard`), et le **masquage anti-fuite** résiste au leetspeak
+> et aux lettres parasites (`o7 o8 o9`, `05p4j55p`). Détail :
+> [docs/SECURITE.md](docs/SECURITE.md) § 9.
+> Rappel M7 : messagerie temps réel **Socket.IO** (namespace `/chat`, adapter Redis),
+> auth au handshake JWT, anti-fuite numéros + e-mails, émission par destinataire
+> ([docs/SECURITE.md](docs/SECURITE.md) § 8).
 > Rappel M6 : **grand livre append-only en partie double**, machine à états de
 > séquestre verrouillée (`SELECT … FOR UPDATE`), **webhooks de paiement signés HMAC**
 > + déduplication, séquestre **location et vente** (flux distincts), simulateur Mobile
@@ -25,10 +30,11 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > du marché** (`/barometre`). Rappel M3 : assistant budget, recherches sauvegardées +
 > alertes, notifications. Rappel M2 : annonces, rattachement souple, photos
 > filigranées, modération. Socle M0/M1 inchangé.
-> Écrans web : `/annonces`, `/barometre`, `/assistant-budget`, `/compte/annonces*`,
-> `/compte/recherches*`, `/compte/sequestres*`, `/compte/messages*`,
-> `/admin/sequestres`, `/notifications`.
-> Suite : M8 confiance & support. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> Écrans web : `/annonces`, `/barometre`, `/assistant-budget`, `/aide`,
+> `/transparence`, `/compte/annonces*`, `/compte/recherches*`, `/compte/sequestres*`,
+> `/compte/messages*`, `/compte/support*`, `/compte/score`, `/admin` (tableau de
+> bord), `/admin/sequestres`, `/admin/support`, `/notifications`.
+> Suite : M9 monétisation. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/SECURITE.md](docs/SECURITE.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
@@ -157,6 +163,25 @@ utilisateurs au numérique) et des contre-mesures traçables est dans
   alerte les administrateurs.
 - **Pièces jointes** privées (`CHAT_ATTACHMENT`), lecture par URL signée GET.
 
+### Confiance & support (M8)
+
+- **Centre d'aide** — articles Markdown (rendu maison, sans `dangerouslySetInnerHTML`),
+  CRUD admin ; `/aide`, `/aide/:slug`.
+- **Support** — tickets avec fil usager ↔ agent, **notes internes** invisibles de
+  l'usager, priorité / statut / assignation, liens WhatsApp + téléphone.
+- **Médiation** — `DisputeMessage` adossé au litige de séquestre ; premier message
+  → litige `INSTRUCTION` ; coordonnées masquées comme dans le chat ; l'arbitrage
+  M6 reste la seule voie de règlement.
+- **monbail Score** — réputation portable **déterministe** (base 50, bornes 0–100,
+  poids fixes, plafonds par motif). `ScoreEvent` append-only, idempotent sur
+  `(userId, factKey)`. Indicatif, jamais bloquant. `/compte/score` explique le
+  score ligne à ligne.
+- **Séparation des pouvoirs** — `NonAdminGuard` : un compte `ADMIN` ne peut ni
+  réserver, ni acheter, ni contacter un bailleur (pas d'auto-arbitrage).
+- **Transparence** — `/transparence` : agrégats publics arrondis, rien d'individuel.
+- **Tableau de bord modération** — `/admin` : KYC, agréments, annonces,
+  signalements, litiges, tickets, transactions en revue, intégrité du grand livre.
+
 Modèle de menace, contrôles détaillés, **checklist de mise en production** et
 procédure d'incident : [docs/SECURITE.md](docs/SECURITE.md).
 
@@ -255,7 +280,7 @@ Un nouveau compte créé via `/inscription` démarre au statut KYC _non vérifi�
 parcours `Mon compte › Vérifier mon identité` permet de le faire passer _en cours_,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés (M1 → M7)
+### Parcours & routes livrés (M1 → M8)
 
 | Domaine                 | API (`/api/…`)                                                                                                                                                                                    | Web                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -276,6 +301,11 @@ puis l'admin le valide depuis `Administration › Vérifications KYC`.
 | Séquestre (admin)       | `GET /admin/escrow`, `GET /admin/escrow/ventes`, `GET /admin/escrow/integrite`, `POST /admin/escrow/arbitrer`, `POST /admin/escrow/ventes/acte-notarie`, `POST /admin/escrow/relancer-settlement` | `/admin/sequestres`                                                              |
 | Webhooks paiement       | `POST /webhooks/paiement/:provider` _(public — signature HMAC)_                                                                                                                                   | —                                                                                |
 | Messagerie              | `GET /chat/conversations`, `POST /chat/conversations`, `GET /chat/conversations/:id` (curseur `before=`), `POST /chat/conversations/:id/messages`, `POST /chat/conversations/:id/lu` ; WebSocket namespace `/chat` (`message:new`, `message:read`, `conversation:typing`) | `/compte/messages`, `/compte/messages/:id`                                       |
+| Centre d'aide           | `GET /aide`, `GET /aide/:slug` _(public)_ ; `GET/PUT/DELETE /admin/aide`                                                                                                                                                                                                     | `/aide`, `/aide/:slug`, `/aide/contact`                                          |
+| Support                 | `GET /support/contact` _(public)_, `POST/GET /support/tickets`, `GET /support/tickets/:id`, `POST /support/tickets/:id/messages` ; `GET/POST /admin/support[/:id]`                                                                                                             | `/compte/support`, `/compte/support/:id`, `/admin/support`                       |
+| Médiation des litiges   | `GET/POST /escrow/:id/mediation`, `GET/POST /admin/escrow/litiges/:id/mediation`                                                                                                                                                                                             | panneau dans `/compte/sequestres/:id` et `/admin/sequestres`                     |
+| monbail Score           | `GET /compte/score`, `GET /admin/score/:userId`, `POST /admin/score/:userId/ajustement`                                                                                                                                                                                      | `/compte/score`                                                                  |
+| Confiance (public/admin)| `GET /transparence` _(public)_, `GET /admin/tableau-de-bord`                                                                                                                                                                                                                 | `/transparence`, `/admin`                                                        |
 
 Sécurité : mots de passe **argon2id**, refresh tokens opaques stockés hachés (SHA-256 +
 poivre) avec **rotation** et détection de réutilisation, IP/empreintes **pseudonymisées**
@@ -286,8 +316,9 @@ anti-bruteforce, filtre d'exception étanche, conteneurs non-root. Depuis M6 : g
 livre append-only équilibré, séquestre verrouillé (`SELECT … FOR UPDATE`), webhooks de
 paiement signés HMAC + anti-rejeu + déduplication, montants recalculés serveur. Depuis
 M7 : chat authentifié au handshake WebSocket, masquage des numéros et e-mails à
-l'écriture, émission temps réel par destinataire. Voir
-[docs/SECURITE.md](docs/SECURITE.md).
+l'écriture, émission temps réel par destinataire. Depuis M8 : `NonAdminGuard`
+(l'admin ne peut pas transiger), monbail Score append-only et idempotent, masquage
+anti-fuite résistant au leetspeak. Voir [docs/SECURITE.md](docs/SECURITE.md).
 
 **Analyse de sécurité** : `pnpm security` enchaîne l'audit des dépendances de
 production (filtré par `security/audit-allowlist.json`), gitleaks et Semgrep. La CI

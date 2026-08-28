@@ -729,3 +729,93 @@ en temps réel et masqué pour le destinataire).
 
 **Prochaine étape** : jalon M8 — confiance & support (signalements consolidés,
 médiation adossée au séquestre, badges vérifiés, centre d'aide, page transparence).
+
+---
+
+## 2026-09-02 — Jalon M8 : confiance & support
+
+**Contexte** : la crédibilité est le nerf de la guerre pour une marketplace de bail
+(note `question.txt` : « devenir la référence comme Wave »). Ce jalon outille la
+confiance (réputation transparente, page publique de chiffres) et le support
+(centre d'aide, tickets, médiation). Il embarque aussi deux corrections
+(`docs/CORRECTIONS-A-FAIRE.md`).
+
+**Livré** :
+
+- **Centre d'aide** — `HelpArticle` (Markdown, CRUD admin `PUT/DELETE /admin/aide`,
+  lecture publique `GET /aide[/:slug]`), 7 articles FR au seed (séquestre, arnaques,
+  vérifier une annonce, caution, litige, KYC, démarrage). Web `/aide`, `/aide/[slug]`
+  (rendu Markdown maison, sans HTML arbitraire), `/aide/contact`.
+- **Support** — `SupportTicket` + `SupportMessage` (fil), catégories, priorité,
+  statuts, assignation, **notes internes** (invisibles de l'usager). `POST/GET
+  /support/tickets[/:id][/messages]` côté usager ; `GET/POST /admin/support[/:id]`
+  côté agent (répondre, changer statut/priorité, assigner). Coordonnées du support
+  (`GET /support/contact`) → liens `wa.me` / `tel:` / `mailto:`. Notifications
+  in-app à chaque réponse ou changement de statut. Web `/compte/support[/:id]`,
+  `/admin/support`.
+- **Médiation des litiges** — `DisputeMessage` adossé au `Dispute` existant. Le
+  premier message fait passer le litige `OUVERT → INSTRUCTION`. Parties et médiateur
+  (admin) échangent (`GET/POST /escrow/:id/mediation`,
+  `/admin/escrow/litiges/:id/mediation`) — **les coordonnées y sont masquées**
+  comme dans le chat. L'arbitrage n'est pas modifié ; le fil affiche la décision
+  une fois tranchée. Panneau web dans `/compte/sequestres/[id]` et
+  `/admin/sequestres`.
+- **monbail Score** — `packages/domain/src/reputation.ts` : score **100 %
+  déterministe** (base 50, bornes 0–100), poids fixes par motif, plafonds de
+  contribution par motif (`ANCIENNETE` ≤ 12, `TRANSACTION_ABOUTIE` ≤ 25…).
+  `ScoreEvent` append-only, idempotent sur `(userId, factKey)`. `ScoreService`
+  recalcule à chaque fait + `@Cron` nocturne (ancienneté, KYC). Hooks : KYC
+  vérifié (+15), location aboutie (+5 pour les deux parties), litige perdu (−12) /
+  gagné (+3), message masqué en médiation/chat (−2). `GET /compte/score` (détail
+  ligne à ligne, « pourquoi mon score »), `GET/POST /admin/score/:userId[/ajustement]`.
+  Badges branchés dessus (`TRES_FIABLE` ≥ 80, `FIABLE` ≥ 65, `A_SURVEILLER` < 35).
+  Web `/compte/score` (jauge + détail).
+- **Page transparence** (publique) — `GET /transparence` : annonces publiées /
+  vérifiées, comptes vérifiés, transactions sécurisées, montant séquestré cumulé
+  (arrondi à la centaine de milliers), litiges ouverts / résolus, délai **médian**
+  de résolution, tentatives de fraude bloquées, solde du fonds de garantie. Aucun
+  identifiant ni montant individuel. Web `/transparence`.
+- **Tableau de bord modération** — `GET /admin/tableau-de-bord` (compteurs : KYC,
+  agréments, annonces, signalements, litiges, tickets, tickets urgents, transactions
+  en revue, intégrité grand livre). Page `/admin` d'accueil + onglet dans la nav
+  admin.
+- **Correction C1** — `NonAdminGuard` : un compte `ADMIN` ne peut plus ouvrir de
+  séquestre, faire une offre de vente ni démarrer une conversation (403).
+  Séparation des pouvoirs — un admin ne doit pas pouvoir s'auto-arbitrer.
+- **Correction C2** — masquage anti-fuite renforcé : `normaliserLeet` (sosies de
+  chiffres collés à un chiffre), `masquerTokensObfusques` (token quasi-numéro :
+  lettre isolée entre deux chiffres, ou ≥ 8 chiffres, ou leet), regex
+  `NUMERO_INTERROMPU`. Faux positifs vérifiés (`150000f`, `15h30`, référence
+  foncière) non déclenchés.
+- **Schéma** — enums `HelpArticleCategory`, `SupportTicket{Category,Status,Priority}`,
+  `ScoreEventReason` ; modèles `HelpArticle`, `SupportTicket`, `SupportMessage`,
+  `DisputeMessage`, `ScoreEvent`. Migration `20260902090000_m8_confiance_support`
+  (créations seules). Nouvelle finalité d'upload `CHAT_ATTACHMENT` (M7) — pas
+  touchée ici.
+- **Seed** — rendu tolérant : ne supprime que les annonces de démo sans
+  transaction, saute la recréation si le compteur CIE existe (correction C4).
+
+**Choix notables** :
+
+- **Score indicatif, jamais bloquant** en M8 : il informe, il ne barre pas
+  l'accès. Un seuil bloquant serait une décision produit distincte.
+- **Score sans ML** (cohérent avec la ligne « pas de ML avant volume », § 18).
+- **Médiation = fil, pas une nouvelle machine à états** : on réutilise
+  `DisputeStatus` (`OUVERT → INSTRUCTION → TRANCHE → CLOS`).
+- **Support sans e-mail sortant** : réponses en notification in-app ;
+  WhatsApp = lien profond `wa.me` (pas d'API Business en M8).
+- **Transparence = agrégats arrondis**, rien d'individuel.
+- **C1 par une garde de route** plutôt qu'un check éparpillé dans chaque service.
+
+**Tests** : 117 domaine (+10 : `reputation` — bornes, plafonds, détail, badges ;
+`phone-redaction` — leet, token obfusqué, faux positifs) + **72 api** (+3 :
+`ScoreService` — recalcul déterministe, idempotence, détail). E2E `docker compose`
+M8 (**35/35**) : centre d'aide, transparence publique, tableau de bord (admin 200 /
+usager 403), monbail Score (KYC → 65, détail, ajustement admin), **C1** (admin →
+403 sur séquestre et conversation), support (ticket, note interne cachée à
+l'usager / visible de l'admin, notifications), médiation (INSTRUCTION au 1er
+message, réponse médiateur, coordonnées masquées, arbitrage → `LITIGE_PERDU` /
+`LITIGE_GAGNE`, décision affichée dans le fil).
+
+**Prochaine étape** : jalon M9 — monétisation (commission séquestre configurable,
+boosts d'annonce, pack « vente sécurisée », reçus ; location gratuite à publier).

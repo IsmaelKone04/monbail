@@ -36,6 +36,9 @@ export function SiteHeader() {
           <Link href="/barometre" className="font-medium text-slate-600 hover:text-brand">
             Baromètre
           </Link>
+          <Link href="/aide" className="font-medium text-slate-600 hover:text-brand">
+            Aide
+          </Link>
 
           {status === 'loading' && <span className="text-slate-400">…</span>}
 
@@ -87,7 +90,7 @@ export function SiteHeader() {
                 )}
               </Link>
               {user.role === 'ADMIN' && (
-                <Link href="/admin/kyc" className="font-medium text-slate-600 hover:text-brand">
+                <Link href="/admin" className="font-medium text-slate-600 hover:text-brand">
                   Administration
                 </Link>
               )}

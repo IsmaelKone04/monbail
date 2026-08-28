@@ -260,8 +260,24 @@ async function main(): Promise<void> {
 
   await prisma.barometreAgregat.deleteMany({});
   await prisma.marketSample.deleteMany({});
-  await prisma.listing.deleteMany({ where: { ownerId: proprietaire.id } });
+  // Ne supprime que les annonces de démo sans transaction rattachée : préserve
+  // les données de test créées via l'application (séquestres, conversations).
+  await prisma.listing.deleteMany({
+    where: {
+      ownerId: proprietaire.id,
+      escrows: { none: {} },
+      saleEscrows: { none: {} },
+      conversations: { none: {} },
+    },
+  });
   for (const data of annonces) {
+    if (data.compteurCie) {
+      const existe = await prisma.listing.findFirst({
+        where: { compteurCie: data.compteurCie },
+        select: { id: true },
+      });
+      if (existe) continue;
+    }
     const listing = await prisma.listing.create({ data });
     const montant = data.loyerMensuel ?? data.prixVente ?? null;
     if (montant != null) {
@@ -378,6 +394,111 @@ async function main(): Promise<void> {
       payload: { motif: 'Bienvenue sur monbail. Sauvegardez une recherche pour être alerté.' },
     },
   });
+
+  // ── Centre d'aide (M8) ─────────────────────────────────────────────────────
+  const articles: Prisma.HelpArticleCreateManyInput[] = [
+    {
+      slug: 'comment-fonctionne-le-sequestre',
+      titre: 'Comment fonctionne le séquestre monbail',
+      categorie: 'SEQUESTRE_PAIEMENT',
+      resume:
+        'Votre argent est conservé par monbail et n’est versé au bailleur qu’une fois votre entrée confirmée.',
+      corps:
+        "Le séquestre protège votre argent pendant toute la transaction.\n\n" +
+        "1. **Réservation** : vous déposez l’avance et la caution via Mobile Money. Les montants sont ceux de l’annonce, recalculés par nos serveurs.\n" +
+        "2. **Fonds sécurisés** : dès la confirmation du paiement, l’argent est bloqué chez monbail. Le bailleur ne le reçoit pas encore.\n" +
+        "3. **Entrée dans les lieux** : vous visitez et confirmez que le logement est conforme. L’avance est alors libérée au bailleur.\n" +
+        "4. **Non conforme ?** Vous refusez : vous êtes intégralement remboursé.\n" +
+        "5. **Litige** : à tout moment vous pouvez ouvrir un litige. Un médiateur monbail intervient, puis tranche si nécessaire.\n\n" +
+        "À aucun moment vous ne devez payer en espèces ou hors de la plateforme.",
+      ordre: 1,
+    },
+    {
+      slug: 'reconnaitre-une-arnaque',
+      titre: 'Reconnaître et signaler une arnaque',
+      categorie: 'SECURITE_FRAUDE',
+      resume: 'Les signes qui doivent vous alerter et comment réagir.',
+      corps:
+        "Méfiez-vous si votre interlocuteur :\n\n" +
+        "- vous demande de payer **en espèces**, par Western Union, ou « de la main à la main » ;\n" +
+        "- insiste pour discuter sur **WhatsApp** ou par téléphone en dehors de monbail ;\n" +
+        "- refuse toute visite ou vérification du bien ;\n" +
+        "- propose un prix très en dessous du marché et vous presse de payer vite.\n\n" +
+        "Dans la messagerie monbail, les numéros de téléphone et adresses e-mail sont **masqués automatiquement**. " +
+        "Si quelqu’un tente de contourner cette protection, utilisez le bouton **Signaler** ou ouvrez un ticket de support.",
+      ordre: 1,
+    },
+    {
+      slug: 'verifier-une-annonce',
+      titre: 'Comment vérifier une annonce avant de réserver',
+      categorie: 'ANNONCES',
+      resume: 'Badges de vérification, niveau de confiance du bailleur, points à contrôler.',
+      corps:
+        "Chaque annonce affiche un **niveau de vérification** :\n\n" +
+        "- *Documents vérifiés* : le titre de propriété ou le mandat a été contrôlé.\n" +
+        "- *Propriété vérifiée sur place* : un agent monbail s’est rendu au bien.\n\n" +
+        "Le bailleur affiche aussi son **monbail Score** et ses badges (identité vérifiée, agence agréée). " +
+        "Un score élevé reflète des transactions abouties et l’absence de litiges. " +
+        "En cas de doute, posez vos questions dans la messagerie sécurisée avant d’engager le moindre franc.",
+      ordre: 2,
+    },
+    {
+      slug: 'recuperer-ma-caution',
+      titre: 'Récupérer ma caution en fin de bail',
+      categorie: 'SEQUESTRE_PAIEMENT',
+      resume: 'La caution reste bloquée chez monbail ; sa restitution suit un état des lieux de sortie.',
+      corps:
+        "La caution que vous avez déposée n’est jamais versée au bailleur : elle reste en séquestre chez monbail. " +
+        "À la fin du bail, après état des lieux de sortie :\n\n" +
+        "- **Aucune dégradation** : la caution vous est restituée intégralement.\n" +
+        "- **Dégradations constatées** : le bailleur documente, un montant est retenu, le reste vous revient.\n" +
+        "- **Désaccord** : ouvrez un litige, un médiateur monbail tranche.\n\n" +
+        "Le fonds de garantie monbail peut indemniser les victimes de fraude avérée.",
+      ordre: 3,
+    },
+    {
+      slug: 'litige-et-mediation',
+      titre: 'Ouvrir un litige et suivre la médiation',
+      categorie: 'LITIGES',
+      resume: 'Comment déclencher une médiation adossée au séquestre et ce qui se passe ensuite.',
+      corps:
+        "Depuis le détail d’un séquestre, cliquez sur **Ouvrir un litige** et décrivez le problème.\n\n" +
+        "1. Les fonds sont gelés, ils ne bougent plus.\n" +
+        "2. Un **fil de médiation** s’ouvre : vous, l’autre partie et un médiateur monbail y échangez (les coordonnées personnelles y sont aussi masquées).\n" +
+        "3. Si aucun accord n’est trouvé, le médiateur **tranche** : remboursement, libération, ou partage. La décision est motivée.\n" +
+        "4. Le grand livre enregistre chaque mouvement — tout est traçable.",
+      ordre: 1,
+    },
+    {
+      slug: 'verifier-mon-identite-kyc',
+      titre: 'Vérifier mon identité (KYC)',
+      categorie: 'COMPTE_KYC',
+      resume: 'Pièces à fournir, délais, et pourquoi c’est obligatoire pour transiger.',
+      corps:
+        "La vérification d’identité est requise pour publier une annonce, réserver un logement ou contacter un bailleur.\n\n" +
+        "Depuis **Mon compte › Vérification**, fournissez :\n\n" +
+        "- une pièce d’identité (CNI recto/verso ou passeport) ;\n" +
+        "- un selfie ;\n" +
+        "- pour un bailleur : un justificatif de propriété ou un mandat de gestion ;\n" +
+        "- un compte Mobile Money à votre nom.\n\n" +
+        "Un administrateur examine le dossier. Une fois vérifié, votre badge *Identité vérifiée* apparaît et votre monbail Score augmente.",
+      ordre: 1,
+    },
+    {
+      slug: 'demarrer-sur-monbail',
+      titre: 'Démarrer sur monbail en 3 étapes',
+      categorie: 'DEMARRAGE',
+      resume: 'Créer son compte, vérifier son identité, faire sa première recherche.',
+      corps:
+        "1. **Créez votre compte** avec votre numéro de téléphone.\n" +
+        "2. **Vérifiez votre identité** (KYC) — indispensable pour toute transaction.\n" +
+        "3. **Cherchez un logement** : utilisez l’assistant budget (correspondances exactes ou à ± 10 %), sauvegardez vos recherches, activez les alertes.\n\n" +
+        "Quand vous avez trouvé, réservez via séquestre : votre argent est protégé jusqu’à votre entrée dans les lieux.",
+      ordre: 1,
+    },
+  ];
+  await prisma.helpArticle.deleteMany({});
+  await prisma.helpArticle.createMany({ data: articles });
 
   console.log('Seed terminé :');
   console.table([

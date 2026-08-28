@@ -12,17 +12,25 @@ import type {
   BudgetAssistantInput,
   BudgetAssistantResult,
   EscrowDetail,
+  HelpArticle,
+  HelpArticleListItem,
   KycDossier,
   Listing,
   ListingModerationRow,
   ListingPage,
+  MediationThread,
+  ModerationDashboard,
   MyListing,
   NotificationFeed,
   OrganisationSummary,
   OrganisationView,
   SaleEscrowDetail,
   SavedSearchView,
+  ScoreDetailView,
   SearchListingsInput,
+  SupportTicketListItem,
+  SupportTicketView,
+  Transparence,
 } from '@monbail/domain';
 import { apiGet } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -276,3 +284,112 @@ export function useOrgPending(enabled: boolean): UseQueryResult<OrganisationSumm
 }
 
 export type { KycPendingRow };
+
+// ── Confiance & support (M8) ────────────────────────────────────────────────
+
+export function useHelpArticles(): UseQueryResult<HelpArticleListItem[]> {
+  return useQuery({
+    queryKey: ['aide', 'liste'],
+    queryFn: () => apiGet<HelpArticleListItem[]>('/aide'),
+  });
+}
+
+export function useHelpArticle(slug: string): UseQueryResult<HelpArticle> {
+  return useQuery({
+    queryKey: ['aide', slug],
+    queryFn: () => apiGet<HelpArticle>(`/aide/${slug}`),
+    enabled: Boolean(slug),
+  });
+}
+
+export function useSupportContact(): UseQueryResult<{
+  whatsapp: string;
+  telephone: string;
+  email: string;
+}> {
+  return useQuery({
+    queryKey: ['support', 'contact'],
+    queryFn: () => apiGet<{ whatsapp: string; telephone: string; email: string }>('/support/contact'),
+    staleTime: 3_600_000,
+  });
+}
+
+export function useMyTickets(): UseQueryResult<SupportTicketListItem[]> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['support', 'mine'],
+    queryFn: () => authFetch<SupportTicketListItem[]>('/support/tickets'),
+    enabled: status === 'authenticated',
+  });
+}
+
+export function useTicket(id: string): UseQueryResult<SupportTicketView> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['support', 'ticket', id],
+    queryFn: () => authFetch<SupportTicketView>(`/support/tickets/${id}`),
+    enabled: status === 'authenticated' && Boolean(id),
+  });
+}
+
+export function useAdminTickets(enabled: boolean, statusFilter?: string): UseQueryResult<SupportTicketListItem[]> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'support', statusFilter ?? 'tous'],
+    queryFn: () =>
+      authFetch<SupportTicketListItem[]>(
+        `/admin/support${statusFilter ? `?status=${statusFilter}` : ''}`,
+      ),
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useAdminTicket(id: string, enabled: boolean): UseQueryResult<SupportTicketView> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'support', 'ticket', id],
+    queryFn: () => authFetch<SupportTicketView>(`/admin/support/${id}`),
+    enabled: enabled && Boolean(id),
+  });
+}
+
+export function useMyScore(): UseQueryResult<ScoreDetailView> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['score', 'mine'],
+    queryFn: () => authFetch<ScoreDetailView>('/compte/score'),
+    enabled: status === 'authenticated',
+  });
+}
+
+export function useTransparence(): UseQueryResult<Transparence> {
+  return useQuery({
+    queryKey: ['transparence'],
+    queryFn: () => apiGet<Transparence>('/transparence'),
+    staleTime: 300_000,
+  });
+}
+
+export function useModerationDashboard(enabled: boolean): UseQueryResult<ModerationDashboard> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'dashboard'],
+    queryFn: () => authFetch<ModerationDashboard>('/admin/tableau-de-bord'),
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useMediation(escrowId: string, admin = false): UseQueryResult<MediationThread> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['mediation', admin ? 'admin' : 'partie', escrowId],
+    queryFn: () =>
+      authFetch<MediationThread>(
+        admin ? `/admin/escrow/litiges/${escrowId}/mediation` : `/escrow/${escrowId}/mediation`,
+      ),
+    enabled: status === 'authenticated' && Boolean(escrowId),
+    refetchInterval: 15_000,
+  });
+}

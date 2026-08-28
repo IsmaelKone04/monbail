@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   listMessagesQuerySchema,
@@ -12,6 +12,7 @@ import {
 } from '@monbail/domain';
 import { ClientInfoParam, type ClientInfo } from '../common/decorators/client-info.decorator.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { NonAdminGuard } from '../common/guards/non-admin.guard.js';
 import { RequireKyc } from '../common/decorators/require-kyc.decorator.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import type { RequestUser } from '../common/types/request-user.js';
@@ -32,6 +33,7 @@ export class ChatController {
 
   @Post()
   @RequireKyc()
+  @UseGuards(NonAdminGuard)
   @ApiBody({ type: StartConversationDto })
   @ApiOperation({ summary: 'Ouvrir (ou retrouver) la conversation d’une annonce' })
   start(
@@ -53,6 +55,7 @@ export class ChatController {
   }
 
   @Post(':id/messages')
+  @UseGuards(NonAdminGuard)
   @ApiBody({ type: SendMessageDto })
   @ApiOperation({ summary: 'Envoyer un message (coordonnées masquées automatiquement)' })
   send(

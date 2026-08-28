@@ -45,6 +45,37 @@ describe('analyserMessageChat', () => {
     );
     expect(r.severite).toBe(5);
   });
+
+  it('masque un numéro entrecoupé de lettres parasites (C2)', () => {
+    const r = analyserMessageChat('mon tel: 05p4j55p tu peux joindre');
+    expect(r.suspect).toBe(true);
+    expect(r.raisons).toContain('NUMERO_OBFUSQUE');
+    expect(r.texteMasque).toContain('[numéro masqué]');
+    expect(r.texteMasque).not.toContain('05p4j55p');
+    expect(r.severite).toBeGreaterThanOrEqual(4);
+  });
+
+  it('ne masque pas une référence foncière (blocs de lettres, pas isolées)', () => {
+    const r = analyserMessageChat('la parcelle porte la référence TF12345COCODYRIV4');
+    expect(r.texteMasque).toContain('TF12345COCODYRIV4');
+  });
+
+  it('masque un numéro écrit en leetspeak (C2)', () => {
+    const r = analyserMessageChat('joins-moi : o7 o8 o9 1o 11');
+    expect(r.suspect).toBe(true);
+    expect(r.texteMasque).toContain('[numéro masqué]');
+  });
+
+  it('ne masque pas un prix collé à une unité', () => {
+    const r = analyserMessageChat('je propose 150000f par mois, ça te va ?');
+    expect(r.suspect).toBe(false);
+    expect(r.texteMasque).toBe('je propose 150000f par mois, ça te va ?');
+  });
+
+  it('ne masque pas un horaire ni un étage', () => {
+    const r = analyserMessageChat('rdv samedi 15h30 au 8e étage bâtiment B');
+    expect(r.suspect).toBe(false);
+  });
 });
 
 describe('declencheAvertissementArnaque', () => {

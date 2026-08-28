@@ -16,6 +16,7 @@ import {
   EscrowState,
   LedgerAccount,
   ListingStatus,
+  ScoreEventReason,
   TransitionEscrowInvalide,
   TransactionType,
   appliquerTransition,
@@ -33,6 +34,7 @@ import { HashingService } from '../common/crypto/hashing.service.js';
 import { AppConfigService } from '../config/config.module.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ScoreService } from '../reputation/score.service.js';
 import { LedgerService } from './ledger.service.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
 
@@ -60,6 +62,7 @@ export class EscrowService {
     private readonly audit: AuditService,
     private readonly hashing: HashingService,
     private readonly notifications: NotificationsService,
+    private readonly score: ScoreService,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
   ) {}
 
@@ -778,6 +781,17 @@ export class EscrowService {
     });
     await this.notifications.push(escrow.locataireId, 'ESCROW_ARBITRE', { escrowId: escrow.id });
     await this.notifications.push(escrow.proprietaireId, 'ESCROW_ARBITRE', { escrowId: escrow.id });
+
+    // Réputation : le perdant d'un arbitrage encaisse une pénalité, le gagnant un
+    // léger bonus. Un partage ne bouge rien.
+    const fait = `arbitrage:${escrow.id}`;
+    if (input.issue === 'LIBERER_BAILLEUR') {
+      await this.score.record(escrow.proprietaireId, ScoreEventReason.LITIGE_GAGNE, fait);
+      await this.score.record(escrow.locataireId, ScoreEventReason.LITIGE_PERDU, fait);
+    } else if (input.issue === 'REMBOURSER_LOCATAIRE') {
+      await this.score.record(escrow.locataireId, ScoreEventReason.LITIGE_GAGNE, fait);
+      await this.score.record(escrow.proprietaireId, ScoreEventReason.LITIGE_PERDU, fait);
+    }
     return this.adminView(escrow.id);
   }
 
@@ -891,6 +905,11 @@ export class EscrowService {
     await this.notifications.push(escrow.proprietaireId, 'ESCROW_BAIL_ACTIF', {
       escrowId: escrow.id,
     });
+
+    // Réputation : une location menée à terme profite aux deux parties.
+    const fait = `escrow-abouti:${escrow.id}`;
+    await this.score.record(escrow.locataireId, ScoreEventReason.TRANSACTION_ABOUTIE, fait);
+    await this.score.record(escrow.proprietaireId, ScoreEventReason.TRANSACTION_ABOUTIE, fait);
   }
 
   // ── Internes ──────────────────────────────────────────────────────────────

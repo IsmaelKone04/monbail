@@ -8,6 +8,7 @@ import {
 import {
   KycDocumentStatus,
   KycStatus,
+  ScoreEventReason,
   type KycDecisionInput,
   type KycDocumentView,
   type KycDossier,
@@ -17,6 +18,7 @@ import type { KycDocumentType as KycDocumentTypeT, MobileMoneyOperator } from '@
 import { AuditService } from '../common/audit/audit.service.js';
 import { HashingService } from '../common/crypto/hashing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ScoreService } from '../reputation/score.service.js';
 import { StorageService } from '../storage/storage.service.js';
 
 /** Pièces exigées selon le rôle pour lever le KYC. */
@@ -31,6 +33,7 @@ export class KycService {
     private readonly storage: StorageService,
     private readonly audit: AuditService,
     private readonly hashing: HashingService,
+    private readonly score: ScoreService,
   ) {}
 
   async getOwnDossier(userId: string): Promise<KycDossier> {
@@ -203,6 +206,10 @@ export class KycService {
       userAgent: ctx.userAgent,
       metadata: { motif: input.motif ?? null },
     });
+
+    if (verified) {
+      await this.score.record(input.userId, ScoreEventReason.KYC_VERIFIE, 'kyc-verifie');
+    }
 
     return this.buildDossier(input.userId, { withViewUrls: true });
   }

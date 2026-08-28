@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { MobileMoneyOperator } from '@monbail/domain';
 import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
 import { RequireAuth } from '@/components/require-auth';
+import { MediationPanel } from '@/components/mediation-panel';
 import { useEscrow } from '@/lib/queries';
 import {
   ESCROW_STATE_LABEL,
@@ -292,11 +293,15 @@ function EscrowDetailContent() {
       )}
 
       {e.state === 'LITIGE' && (
-        <Alert tone="warning">
-          Ce séquestre est en litige. Un médiateur monbail va trancher ; les fonds restent bloqués
-          en attendant.
-        </Alert>
+        <>
+          <Alert tone="warning">
+            Ce séquestre est en litige. Échangez avec le médiateur monbail ci-dessous ; les fonds
+            restent bloqués jusqu’à la décision.
+          </Alert>
+          <MediationPanel escrowId={params.id} />
+        </>
       )}
+      {e.state === 'CLOTUREE' && <MediationPanel escrowId={params.id} />}
 
       {e.paiements.length > 0 && (
         <Card>

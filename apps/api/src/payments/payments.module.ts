@@ -1,10 +1,12 @@
 import { Module } from '@nestjs/common';
 import { AppConfigService } from '../config/config.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
+import { ReputationModule } from '../reputation/reputation.module.js';
 import { AdminEscrowController } from './admin-escrow.controller.js';
 import { EscrowController } from './escrow.controller.js';
 import { EscrowService } from './escrow.service.js';
 import { LedgerService } from './ledger.service.js';
+import { MediationService } from './mediation.service.js';
 import { PaymentWebhookController } from './payment-webhook.controller.js';
 import { PaymentWebhookService } from './payment-webhook.service.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
@@ -20,7 +22,7 @@ import { SaleEscrowService } from './sale-escrow.service.js';
  * le contrat `PaymentProvider` + le webhook signé sont prêts).
  */
 @Module({
-  imports: [NotificationsModule],
+  imports: [NotificationsModule, ReputationModule],
   controllers: [
     EscrowController,
     SaleEscrowController,
@@ -31,6 +33,7 @@ import { SaleEscrowService } from './sale-escrow.service.js';
     LedgerService,
     EscrowService,
     SaleEscrowService,
+    MediationService,
     PaymentWebhookService,
     SimulatorProvider,
     SimulatorSweepService,

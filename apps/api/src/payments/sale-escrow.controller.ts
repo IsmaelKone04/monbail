@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   annulerVenteSchema,
@@ -12,6 +12,7 @@ import {
 } from '@monbail/domain';
 import { ClientInfoParam, type ClientInfo } from '../common/decorators/client-info.decorator.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
+import { NonAdminGuard } from '../common/guards/non-admin.guard.js';
 import { RequireKyc } from '../common/decorators/require-kyc.decorator.js';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import type { RequestUser } from '../common/types/request-user.js';
@@ -37,6 +38,7 @@ export class SaleEscrowController {
 
   @Post()
   @RequireKyc()
+  @UseGuards(NonAdminGuard)
   @ApiBody({ type: OpenSaleEscrowDto })
   @ApiOperation({ summary: 'Ouvrir un séquestre sur une annonce de vente publiée' })
   open(
@@ -49,6 +51,7 @@ export class SaleEscrowController {
 
   @Post('arrhes')
   @RequireKyc()
+  @UseGuards(NonAdminGuard)
   @ApiBody({ type: FundArrhesDto })
   @ApiOperation({ summary: 'Déposer les arrhes via Mobile Money' })
   fundArrhes(

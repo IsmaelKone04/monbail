@@ -9,6 +9,7 @@ import type { Conversation as PrismaConversation, Message as PrismaMessage } fro
 import {
   KycStatus,
   ListingStatus,
+  ScoreEventReason,
   analyserMessageChat,
   type ChatMessage,
   type Conversation,
@@ -22,6 +23,7 @@ import { HashingService } from '../common/crypto/hashing.service.js';
 import { AppConfigService } from '../config/config.module.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ScoreService } from '../reputation/score.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { ChatRealtimeService } from './chat-realtime.service.js';
 
@@ -53,6 +55,7 @@ export class ChatService {
     private readonly hashing: HashingService,
     private readonly config: AppConfigService,
     private readonly realtime: ChatRealtimeService,
+    private readonly score: ScoreService,
   ) {}
 
   // ── Ouverture ─────────────────────────────────────────────────────────────
@@ -248,6 +251,7 @@ export class ChatService {
 
     if (analyse.severite >= this.config.get('CHAT_FRAUD_SEVERITY_THRESHOLD')) {
       await this.signalerFraude(conversationId, userId, analyse.raisons, analyse.severite, ctx);
+      await this.score.record(userId, ScoreEventReason.MESSAGE_MASQUE, `msg-masque:${message.id}`);
     }
 
     await this.notifications.push(destinataireId, 'CHAT_NOUVEAU_MESSAGE', {

@@ -2,9 +2,10 @@
 
 > Ce document décrit le modèle de menace, les contrôles en place, la checklist de
 > mise en production et la procédure d'incident. Il est tenu à jour à chaque
-> jalon qui touche à la sécurité. État : **jalon M7 livré** (chat temps réel :
-> auth WebSocket, anti-fuite de coordonnées ; voir § 8). M6 : séquestre + flux
-> d'argent (grand livre, machine à états verrouillée, webhooks signés ; § 7).
+> jalon qui touche à la sécurité. État : **jalon M8 livré** (séparation des
+> pouvoirs, monbail Score, médiation ; voir § 9). M7 : chat temps réel — auth
+> WebSocket, anti-fuite de coordonnées (§ 8). M6 : séquestre + flux d'argent
+> (grand livre, machine à états verrouillée, webhooks signés ; § 7).
 
 ---
 
@@ -31,7 +32,7 @@ ressources d'autrui, manipulation de la machine à états), initié.
 | **R**epudiation            | « Je n'ai pas fait cette action »                                | `AuditService` — journal immuable des actions sensibles (auth, KYC, agrément, séquestre) ; `requestId` sur chaque erreur                                                           |
 | **I**nfo. disclosure       | Fuite de CNI, de numéros, de traces internes                     | Stockage objet privé + URL signées courtes ; schéma `analytics` sans PII ; filtre d'exception global (aucune stack / message Prisma en réponse) ; Swagger coupé en prod ; chat : masquage numéros/e-mails à l'écriture, émission par destinataire (§ 8) |
 | **D**enial of service      | Bruteforce, flood, gros corps de requête                         | `@nestjs/throttler` (Redis) global + strict sur `/auth/*` ; verrou de compte progressif ; corps limité à 100 ko ; timeout de requête 30 s                                          |
-| **E**levation of privilege | Locataire → admin, accès ressource d'autrui (IDOR)               | `RolesGuard` global ; `KycVerifiedGuard` ; `assertOwnedKey` sur le stockage ; contrôles de propriété par ressource                                                                 |
+| **E**levation of privilege | Locataire → admin, accès ressource d'autrui (IDOR), admin qui s'auto-arbitre | `RolesGuard` global ; `KycVerifiedGuard` ; `assertOwnedKey` sur le stockage ; contrôles de propriété par ressource ; `NonAdminGuard` — l'admin ne peut pas être partie à une transaction (§ 9.1) |
 
 ## 3. Contrôles en place (M0 → M5)
 
@@ -306,3 +307,67 @@ Finalité d'upload `CHAT_ATTACHMENT` : stockage **privé** (`chat/<userId>/…`)
 lecture par URL signée GET uniquement. Le service refuse une clé de pièce jointe
 qui n'appartient pas à l'expéditeur. Pas d'OCR des images en M7 (cahier des
 charges § 19).
+
+---
+
+## 9. Confiance & support (livré en M8)
+
+### 9.1 Séparation des pouvoirs (correction C1)
+
+Un compte `ADMIN` **modère** les annonces, **valide** les KYC et **arbitre** les
+litiges. Il ne doit donc pas pouvoir être partie à une transaction (risque
+d'auto-arbitrage : ouvrir un séquestre, déclencher un litige, se le trancher en
+sa faveur).
+
+`NonAdminGuard` (`common/guards/non-admin.guard.ts`) renvoie **403** pour un
+`ADMIN` sur `POST /escrow`, `/escrow/financer`, `/sequestre-vente`,
+`/sequestre-vente/arrhes`, `/chat/conversations`,
+`/chat/conversations/:id/messages`. Un administrateur qui veut aussi utiliser le
+marché se crée un compte usager distinct.
+
+### 9.2 Renforcement du masquage anti-fuite (correction C2)
+
+`analyserMessageChat` ne se contentait plus des séquences de 8+ chiffres
+consécutifs :
+
+- `normaliserLeet` — `o→0`, `l/I→1`, `s→5`, `b→8`, `g/q→9`, `z→2` uniquement
+  quand la lettre touche un chiffre ;
+- `masquerTokensObfusques` — masque un token de ≤ 24 caractères qui a une lettre
+  **isolée** coincée entre deux chiffres (`05p4j55p`), ou ≥ 8 chiffres, ou 8+
+  chiffres après leet — sauf suffixe d'unité pur (`150000f`) ;
+- `NUMERO_INTERROMPU` — regex linéaire tolérant une lettre entre chaque chiffre.
+
+Toujours appliqué **à l'écriture** ; la médiation des litiges (§ 9.4) passe par le
+même filtre.
+
+### 9.3 monbail Score — réputation déterministe
+
+`packages/domain/src/reputation.ts` : le score = 50 (base) + Σ deltas fixes par
+fait, borné [0, 100], avec un plafond de contribution par motif pour qu'aucun
+levier ne domine. Aucun apprentissage automatique.
+
+`ScoreEvent` est **append-only** et **idempotent** sur `(userId, factKey)` : un
+même fait (une transaction, un litige) ne peut pas être compté deux fois. Les
+faits sont écrits au fil de l'eau par les services concernés (KYC, séquestre,
+chat) et par un cron nocturne (ancienneté). Le score est **indicatif** : il
+n'ouvre ni ne ferme aucun accès.
+
+### 9.4 Médiation adossée au séquestre
+
+`DisputeMessage` : un fil d'échange entre les parties et le médiateur (admin),
+adossé au `Dispute` existant. Le premier message fait passer le litige
+`OUVERT → INSTRUCTION`. Le fil ne touche **jamais** aux fonds ni à la machine à
+états du séquestre — l'arbitrage (`POST /admin/escrow/arbitrer`) reste la seule
+voie de règlement, inchangé depuis M6.
+
+### 9.5 Support & transparence
+
+- **Tickets** : `SupportMessage.interne` marque une note d'équipe **invisible de
+  l'usager** (filtrée à la source dans `view()`). Les réponses publiques
+  déclenchent une notification in-app.
+- **Page transparence** (`GET /transparence`, publique) : uniquement des
+  **agrégats arrondis** — aucun identifiant, aucun montant individuel. Le montant
+  séquestré cumulé est arrondi à la centaine de milliers de FCFA.
+- **Centre d'aide** : le corps des articles est du Markdown rendu par un
+  convertisseur maison **sans `dangerouslySetInnerHTML`** — pas d'injection
+  possible même si un article contenait du HTML.

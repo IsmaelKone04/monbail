@@ -111,6 +111,16 @@ export const envSchema = z.object({
   // anti-fraude est ouvert et les admins notifiés.
   CHAT_FRAUD_SEVERITY_THRESHOLD: z.coerce.number().int().min(1).max(5).default(3),
 
+  // Support & confiance (M8).
+  SUPPORT_WHATSAPP_NUMBER: z.string().default('+2250700000000'),
+  SUPPORT_PHONE_NUMBER: z.string().default('+2250700000000'),
+  SUPPORT_EMAIL: z.string().default('support@monbail.ci'),
+  // Recalcul périodique du monbail Score (cron nuit). Désactivable en test.
+  SCORE_RECOMPUTE_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
   SMS_PROVIDER: z.enum(['console', 'twilio', 'orange']).default('console'),
   FRAUD_REVIEW_THRESHOLD: z.coerce.number().int().default(70),
   BAROMETER_MIN_SAMPLE: z.coerce.number().int().positive().default(5),

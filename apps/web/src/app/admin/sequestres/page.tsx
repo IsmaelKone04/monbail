@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { arbitrageSchema } from '@monbail/domain';
 import { AdminNav } from '@/components/admin-nav';
+import { MediationPanel } from '@/components/mediation-panel';
 import { RequireAuth } from '@/components/require-auth';
 import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
 import { useAdminEscrows, useAdminSaleEscrows, useLedgerIntegrity } from '@/lib/queries';
@@ -193,11 +194,12 @@ function AdminSequestresContent() {
               <Badge tone={ESCROW_STATE_TONE[e.state]}>{ESCROW_STATE_LABEL[e.state]}</Badge>
             </div>
             {e.state === 'LITIGE' && (
-              <>
+              <div className="mt-3 space-y-3">
+                <MediationPanel escrowId={e.id} admin />
                 <button
                   type="button"
                   onClick={() => setOpenArbitrage((o) => (o === e.id ? null : e.id))}
-                  className="mt-2 text-sm font-medium text-red-600 hover:underline"
+                  className="text-sm font-medium text-red-600 hover:underline"
                 >
                   {openArbitrage === e.id ? 'Fermer' : 'Trancher ce litige'}
                 </button>
@@ -210,7 +212,7 @@ function AdminSequestresContent() {
                     }}
                   />
                 )}
-              </>
+              </div>
             )}
           </Card>
         ))}
