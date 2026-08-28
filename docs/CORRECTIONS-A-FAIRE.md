@@ -15,7 +15,7 @@ hash du commit — la liste sert aussi d'historique des décisions.
 
 - **Ajoutée le** : 2026-09-01
 - **Gravité** : élevée (séparation des pouvoirs / intégrité des litiges)
-- **Statut** : **corrigé** (jalon M8, commit `8b341a4`)
+- **Statut** : **corrigé** (jalon M8, commit `598762b`)
 
 **Problème.** Le compte `ADMIN` pouvait ouvrir un séquestre, faire une offre de
 vente et démarrer une conversation : les routes de transaction n'imposaient aucun
@@ -39,7 +39,7 @@ locataire/acheteur ? (à trancher, non bloquant).
 
 - **Ajoutée le** : 2026-09-01
 - **Gravité** : moyenne (anti-désintermédiation FT-16 / FB-09)
-- **Statut** : **corrigé** (jalon M8, commit `8b341a4`)
+- **Statut** : **corrigé** (jalon M8, commit `598762b`)
 
 **Problème.** `analyserMessageChat` ne masquait un numéro que s'il comptait ≥ 8
 chiffres consécutifs (séparateurs de ponctuation tolérés). Contournable en
@@ -85,7 +85,7 @@ mais à réconcilier avant d'implémenter la restitution de caution (probable M9
 
 - **Ajoutée le** : 2026-09-02
 - **Gravité** : basse (dev uniquement)
-- **Statut** : **atténué** (jalon M8, commit `8b341a4`)
+- **Statut** : **atténué** (jalon M8, commit `598762b`)
 
 `prisma/seed.ts` faisait `listing.deleteMany({ ownerId })` puis recréait, ce qui
 échouait (`P2003`) dès qu'une annonce de démo portait un séquestre ou une
