@@ -5,26 +5,30 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M6 — séquestre + simulateur Mobile Money livré**.
-> **Grand livre append-only en partie double** (Σ débit = Σ crédit vérifié avant
-> écriture et par un contrôle d'intégrité), machine à états de séquestre verrouillée
-> (`SELECT … FOR UPDATE` — pas de double-libération), **webhooks de paiement signés
-> HMAC** sur corps brut + fraîcheur anti-rejeu + déduplication persistante, montants
-> recalculés serveur (tolérance 0). Séquestre de **location** (dépôt → fonds
-> sécurisés → confirmation d'entrée → avance libérée → bail actif ; remboursement si
-> non conforme ; litige → arbitrage admin) **et** de **vente** (arrhes → compromis →
-> acte notarié constaté par un admin → libération au vendeur), traités comme deux
-> flux distincts. Simulateur Mobile Money pleinement fonctionnel (émet un vrai
-> webhook signé, comme un PSP réel). Détail : [docs/SECURITE.md](docs/SECURITE.md) § 7.
-> Rappel M5 : limitation de débit Redis, verrou anti-bruteforce, garde-fou de
-> configuration, filtre d'exception global, session web en cookie `httpOnly` + CSRF,
-> conteneurs non-root, CI de sécurité. Rappel M4 : catalogue **location et vente**,
-> **baromètre du marché** (`/barometre`). Rappel M3 : assistant budget, recherches
-> sauvegardées + alertes, notifications. Rappel M2 : annonces, rattachement souple,
-> photos filigranées, modération. Socle M0/M1 inchangé.
+> État d'avancement : **jalon M7 — chat temps réel livré**. Messagerie interne
+> bailleur ↔ locataire (une conversation par annonce) en **Socket.IO** (namespace
+> `/chat`, adapter **Redis** pour le multi-instances), **authentifiée au handshake**
+> par l'access token JWT — un socket sans jeton valide est refusé avant tout message.
+> **Anti-fuite de coordonnées** : numéros de téléphone **et** adresses e-mail (même
+> obfusqués) masqués à l'écriture, corps original conservé pour la modération,
+> émission temps réel **par destinataire** (jamais à la ronde). Un message trop
+> insistant ouvre un signalement anti-fraude et alerte les admins. Le REST reste la
+> seule voie d'écriture ; le WebSocket ne fait que diffuser (`message:new`,
+> `message:read`, `conversation:typing`). Détail : [docs/SECURITE.md](docs/SECURITE.md) § 8.
+> Rappel M6 : **grand livre append-only en partie double**, machine à états de
+> séquestre verrouillée (`SELECT … FOR UPDATE`), **webhooks de paiement signés HMAC**
+> + déduplication, séquestre **location et vente** (flux distincts), simulateur Mobile
+> Money pleinement fonctionnel ([docs/SECURITE.md](docs/SECURITE.md) § 7). Rappel M5 :
+> limitation de débit Redis, verrou anti-bruteforce, garde-fou de configuration,
+> filtre d'exception global, session web en cookie `httpOnly` + CSRF, conteneurs
+> non-root, CI de sécurité. Rappel M4 : catalogue **location et vente**, **baromètre
+> du marché** (`/barometre`). Rappel M3 : assistant budget, recherches sauvegardées +
+> alertes, notifications. Rappel M2 : annonces, rattachement souple, photos
+> filigranées, modération. Socle M0/M1 inchangé.
 > Écrans web : `/annonces`, `/barometre`, `/assistant-budget`, `/compte/annonces*`,
-> `/compte/recherches*`, `/compte/sequestres*`, `/admin/sequestres`, `/notifications`.
-> Suite : M7 chat temps réel. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> `/compte/recherches*`, `/compte/sequestres*`, `/compte/messages*`,
+> `/admin/sequestres`, `/notifications`.
+> Suite : M8 confiance & support. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/SECURITE.md](docs/SECURITE.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
@@ -139,6 +143,20 @@ utilisateurs au numérique) et des contre-mesures traçables est dans
 - **Simulateur Mobile Money** pleinement fonctionnel : émet un vrai webhook signé,
   même chemin de vérification qu'un PSP réel (CinetPay / Bizao : mêmes contrats).
 
+### Chat temps réel (M7)
+
+- **Socket.IO** namespace `/chat`, adapter **Redis** (diffusion multi-instances).
+- **Auth au handshake** — access token JWT vérifié par un middleware qui bloque la
+  connexion tant qu'il n'est pas validé ; jeton invalide → socket refusé.
+- **REST = seule voie d'écriture** ; le WebSocket ne fait que diffuser
+  (`message:new` par destinataire, `message:read`, `conversation:typing`).
+- **Anti-fuite** — `analyserMessageChat` masque numéros **et** e-mails (même
+  obfusqués) à l'écriture ; l'expéditeur revoit son texte, l'autre la version
+  masquée ; le corps original est conservé pour la modération.
+- **Signalement** — un message trop insistant ouvre un `analytics.fraud_signal` et
+  alerte les administrateurs.
+- **Pièces jointes** privées (`CHAT_ATTACHMENT`), lecture par URL signée GET.
+
 Modèle de menace, contrôles détaillés, **checklist de mise en production** et
 procédure d'incident : [docs/SECURITE.md](docs/SECURITE.md).
 
@@ -237,7 +255,7 @@ Un nouveau compte créé via `/inscription` démarre au statut KYC _non vérifi�
 parcours `Mon compte › Vérifier mon identité` permet de le faire passer _en cours_,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés (M1 → M6)
+### Parcours & routes livrés (M1 → M7)
 
 | Domaine                 | API (`/api/…`)                                                                                                                                                                                    | Web                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -257,6 +275,7 @@ puis l'admin le valide depuis `Administration › Vérifications KYC`.
 | Séquestre vente         | `POST /sequestre-vente`, `GET /sequestre-vente`, `GET /sequestre-vente/:id`, `POST /sequestre-vente/arrhes`, `/compromis`, `/annuler`                                                             | `/compte/sequestres/vente/:id`                                                   |
 | Séquestre (admin)       | `GET /admin/escrow`, `GET /admin/escrow/ventes`, `GET /admin/escrow/integrite`, `POST /admin/escrow/arbitrer`, `POST /admin/escrow/ventes/acte-notarie`, `POST /admin/escrow/relancer-settlement` | `/admin/sequestres`                                                              |
 | Webhooks paiement       | `POST /webhooks/paiement/:provider` _(public — signature HMAC)_                                                                                                                                   | —                                                                                |
+| Messagerie              | `GET /chat/conversations`, `POST /chat/conversations`, `GET /chat/conversations/:id` (curseur `before=`), `POST /chat/conversations/:id/messages`, `POST /chat/conversations/:id/lu` ; WebSocket namespace `/chat` (`message:new`, `message:read`, `conversation:typing`) | `/compte/messages`, `/compte/messages/:id`                                       |
 
 Sécurité : mots de passe **argon2id**, refresh tokens opaques stockés hachés (SHA-256 +
 poivre) avec **rotation** et détection de réutilisation, IP/empreintes **pseudonymisées**
@@ -265,7 +284,9 @@ via URL signées à durée limitée (seule la version filigranée des photos est
 Depuis M5 : session web en cookie `httpOnly` + CSRF, limitation de débit Redis, verrou
 anti-bruteforce, filtre d'exception étanche, conteneurs non-root. Depuis M6 : grand
 livre append-only équilibré, séquestre verrouillé (`SELECT … FOR UPDATE`), webhooks de
-paiement signés HMAC + anti-rejeu + déduplication, montants recalculés serveur. Voir
+paiement signés HMAC + anti-rejeu + déduplication, montants recalculés serveur. Depuis
+M7 : chat authentifié au handshake WebSocket, masquage des numéros et e-mails à
+l'écriture, émission temps réel par destinataire. Voir
 [docs/SECURITE.md](docs/SECURITE.md).
 
 **Analyse de sécurité** : `pnpm security` enchaîne l'audit des dépendances de

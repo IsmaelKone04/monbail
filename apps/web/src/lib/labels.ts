@@ -244,3 +244,16 @@ export function formatDate(iso: string): string {
     year: 'numeric',
   });
 }
+
+/** Horodatage court pour la messagerie : « 14:32 » aujourd'hui, « 3 sept. » sinon. */
+export function formatChatTime(iso: string): string {
+  const d = new Date(iso);
+  const auj = new Date();
+  const memeJour =
+    d.getFullYear() === auj.getFullYear() &&
+    d.getMonth() === auj.getMonth() &&
+    d.getDate() === auj.getDate();
+  return memeJour
+    ? d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+    : d.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
+}

@@ -22,12 +22,28 @@ describe('analyserMessageChat', () => {
   it('détecte un numéro dissimulé en lettres', () => {
     const r = analyserMessageChat('mon whatsapp zéro sept zéro huit zéro neuf un zéro un un');
     expect(r.suspect).toBe(true);
+    expect(r.severite).toBeGreaterThanOrEqual(3);
+  });
+
+  it('masque une adresse e-mail même obfusquée', () => {
+    const r = analyserMessageChat('écris-moi à jean.kone (at) gmail point com');
+    expect(r.suspect).toBe(true);
+    expect(r.raisons).toContain('ADRESSE_EMAIL');
+    expect(r.texteMasque).toContain('[adresse masquée]');
   });
 
   it('laisse passer un message anodin', () => {
     const r = analyserMessageChat('Bonjour, le studio est-il toujours disponible ?');
     expect(r.suspect).toBe(false);
+    expect(r.severite).toBe(0);
     expect(r.texteMasque).toBe('Bonjour, le studio est-il toujours disponible ?');
+  });
+
+  it('donne la gravité maximale à une offre de paiement cash avec numéro', () => {
+    const r = analyserMessageChat(
+      'payez l’avance en cash directement, appelle-moi au 07 08 09 10 11',
+    );
+    expect(r.severite).toBe(5);
   });
 });
 

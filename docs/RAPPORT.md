@@ -113,7 +113,7 @@ ne lira que ce schéma. Modèles ML eux-mêmes = hors périmètre MVP.
 **M0 clôturé** : migration Prisma initiale générée et appliquée ; `docker compose
 up --build` vérifié de bout en bout — les 5 conteneurs (Postgres, Redis, MinIO, API,
 Web) démarrent sains, `/api/health` renvoie `postgres: up` + `redis: up`, le web joint
-l'API, le seed s'exécute. Commit `e2e7c4a`.
+l'API, le seed s'exécute. Commit `d4622a1`.
 
 Détails techniques réglés au passage : `packages/domain` en double format ESM/CJS
 (tsup) ; `outputFileTracingRoot` Next désactivé hors Docker (les symlinks pnpm du
@@ -649,3 +649,83 @@ complet jusqu'à l'acte notarié, litige + arbitrage (partage 50/50), contrôle 
 
 **Prochaine étape** : jalon M7 — chat temps réel (Socket.IO + adapter Redis,
 anti-fuite de numéro).
+
+---
+
+## 2026-09-01 — Jalon M7 : chat temps réel
+
+**Contexte** : donner aux parties un canal d'échange interne, temps réel, sans jamais
+exposer les numéros personnels ni pousser hors de la plateforme (failles terrain
+FT-16 / business FB-09). Une conversation par annonce, entre le locataire et le
+bailleur.
+
+**Livré** :
+
+- **Transport** — `@WebSocketGateway` NestJS (Socket.IO), namespace `/chat`, monté
+  hors du préfixe `/api`. `RedisIoAdapter` (2 clients ioredis, pub/sub) : plusieurs
+  répliques de l'API peuvent diffuser les mêmes messages temps réel derrière un load
+  balancer (`CHAT_REDIS_ADAPTER_ENABLED`, coupé en mono-instance / test).
+- **Authentification WebSocket** — middleware de namespace qui **bloque la poignée de
+  main** tant que l'access token JWT (passé dans `handshake.auth.token`, ou l'en-tête
+  `Authorization`) n'est pas vérifié ; un socket au jeton invalide/expiré est refusé
+  avant tout message. Les gardes HTTP globales (`JwtAuthGuard`, `RolesGuard`,
+  `KycVerifiedGuard`, `ProxyThrottlerGuard`) court-circuitent proprement sur les
+  contextes non-HTTP.
+- **REST = seule voie d'écriture** — `POST /chat/conversations`,
+  `POST /chat/conversations/:id/messages`, `POST /chat/conversations/:id/lu`,
+  `GET /chat/conversations[/:id]` (historique paginé par curseur `before=`). Le
+  WebSocket ne fait que **diffuser** (`message:new`, `message:read`,
+  `conversation:typing`) et n'écrit jamais en base : le chat reste fonctionnel même
+  si le socket tombe.
+- **Anti-fuite** — chaque message passe par `analyserMessageChat` (`@monbail/domain`) :
+  le corps original est conservé (`Message.body`, modération / preuve), la version
+  servie (`Message.bodyMasked`) a les numéros de téléphone **et les adresses e-mail**
+  (même obfusquées : « nom (at) domaine point com ») retirés. L'expéditeur revoit son
+  propre texte en clair ; toute autre personne reçoit la version masquée — l'émission
+  temps réel se fait **par destinataire** (room `user:<id>`), jamais à la ronde, pour
+  qu'aucune version non destinée ne fuite.
+- **Signalement** — un message dont le score de gravité atteint
+  `CHAT_FRAUD_SEVERITY_THRESHOLD` (défaut 3/5) ouvre un `analytics.fraud_signal`
+  (`pattern=CHAT_FUITE_COORDONNEES:…`), journalise (`AuditLog`
+  `CHAT_MESSAGE_SUSPECT`, IP pseudonymisée) et notifie les administrateurs
+  (`CHAT_ALERTE_FRAUDE`).
+- **Pièces jointes** — nouvelle finalité d'upload `CHAT_ATTACHMENT` (stockage privé
+  `chat/<userId>/…`, lecture par URL signée GET) ; le service refuse une clé qui
+  n'appartient pas à l'expéditeur. Pas d'OCR des images en M7 → cahier des charges
+  § 19.
+- **Web** — `/compte/messages` (liste, pastille de non-lus dans l'en-tête),
+  `/compte/messages/[id]` (fil temps réel : bulles, indicateur de frappe, accusés
+  « Envoyé / Lu », join de la room à la connexion, marquage lu automatique). Bouton
+  « Contacter le bailleur » sur `/annonces/[id]`. `ChatSocketProvider` : une seule
+  connexion Socket.IO pour la session, jeton fourni au handshake par callback (donc
+  toujours frais après un rafraîchissement).
+- **Schéma** — `Message` gagne `attachments String[]`, `raisons String[]`,
+  `severite Int`. Migration `20260901090000_m7_chat` (add-column seul, aucune
+  donnée touchée).
+
+**Choix notables** :
+
+- **Auth par le token, pas par le cookie** : le refresh (`mb_rt`) est `httpOnly`
+  donc illisible en JS ; et un client mobile n'a pas de cookie. Le handshake porte
+  l'access token, court et renouvelable.
+- **Émission par destinataire** plutôt que par room de conversation : c'est la seule
+  façon de garantir que la version masquée et la version en clair ne se croisent
+  jamais. La room `conv:<id>` ne sert qu'à la frappe et aux accusés de lecture.
+- **Détection large, faux positif assumé** : masquer un fragment anodin est
+  préférable à laisser passer un numéro. Le score de gravité, lui, est prudent
+  (il faut au moins une séquence numérique + un mot-clé, ou un e-mail, pour
+  déclencher un signalement).
+- **Pas de migration NestJS 11** (décision M5 maintenue).
+
+**Tests** : 107 domaine (+7 : gravité `analyserMessageChat`, masquage e-mail, schémas
+chat) + **69 api** (+7 : `ChatService` — masquage expéditeur/destinataire, refus de
+pièce jointe étrangère, signalement au-delà du seuil, message anodin sans signalement,
+non-participant, propriétaire interdit d'ouverture, accusé de lecture). E2E
+`docker compose` M7 (**33/33**) : ouverture idempotente, masquage numéro + e-mail,
+corps original conservé en base, signalement + alerte admin, accusés de lecture,
+pagination par curseur, contrôle d'accès (tiers 403, anonyme 401, corps vide 400),
+**WebSocket** (socket authentifié connecté, jeton invalide rejeté, `message:new` reçu
+en temps réel et masqué pour le destinataire).
+
+**Prochaine étape** : jalon M8 — confiance & support (signalements consolidés,
+médiation adossée au séquestre, badges vérifiés, centre d'aide, page transparence).

@@ -100,6 +100,17 @@ export const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
 
+  // Messagerie temps réel (M7). L'adapter Redis permet la diffusion des messages
+  // entre plusieurs instances de l'API ; désactivable en mono-instance / test.
+  CHAT_REDIS_ADAPTER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  CHAT_HISTORY_PAGE_SIZE: z.coerce.number().int().positive().max(100).default(30),
+  // Score de gravité `analyserMessageChat` au-delà duquel un signalement
+  // anti-fraude est ouvert et les admins notifiés.
+  CHAT_FRAUD_SEVERITY_THRESHOLD: z.coerce.number().int().min(1).max(5).default(3),
+
   SMS_PROVIDER: z.enum(['console', 'twilio', 'orange']).default('console'),
   FRAUD_REVIEW_THRESHOLD: z.coerce.number().int().default(70),
   BAROMETER_MIN_SAMPLE: z.coerce.number().int().positive().default(5),

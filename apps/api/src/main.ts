@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
+import { RedisIoAdapter } from './common/adapters/redis-io.adapter.js';
 import { AppConfigService } from './config/config.module.js';
 
 async function bootstrap(): Promise<void> {
@@ -41,6 +42,13 @@ async function bootstrap(): Promise<void> {
     methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
     maxAge: 86_400,
   });
+  // Messagerie temps réel : adaptateur Socket.IO (diffusion Redis multi-instances).
+  const wsAdapter = new RedisIoAdapter(app, config);
+  if (config.get('CHAT_REDIS_ADAPTER_ENABLED')) {
+    await wsAdapter.connectToRedis();
+  }
+  app.useWebSocketAdapter(wsAdapter);
+
   app.setGlobalPrefix(config.get('API_GLOBAL_PREFIX'));
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }),

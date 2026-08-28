@@ -143,6 +143,64 @@ function EscrowStart({ listing }: { listing: Listing }) {
   );
 }
 
+function ContactBailleur({ listing }: { listing: Listing }) {
+  const { status, user, authFetch } = useSession();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (status !== 'authenticated' || !user) return null;
+  if (user.id === listing.proprietaire.id) return null;
+  if (listing.status !== 'PUBLIEE' && listing.status !== 'RESERVEE') return null;
+
+  const kycOk = user.kycStatus === 'VERIFIE';
+
+  async function contacter(): Promise<void> {
+    setError(null);
+    setBusy(true);
+    try {
+      const conv = await authFetch<{ id: string }>('/chat/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ listingId: listing.id }),
+      });
+      router.push(`/compte/messages/${conv.id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Impossible d’ouvrir la conversation');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <h2 className="text-sm font-semibold text-slate-700">Une question ?</h2>
+      <p className="mt-1 text-xs text-slate-500">
+        Discutez avec le bailleur dans la messagerie sécurisée. Vos coordonnées restent privées.
+      </p>
+      {error && (
+        <div className="mt-3">
+          <Alert tone="error">{error}</Alert>
+        </div>
+      )}
+      {kycOk ? (
+        <Button variant="secondary" className="mt-3" onClick={contacter} loading={busy}>
+          Contacter le bailleur
+        </Button>
+      ) : (
+        <div className="mt-3">
+          <Alert tone="warning">
+            Vérifiez votre identité (
+            <Link href="/compte/verification" className="underline">
+              KYC
+            </Link>
+            ) pour contacter un bailleur.
+          </Alert>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function ReportForm({ listingId }: { listingId: string }) {
   const { status, authFetch } = useSession();
   const [motif, setMotif] = useState<string>(ListingReportMotif.PHOTOS_VOLEES);
@@ -368,6 +426,8 @@ export default function ListingDetailPage() {
           </Card>
 
           <EscrowStart listing={listing} />
+
+          <ContactBailleur listing={listing} />
 
           <Card>
             <h2 className="text-sm font-semibold text-slate-700">Propriétaire</h2>

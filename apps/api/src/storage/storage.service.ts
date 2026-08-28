@@ -30,6 +30,8 @@ const LAYOUT: Record<UploadPurpose, { prefix: string; public: boolean }> = {
   ORG_DOC: { prefix: 'organisations', public: false },
   VISIT_PHOTO: { prefix: 'visites', public: false },
   LISTING_PHOTO: { prefix: 'annonces', public: false },
+  // Pièces jointes de la messagerie : privées, lues uniquement via URL signée GET.
+  CHAT_ATTACHMENT: { prefix: 'chat', public: false },
 };
 
 @Injectable()

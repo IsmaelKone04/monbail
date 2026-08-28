@@ -52,6 +52,10 @@ export const MOTS_CLES_SENSIBLES = [
 // eslint-disable-next-line security/detect-unsafe-regex
 const NUMERO_BRUT = /(?:\+?225[\s.-]?)?(?:\d[\s.-]?){8,}/g;
 
+// Adresse e-mail, y compris obfusquée ("nom (at) domaine point com").
+const EMAIL_BRUT =
+  /[a-z0-9._%+-]+\s*(?:@|\(at\)|\[at\]| at )\s*[a-z0-9.-]+\s*(?:\.|\(dot\)|\[dot\]| point )\s*[a-z]{2,}/gi;
+
 /**
  * Convertit les chiffres écrits en toutes lettres en chiffres, pour révéler les
  * numéros dissimulés ("zéro sept huit...").
@@ -66,10 +70,15 @@ export function normaliserChiffresEnLettres(texte: string): string {
 export interface AnalyseMessage {
   /** Le message contient-il un contenu à masquer ? */
   suspect: boolean;
-  /** Le message avec les numéros remplacés par [numéro masqué]. */
+  /** Le message avec les numéros/e-mails remplacés par un marqueur. */
   texteMasque: string;
   /** Raisons de la détection (pour le back-office anti-fraude). */
   raisons: string[];
+  /**
+   * Gravité de 0 (anodin) à 5 (arnaque hors plateforme quasi certaine).
+   * Un score ≥ 3 déclenche un signalement anti-fraude côté serveur.
+   */
+  severite: number;
 }
 
 export function analyserMessageChat(texteOriginal: string): AnalyseMessage {
@@ -96,19 +105,35 @@ export function analyserMessageChat(texteOriginal: string): AnalyseMessage {
     }
   }
 
+  EMAIL_BRUT.lastIndex = 0;
+  if (EMAIL_BRUT.test(texteOriginal)) {
+    raisons.push('ADRESSE_EMAIL');
+  }
+
   let texteMasque = texteOriginal;
   if (raisons.includes('SEQUENCE_NUMERIQUE_LONGUE')) {
     // On masque sur le texte normalisé puis on retombe sur l'original épuré.
-    texteMasque = normaliserChiffresEnLettres(texteOriginal).replace(
-      NUMERO_BRUT,
-      '[numéro masqué]',
-    );
+    texteMasque = normaliserChiffresEnLettres(texteMasque).replace(NUMERO_BRUT, '[numéro masqué]');
   }
+  if (raisons.includes('ADRESSE_EMAIL')) {
+    texteMasque = texteMasque.replace(EMAIL_BRUT, '[adresse masquée]');
+  }
+
+  const aNumero = raisons.includes('SEQUENCE_NUMERIQUE_LONGUE');
+  const aEmail = raisons.includes('ADRESSE_EMAIL');
+  const aMotCle = raisons.some((r) => r.startsWith('MOT_CLE:'));
+  let severite = 0;
+  if (aMotCle) severite += 1;
+  if (aEmail) severite += 2;
+  if (aNumero) severite += 3;
+  if ((aNumero || aEmail) && aMotCle) severite += 1;
+  if (declencheAvertissementArnaque(texteOriginal) && (aNumero || aEmail)) severite += 1;
 
   return {
     suspect: raisons.length > 0,
     texteMasque,
     raisons,
+    severite: Math.min(5, severite),
   };
 }
 

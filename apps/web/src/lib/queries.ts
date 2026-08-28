@@ -7,6 +7,8 @@ import type {
   AffordabilityResult,
   Barometre,
   BarometreQuery,
+  Conversation,
+  ConversationDetail,
   BudgetAssistantInput,
   BudgetAssistantResult,
   EscrowDetail,
@@ -106,6 +108,26 @@ export function useNotifications(): UseQueryResult<NotificationFeed> {
     queryFn: () => authFetch<NotificationFeed>('/notifications'),
     enabled: status === 'authenticated',
     refetchInterval: 60_000,
+  });
+}
+
+export function useConversations(): UseQueryResult<Conversation[]> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['chat', 'conversations'],
+    queryFn: () => authFetch<Conversation[]>('/chat/conversations'),
+    enabled: status === 'authenticated',
+    // Le temps réel prend le relais ; ce filet évite les désyncs après reconnexion.
+    refetchInterval: 30_000,
+  });
+}
+
+export function useConversation(id: string): UseQueryResult<ConversationDetail> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['chat', 'conversation', id],
+    queryFn: () => authFetch<ConversationDetail>(`/chat/conversations/${id}`),
+    enabled: status === 'authenticated' && Boolean(id),
   });
 }
 

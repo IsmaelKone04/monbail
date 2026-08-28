@@ -20,6 +20,9 @@ export class ProxyThrottlerGuard extends ThrottlerGuard {
   }
 
   protected override async shouldSkip(context: ExecutionContext): Promise<boolean> {
+    // Ne s'applique qu'au transport HTTP (les WebSockets ont leur propre auth).
+    if (context.getType() !== 'http') return true;
+
     const req = context.switchToHttp().getRequest<Request>();
     const path = req.path || req.url || '';
     if (path.includes('/health') || path.includes('/docs')) return true;

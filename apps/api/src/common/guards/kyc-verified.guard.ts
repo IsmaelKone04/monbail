@@ -16,6 +16,8 @@ export class KycVerifiedGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
+    if (context.getType() !== 'http') return true;
+
     const required = this.reflector.getAllAndOverride<boolean | undefined>(REQUIRE_KYC_KEY, [
       context.getHandler(),
       context.getClass(),

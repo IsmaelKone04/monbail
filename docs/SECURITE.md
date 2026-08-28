@@ -2,8 +2,9 @@
 
 > Ce document décrit le modèle de menace, les contrôles en place, la checklist de
 > mise en production et la procédure d'incident. Il est tenu à jour à chaque
-> jalon qui touche à la sécurité. État : **jalon M6 livré** (séquestre + flux
-> d'argent : grand livre, machine à états verrouillée, webhooks signés).
+> jalon qui touche à la sécurité. État : **jalon M7 livré** (chat temps réel :
+> auth WebSocket, anti-fuite de coordonnées ; voir § 8). M6 : séquestre + flux
+> d'argent (grand livre, machine à états verrouillée, webhooks signés ; § 7).
 
 ---
 
@@ -28,7 +29,7 @@ ressources d'autrui, manipulation de la machine à états), initié.
 | **S**poofing               | Vol de session, usurpation                                       | JWT access court + refresh opaque haché à rotation ; refresh en cookie `httpOnly` côté web ; JWT revérifié en base à chaque requête (`isSuspended`)                                |
 | **T**ampering              | Falsification de montant, de transition de séquestre, de webhook | Montants recalculés serveur (tolérance 0) ; machine à états serveur + `SELECT … FOR UPDATE` ; `WebhookVerifier` HMAC constant-time + fraîcheur ; grand livre append-only équilibré |
 | **R**epudiation            | « Je n'ai pas fait cette action »                                | `AuditService` — journal immuable des actions sensibles (auth, KYC, agrément, séquestre) ; `requestId` sur chaque erreur                                                           |
-| **I**nfo. disclosure       | Fuite de CNI, de numéros, de traces internes                     | Stockage objet privé + URL signées courtes ; schéma `analytics` sans PII ; filtre d'exception global (aucune stack / message Prisma en réponse) ; Swagger coupé en prod            |
+| **I**nfo. disclosure       | Fuite de CNI, de numéros, de traces internes                     | Stockage objet privé + URL signées courtes ; schéma `analytics` sans PII ; filtre d'exception global (aucune stack / message Prisma en réponse) ; Swagger coupé en prod ; chat : masquage numéros/e-mails à l'écriture, émission par destinataire (§ 8) |
 | **D**enial of service      | Bruteforce, flood, gros corps de requête                         | `@nestjs/throttler` (Redis) global + strict sur `/auth/*` ; verrou de compte progressif ; corps limité à 100 ko ; timeout de requête 30 s                                          |
 | **E**levation of privilege | Locataire → admin, accès ressource d'autrui (IDOR)               | `RolesGuard` global ; `KycVerifiedGuard` ; `assertOwnedKey` sur le stockage ; contrôles de propriété par ressource                                                                 |
 
@@ -253,3 +254,55 @@ le simulateur **émet un vrai webhook signé** vers l'API (même code path qu'un
 réel). Convention de test : un numéro payeur se terminant par `0000` fait échouer
 l'encaissement. `PAYMENT_WEBHOOK_SECRET` est soumis au garde-fou
 `assertProductionHardening` (≥ 32 car., non par défaut, en production).
+
+---
+
+## 8. Messagerie temps réel (livré en M7)
+
+Module `chat/` : une conversation par annonce entre le locataire et le bailleur,
+diffusion Socket.IO (namespace `/chat`), adapter Redis pour le multi-instances.
+
+### 8.1 Authentification WebSocket
+
+L'access token JWT est présenté au **handshake** (`handshake.auth.token` ou
+en-tête `Authorization`). Un **middleware de namespace** le vérifie et **bloque la
+poignée de main** jusqu'à validation : un socket au jeton absent / invalide /
+expiré / d'un compte suspendu est refusé avant de pouvoir émettre le moindre
+message. L'identité validée est rangée dans `socket.data.user` ; la garde
+`WsAuthGuard` protège en plus chaque handler `@SubscribeMessage`.
+
+Le cookie de session (`mb_rt`, `httpOnly`) n'est **pas** utilisé : illisible en
+JS, et absent des clients mobiles. Les gardes HTTP globales (`JwtAuthGuard`,
+`RolesGuard`, `KycVerifiedGuard`, `ProxyThrottlerGuard`) détectent le contexte
+non-HTTP (`context.getType() !== 'http'`) et se retirent.
+
+### 8.2 Anti-fuite de coordonnées
+
+Le REST est la **seule voie d'écriture** (le WebSocket ne fait que diffuser).
+Chaque message envoyé passe par `analyserMessageChat` (`@monbail/domain`) :
+
+- `Message.body` conserve le **texte original** (modération, preuve en cas de
+  litige) ;
+- `Message.bodyMasked` est la version servie : numéros de téléphone (y compris
+  écrits en toutes lettres, « zéro sept… ») et adresses e-mail (y compris
+  obfusquées) remplacés par un marqueur ;
+- l'expéditeur revoit **son** texte en clair ; toute autre personne reçoit la
+  version masquée. L'émission temps réel se fait **par destinataire** (room
+  `user:<id>`) et jamais à la ronde, pour qu'une version non destinée ne fuite
+  pas via la room de conversation.
+
+### 8.3 Signalement anti-fraude
+
+`analyserMessageChat` renvoie un score de gravité 0–5. Au-delà de
+`CHAT_FRAUD_SEVERITY_THRESHOLD` (défaut 3) : `analytics.fraud_signal`
+(`pattern=CHAT_FUITE_COORDONNEES:…`, IP pseudonymisée), entrée d'audit
+`CHAT_MESSAGE_SUSPECT`, notification `CHAT_ALERTE_FRAUDE` aux administrateurs.
+Le score reste prudent (séquence numérique **et** mot-clé, ou e-mail) pour
+limiter le bruit, tandis que le masquage, lui, est volontairement large.
+
+### 8.4 Pièces jointes
+
+Finalité d'upload `CHAT_ATTACHMENT` : stockage **privé** (`chat/<userId>/…`),
+lecture par URL signée GET uniquement. Le service refuse une clé de pièce jointe
+qui n'appartient pas à l'expéditeur. Pas d'OCR des images en M7 (cahier des
+charges § 19).

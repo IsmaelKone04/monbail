@@ -26,6 +26,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { SearchModule } from './search/search.module.js';
 import { BarometreModule } from './barometre/barometre.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
+import { ChatModule } from './chat/chat.module.js';
 
 @Module({
   imports: [
@@ -72,6 +73,7 @@ import { PaymentsModule } from './payments/payments.module.js';
     SearchModule,
     BarometreModule,
     PaymentsModule,
+    ChatModule,
   ],
   controllers: [AppController],
   providers: [

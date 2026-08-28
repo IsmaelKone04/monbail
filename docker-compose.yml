@@ -113,6 +113,10 @@ services:
       # En production : généré, fort, distinct par PSP, jamais commité.
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-dev_payment_webhook_secret_16plus}
       PAYMENT_WEBHOOK_TOLERANCE_S: ${PAYMENT_WEBHOOK_TOLERANCE_S:-300}
+      # Messagerie temps réel (M7) : diffusion Socket.IO entre instances via Redis.
+      CHAT_REDIS_ADAPTER_ENABLED: ${CHAT_REDIS_ADAPTER_ENABLED:-true}
+      CHAT_HISTORY_PAGE_SIZE: ${CHAT_HISTORY_PAGE_SIZE:-30}
+      CHAT_FRAUD_SEVERITY_THRESHOLD: ${CHAT_FRAUD_SEVERITY_THRESHOLD:-3}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       # Documentation OpenAPI : à passer à `false` en production.
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}

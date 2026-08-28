@@ -1,7 +1,13 @@
 import { z } from 'zod';
 
 /** Contextes d'upload autorisés — détermine le préfixe de stockage et la visibilité. */
-export const uploadPurpose = z.enum(['KYC', 'LISTING_PHOTO', 'ORG_DOC', 'VISIT_PHOTO']);
+export const uploadPurpose = z.enum([
+  'KYC',
+  'LISTING_PHOTO',
+  'ORG_DOC',
+  'VISIT_PHOTO',
+  'CHAT_ATTACHMENT',
+]);
 export type UploadPurpose = z.infer<typeof uploadPurpose>;
 
 /** Types MIME acceptés pour une pièce justificative ou une photo. */

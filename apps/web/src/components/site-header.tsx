@@ -4,13 +4,15 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from '@/lib/session';
 import { Badge } from '@/components/ui';
-import { useNotifications } from '@/lib/queries';
+import { useConversations, useNotifications } from '@/lib/queries';
 import { KYC_LABEL, KYC_TONE } from '@/lib/labels';
 
 export function SiteHeader() {
   const { status, user, logout } = useSession();
   const router = useRouter();
   const { data: notifs } = useNotifications();
+  const { data: conversations } = useConversations();
+  const messagesNonLus = (conversations ?? []).reduce((sum, c) => sum + c.nonLus, 0);
 
   async function onLogout(): Promise<void> {
     await logout();
@@ -72,6 +74,17 @@ export function SiteHeader() {
                 className="font-medium text-slate-600 hover:text-brand"
               >
                 Mes séquestres
+              </Link>
+              <Link
+                href="/compte/messages"
+                className="relative font-medium text-slate-600 hover:text-brand"
+              >
+                Messages
+                {messagesNonLus > 0 && (
+                  <span className="ml-1 inline-flex min-w-[1.25rem] justify-center rounded-full bg-brand px-1 text-xs font-semibold text-white">
+                    {messagesNonLus}
+                  </span>
+                )}
               </Link>
               {user.role === 'ADMIN' && (
                 <Link href="/admin/kyc" className="font-medium text-slate-600 hover:text-brand">

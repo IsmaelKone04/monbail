@@ -719,6 +719,9 @@ model Message {
   bodyMasked           String // texte servi au destinataire (coordonnées masquées)
   suspect              Boolean      @default(false)
   avertissementArnaque Boolean      @default(false)
+  severite             Int          @default(0) // 0-5, score de analyserMessageChat
+  raisons              String[] // motifs de détection anti-fuite (back-office)
+  attachments          String[] // clés de stockage S3 des pièces jointes (images)
   readAt               DateTime?
   createdAt            DateTime     @default(now())
 

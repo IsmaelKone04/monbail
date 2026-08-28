@@ -58,6 +58,8 @@ interface SessionContextValue {
   refreshUser: () => Promise<void>;
   /** Fetch authentifié : injecte l'access token, rafraîchit une fois sur 401. */
   authFetch: <T>(path: string, init?: RequestInit) => Promise<T>;
+  /** Access token courant (pour le handshake WebSocket) ; rafraîchit si absent. */
+  getAccessToken: () => Promise<string | null>;
 }
 
 const SessionContext = createContext<SessionContextValue | null>(null);
@@ -121,6 +123,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     },
     [doRefresh],
   );
+
+  const getAccessToken = useCallback(async (): Promise<string | null> => {
+    if (accessToken.current) return accessToken.current;
+    await doRefresh();
+    return accessToken.current;
+  }, [doRefresh]);
 
   const refreshUser = useCallback(async () => {
     try {
@@ -206,8 +214,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<SessionContextValue>(
-    () => ({ status, user, login, register, logout, refreshUser, authFetch }),
-    [status, user, login, register, logout, refreshUser, authFetch],
+    () => ({ status, user, login, register, logout, refreshUser, authFetch, getAccessToken }),
+    [status, user, login, register, logout, refreshUser, authFetch, getAccessToken],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
