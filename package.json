@@ -19,7 +19,11 @@
     "db:migrate": "pnpm --filter @monbail/api db:migrate",
     "db:seed": "pnpm --filter @monbail/api db:seed",
     "docker:up": "docker compose up --build",
-    "docker:down": "docker compose down"
+    "docker:down": "docker compose down",
+    "security": "pnpm security:audit && pnpm security:secrets && pnpm security:sast",
+    "security:audit": "node scripts/security-audit.mjs",
+    "security:secrets": "gitleaks detect --no-banner --redact --config .gitleaks.toml || (echo 'gitleaks absent ou secret détecté — voir ci-dessus' && exit 1)",
+    "security:sast": "semgrep scan --config .semgrep.yml --config p/typescript --config p/nodejs --config p/owasp-top-ten --error --quiet || (echo 'semgrep absent ou finding — voir ci-dessus' && exit 1)"
   },
   "devDependencies": {
     "@eslint/js": "^9.15.0",
@@ -28,5 +32,12 @@
     "turbo": "^2.3.3",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.16.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "body-parser@<1.20.6": ">=1.20.6",
+      "qs@<6.15.3": ">=6.15.3",
+      "multer@<2.2.0": ">=2.2.0"
+    }
   }
 }

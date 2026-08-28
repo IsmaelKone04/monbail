@@ -1,0 +1,41 @@
+{
+  "$comment": "Avis de vulnérabilité acceptés temporairement. Chaque entrée : GHSA, raison de non-exploitabilité, correctif attendu, date de revue. Revoir à chaque échéance ; retirer dès qu'un correctif est disponible.",
+  "reviewBy": "2026-11-28",
+  "allow": [
+    {
+      "ghsa": "GHSA-r5fr-rjxr-66jc",
+      "module": "lodash",
+      "reason": "Injection via _.template. Présent seulement via @nestjs/config (parsing de config, pas d'entrée utilisateur) et @nestjs/swagger (doc, coupée en prod). Aucun de ces paquets ne passe d'entrée utilisateur à _.template. Aucun correctif lodash publié (EOL 4.17.21).",
+      "remediation": "Suivi : migration @nestjs/* v11 puis abandon progressif de lodash transitif.",
+      "reviewBy": "2026-11-28"
+    },
+    {
+      "ghsa": "GHSA-52cp-r559-cp3m",
+      "module": "js-yaml",
+      "reason": "CPU quadratique sur YAML malveillant. Uniquement via @nestjs/swagger, qui *émet* du YAML (doc OpenAPI) et n'en *parse* pas. Swagger désactivé en production (SWAGGER_ENABLED=false).",
+      "remediation": "Migration @nestjs/swagger v11.",
+      "reviewBy": "2026-11-28"
+    },
+    {
+      "ghsa": "GHSA-5p4m-2wfm-xmqj",
+      "module": "js-yaml",
+      "reason": "Idem GHSA-52cp-r559-cp3m (résolution !!omap). Chemin d'exploitation inexistant : pas de parsing YAML d'entrée.",
+      "remediation": "Migration @nestjs/swagger v11.",
+      "reviewBy": "2026-11-28"
+    },
+    {
+      "ghsa": "GHSA-6g55-p6wh-862q",
+      "module": "postcss",
+      "reason": "Lecture de fichier via source-map malveillante. PostCSS n'est exécuté qu'au build de Next, sur notre propre CSS, jamais sur une entrée utilisateur à l'exécution.",
+      "remediation": "Suivi de la version de PostCSS embarquée par Next (>= 8.5.18).",
+      "reviewBy": "2026-11-28"
+    },
+    {
+      "ghsa": "GHSA-r28c-9q8g-f849",
+      "module": "postcss",
+      "reason": "Traversée de chemin via auto-chargement de source-map au build. Même analyse : build-time, CSS interne uniquement.",
+      "remediation": "Suivi de la version de PostCSS embarquée par Next.",
+      "reviewBy": "2026-11-28"
+    }
+  ]
+}

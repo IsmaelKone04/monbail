@@ -1,0 +1,20 @@
+# Configuration gitleaks pour monbail. Étend le jeu de règles par défaut.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Faux positifs connus"
+paths = [
+  '''\.env\.example$''',
+  '''pnpm-lock\.yaml$''',
+  '''.*\.test\.ts$''',
+  '''.*\.spec\.ts$''',
+  '''docs/SECURITE\.md$''',
+]
+regexes = [
+  # Valeurs de développement volontairement présentes dans les fichiers d'exemple / compose.
+  '''change_me_[a-z_]+''',
+  '''monbail_dev_password''',
+  '''dev_(access|refresh)_secret_change_me_please''',
+  '''dev_hash_pepper_change_me_please''',
+]

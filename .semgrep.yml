@@ -1,0 +1,48 @@
+# Règles Semgrep propres à monbail, en complément des rulesets publics
+# (p/typescript, p/nodejs, p/owasp-top-ten) chargés par `pnpm security:sast`.
+rules:
+  - id: monbail-no-raw-sql-interpolation
+    languages: [typescript]
+    severity: ERROR
+    message: >
+      Requête SQL brute avec interpolation. Utiliser Prisma.sql`...${param}` (paramétré)
+      et jamais de template string concaténée dans $queryRawUnsafe / $executeRawUnsafe.
+    patterns:
+      - pattern-either:
+          - pattern: $P.$queryRawUnsafe(`...`)
+          - pattern: $P.$executeRawUnsafe(`...`)
+
+  - id: monbail-no-console-in-src
+    languages: [typescript]
+    severity: WARNING
+    message: "console.* en dur : passer par le Logger Nest / pino (rédaction des secrets)."
+    paths:
+      include: ["apps/api/src/**"]
+      exclude: ["**/*.test.ts", "**/*.spec.ts"]
+    pattern: console.$M(...)
+
+  - id: monbail-jwt-no-hardcoded-secret
+    languages: [typescript]
+    severity: ERROR
+    message: "Secret JWT en dur. Toujours via AppConfigService.get('JWT_*')."
+    patterns:
+      - pattern-either:
+          - pattern: jwt.sign($X, "...")
+          - pattern: jwt.verify($X, "...")
+          - pattern: new JwtService({ secret: "..." })
+
+  - id: monbail-no-md5-sha1-for-security
+    languages: [typescript]
+    severity: ERROR
+    message: "MD5 / SHA-1 : proscrits pour toute finalité de sécurité. Utiliser SHA-256 + poivre ou argon2."
+    patterns:
+      - pattern-either:
+          - pattern: createHash("md5")
+          - pattern: createHash("sha1")
+
+  - id: monbail-cookie-must-be-httponly
+    languages: [typescript]
+    severity: WARNING
+    message: "Cookie posé sans httpOnly ni SameSite : vérifier que c'est intentionnel (jeton anti-CSRF uniquement)."
+    patterns:
+      - pattern: $RES.cookie($NAME, $VAL)

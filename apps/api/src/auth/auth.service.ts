@@ -18,6 +18,7 @@ import { AuditService } from '../common/audit/audit.service.js';
 import { HashingService } from '../common/crypto/hashing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toAuthUser } from './auth.util.js';
+import { LoginAttemptService } from './login-attempt.service.js';
 import { TokensService } from './tokens.service.js';
 
 @Injectable()
@@ -27,6 +28,7 @@ export class AuthService {
     private readonly hashing: HashingService,
     private readonly tokens: TokensService,
     private readonly audit: AuditService,
+    private readonly loginAttempts: LoginAttemptService,
   ) {}
 
   async register(input: RegisterInput, ctx: ClientInfo): Promise<AuthSession> {
@@ -68,11 +70,14 @@ export class AuthService {
   }
 
   async login(input: LoginInput, ctx: ClientInfo): Promise<AuthSession> {
+    await this.loginAttempts.assertNotLocked(input.phone, ctx.ip);
+
     const user = await this.prisma.user.findUnique({ where: { phone: input.phone } });
     const passwordOk =
       user !== null && (await this.hashing.verifyPassword(user.passwordHash, input.password));
 
     if (!user || !passwordOk) {
+      await this.loginAttempts.recordFailure(input.phone, ctx.ip);
       await this.audit.record({
         actorId: user?.id ?? null,
         action: 'AUTH_LOGIN_FAILED',
@@ -90,6 +95,7 @@ export class AuthService {
       );
     }
 
+    await this.loginAttempts.reset(input.phone, ctx.ip);
     await this.prisma.user.update({
       where: { id: user.id },
       data: { lastSeenAt: new Date() },

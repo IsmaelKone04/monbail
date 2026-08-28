@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changePasswordSchema, loginSchema, registerSchema } from './auth.js';
+import { changePasswordSchema, loginSchema, refreshSchema, registerSchema } from './auth.js';
 import { kycSubmitSchema } from './user.js';
 import { uploadSignSchema } from './upload.js';
 
@@ -53,6 +53,23 @@ describe('registerSchema', () => {
 describe('loginSchema', () => {
   it('accepte numéro + mot de passe', () => {
     expect(loginSchema.parse({ phone: '0701020304', password: 'x' }).phone).toBe('+2250701020304');
+  });
+});
+
+describe('refreshSchema', () => {
+  it('tolère un corps absent (flux cookie du web)', () => {
+    expect(refreshSchema.safeParse(undefined).success).toBe(true);
+    expect(refreshSchema.safeParse(null).success).toBe(true);
+    expect(refreshSchema.parse({})).toEqual({});
+  });
+
+  it('accepte un jeton dans le corps (flux mobile / API)', () => {
+    const token = 'r'.repeat(40);
+    expect(refreshSchema.parse({ refreshToken: token })).toEqual({ refreshToken: token });
+  });
+
+  it('rejette un jeton manifestement trop court', () => {
+    expect(refreshSchema.safeParse({ refreshToken: 'court' }).success).toBe(false);
   });
 });
 

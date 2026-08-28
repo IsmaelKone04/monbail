@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LoggerModule } from 'nestjs-pino';
 import { AppConfigModule, AppConfigService } from './config/config.module.js';
@@ -9,9 +9,13 @@ import { HealthModule } from './health/health.module.js';
 import { AppController } from './app.controller.js';
 import { CryptoModule } from './common/crypto/crypto.module.js';
 import { AuditModule } from './common/audit/audit.module.js';
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter.js';
+import { MoneyGuardsModule } from './common/money-guards.module.js';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard.js';
 import { RolesGuard } from './common/guards/roles.guard.js';
 import { KycVerifiedGuard } from './common/guards/kyc-verified.guard.js';
+import { ProxyThrottlerGuard } from './common/throttler/proxy-throttler.guard.js';
+import { ThrottlerConfigModule } from './common/throttler/throttler-config.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -34,15 +38,28 @@ import { BarometreModule } from './barometre/barometre.module.js';
           transport: config.isProduction
             ? undefined
             : { target: 'pino-pretty', options: { singleLine: true, translateTime: 'HH:MM:ss' } },
-          redact: ['req.headers.authorization', 'req.headers.cookie'],
+          redact: {
+            paths: [
+              'req.headers.authorization',
+              'req.headers.cookie',
+              'res.headers["set-cookie"]',
+              'req.body.password',
+              'req.body.currentPassword',
+              'req.body.newPassword',
+              'req.body.refreshToken',
+            ],
+            remove: true,
+          },
         },
       }),
     }),
     ScheduleModule.forRoot(),
+    ThrottlerConfigModule,
     PrismaModule,
     RedisModule,
     CryptoModule,
     AuditModule,
+    MoneyGuardsModule,
     StorageModule,
     HealthModule,
     AuthModule,
@@ -56,6 +73,10 @@ import { BarometreModule } from './barometre/barometre.module.js';
   ],
   controllers: [AppController],
   providers: [
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+    // La limitation de débit passe avant l'authentification pour protéger
+    // `/auth/*` du bruteforce sans consommer de ressource.
+    { provide: APP_GUARD, useClass: ProxyThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
     { provide: APP_GUARD, useClass: KycVerifiedGuard },

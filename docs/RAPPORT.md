@@ -473,3 +473,92 @@ vente terrain/maison, bail commercial, meublé refusé) + 12 api (dont défaut
 
 **Prochaine étape** : jalon M5 — séquestre + simulateur Mobile Money (initiation /
 webhook / statut / remboursement ; `analytics.transaction_outcome`).
+
+---
+
+## 2026-08-28 — Réorganisation de la feuille de route + Jalon M5 : sécurité & durcissement
+
+**Contexte** : Ismaël a demandé de « mettre le paquet sur la sécurité » **avant** tout
+flux d'argent, pour ne pas être piraté ni victime de détournement au lancement. La
+feuille de route est réorganisée : la sécurité devient un jalon à part entière
+(**M5**), le séquestre passe en **M6**, et les idées de `question.txt` sont cadrées en
+jalons M8–M11 (voir cahier des charges § 20).
+
+**Nouvelle séquence** : M5 Sécurité → M6 Séquestre + Mobile Money → M7 Chat →
+M8 Confiance & Support → M9 Monétisation → M10 Prix suggéré → M11 Place de marché de
+services → M12 Mobile + docs. Décisions de cadrage : location **gratuite à publier**,
+monétisation au séquestre + options opt-in (jamais de péage de dépôt) ; les services
+additionnels (déménagement / ménage) démarrent en simple capture d'intérêt.
+
+**Audit de départ** : l'authentification était déjà solide (argon2id, rotation +
+détection de réutilisation du refresh, message de login générique, journal d'audit).
+Failles corrigées ce jalon : **aucune limitation de débit** (critique), **37
+vulnérabilités npm** dont 1 critique et 14 high, conteneurs en root, Swagger exposé en
+prod, secrets faibles non refusés, pas de CI de sécurité.
+
+**Livré** :
+
+- **Limitation de débit** — `@nestjs/throttler` v5 sur stockage **Redis**
+  (`RedisThrottlerStorage`, cohérent multi-instance), garde `ProxyThrottlerGuard`
+  (IP réelle via `trust proxy`, santé/docs exemptées). 120 req/min global ;
+  `register` 5/min, `login` 10/min, `refresh` 20/min.
+- **Verrou anti-bruteforce** — `LoginAttemptService` (Redis) : compte les échecs
+  par téléphone **et** par IP, verrou 429 au-delà de `LOGIN_MAX_ATTEMPTS` dans la
+  fenêtre, remise à zéro à la connexion réussie.
+- **Garde-fou de configuration** — `assertProductionHardening` : en prod, refus de
+  démarrer si secret < 32 car., valeur de modèle, secrets JWT identiques,
+  `S3_SECRET_KEY` / `DATABASE_URL` de dev, ou `CORS_ORIGINS` en `http` / `localhost`.
+- **Filtre d'exception global** — `AllExceptionsFilter` : 500 générique par défaut,
+  erreurs Prisma connues mappées (P2002→409, P2025→404) sans fuite de SQL / colonne,
+  `requestId` sur chaque réponse d'erreur, détail complet en logs seulement.
+- **Cookies de session `httpOnly` + CSRF (web)** — `SessionCookieService` : refresh
+  token en cookie `httpOnly` + `Secure` (prod) + `SameSite=Strict`, chemin
+  `/api/auth` ; access token en mémoire uniquement. `CsrfGuard` en double
+  soumission sur `/auth/refresh` et `/auth/logout` (actif seulement si la requête
+  utilise le cookie ; mobile / API non concernés). `GET /auth/csrf`. `refreshSchema`
+  rendu tolérant (jeton dans le corps **ou** le cookie, corps absent accepté).
+- **Durcissement transport** — `helmet` + HSTS + `Referrer-Policy: no-referrer`,
+  `x-powered-by` retiré, corps borné à 100 ko (défaut NestJS), timeout 30 s,
+  Swagger derrière `SWAGGER_ENABLED`, rédaction élargie des logs pino.
+- **Conteneurs** — api et web sous l'utilisateur `node`, `no-new-privileges` +
+  `cap_drop: ALL`, `HEALTHCHECK` dans les Dockerfiles, migrations via le binaire
+  Prisma direct + `exec node` (arrêt propre), Postgres / Redis / MinIO liés à
+  `127.0.0.1`.
+- **Primitives du flux d'argent** (câblage en M6) — `WebhookVerifier`
+  (HMAC-SHA256 sur corps brut, comparaison à temps constant, fenêtre anti-rejeu) et
+  `IdempotencyService` (Redis, exécution unique par clé, 409 si course).
+- **Dépendances** — overrides pnpm (`body-parser`, `qs`, `multer` corrigés), `sharp`
+  0.33 → 0.35 (CVE libvips), `vitest` 2 → 3 (élimine la CVE critique), `express` en
+  dépendance directe explicite. Il reste **5 avis high transitifs non exploitables**
+  dans notre usage, listés et datés dans `security/audit-allowlist.json`
+  (remédiation : `@nestjs/*` v11, d'ici 2026-11-28).
+- **Outillage & CI** — `eslint-plugin-security`, `.semgrep.yml` (règles maison) +
+  `pnpm security:sast`, `pnpm security:audit` (audit prod filtré par allowlist),
+  `.gitleaks.toml` + `pnpm security:secrets`, `.github/workflows/ci.yml` (qualité +
+  audit + secrets + Semgrep + build images + **Trivy** HIGH/CRITICAL), profil
+  `docker-compose.security.yml` (SonarQube CE) + `sonar-project.properties`.
+- **Documentation** — [docs/SECURITE.md](./SECURITE.md) : modèle de menace STRIDE,
+  contrôles en place, vulnérabilités acceptées, **checklist de mise en production**,
+  procédure d'incident, et **spécification du flux d'argent sécurisé** (grand livre
+  `ledger_entry`, `payment_event`, machine à états transactionnelle `FOR UPDATE`,
+  intégrité des montants) à implémenter en M6.
+
+**Tests** : 81 domaine + **47 api** (nouveaux : `webhook-verifier` 9, `idempotency` 4,
+`all-exceptions.filter` 7, `session-cookie.service` 5, `refreshSchema` 3, `env.schema`
+durcissement 7). E2E `docker compose` M5 : **25/25** (en-têtes, cookies httpOnly + CSRF,
+verrou bruteforce, rotation refresh, RBAC, filtre d'exception).
+
+**Choix notables** :
+
+- Pas de migration `@nestjs/*` v10 → v11 dans ce jalon (risque élevé, gain surtout
+  cosmétique sur des CVE DoS non exploitables ici : l'API n'expose aucun endpoint
+  multipart, les uploads passent en URL signée directe). Tracé pour début M6.
+- `WebhookVerifier` / `IdempotencyService` livrés **testés mais sans route
+  consommatrice** : ce sont des bibliothèques complètes, pas des placeholders ; M6
+  les câble sur le module paiement.
+- Stockage du compteur de débit dans Redis dès maintenant (et non en mémoire) pour
+  ne pas avoir à re-faire ce choix si l'API passe à plusieurs instances.
+
+**Prochaine étape** : jalon M6 — séquestre + simulateur Mobile Money, construit sur
+les primitives M5 (initiation / webhook signé / statut / remboursement ; grand livre ;
+`analytics.transaction_outcome`). Le séquestre de vente reste un flux distinct.

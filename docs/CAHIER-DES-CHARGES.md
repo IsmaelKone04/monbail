@@ -355,7 +355,7 @@ monbail couvre l'ensemble du marché immobilier ivoirien de particulier à parti
 application iOS (après Android) ; intégration réelle des API Mobile Money (simulateur
 fonctionnel au MVP, connecteurs prêts) ; scoring crédit avancé pour le paiement
 fractionné (règles simples au départ) ; séquestre spécifique à la vente (arrhes +
-acte notarié — cadré au jalon M5). Voir aussi le § 19.
+acte notarié — cadré au jalon M6). Voir aussi les § 19 et § 20.
 
 ## 17. Décisions validées (2026-08-27)
 
@@ -373,8 +373,9 @@ Ismaël a délégué les arbitrages et donné le feu vert au développement. Son
    adapter Redis ; stockage S3-compatible (MinIO local) ; paiement via interface
    `PrestatairePaiement` + simulateur Mobile Money fonctionnel ; déploiement VPS unique
    via `docker-compose`.
-7. **MVP livré en tranches verticales** M0→M7, un commit local par jalon ; P1–P8 +
-   baromètre + chat dans le premier lot, P9–P17 en itérations suivantes.
+7. **MVP livré en tranches verticales** M0→M12 (voir § 20), un commit local par
+   jalon ; P1–P8 + baromètre + chat dans le premier lot, P9–P17 en itérations
+   suivantes.
 
 ## 18. Souveraineté des données & évolution IA *(note `question.txt`)*
 
@@ -413,8 +414,34 @@ au fil des retours terrain et du volume de données collecté.
    recherche cartographique, galeries riches, parcours de publication guidé pas à pas,
    accessibilité (contrastes, tailles de cible tactile), et itérations d'ergonomie
    sur la base de tests utilisateurs ivoiriens.
-4. **Services additionnels payants à l'emménagement** (note `question.txt`) —
-   **déménagement** (transport des biens vers le nouveau logement) et **ménage /
-   préparation** du logement avant l'arrivée. Tarif variable selon la taille et le
-   type de bien. À intégrer au parcours post-réservation et au séquestre (paiement
-   du service via la plateforme, mise en relation avec des prestataires référencés).
+4. **Services additionnels payants à l'emménagement** (note `question.txt`,
+   **jalon M11**) — **déménagement** (transport des biens vers le nouveau logement)
+   et **ménage / préparation** du logement avant l'arrivée. Tarif variable selon la
+   taille et le type de bien. À intégrer au parcours post-réservation et au séquestre
+   (paiement du service via la plateforme, mise en relation avec des prestataires
+   référencés). Démarrer par une simple capture d'intérêt à la réservation avant de
+   construire la place de marché complète.
+
+## 20. Feuille de route des jalons
+
+Tranches verticales, **un commit local par jalon**, chaque jalon livre l'API **et**
+les écrans web. M0–M4 sont livrés (voir `docs/RAPPORT.md`).
+
+| Jalon | Contenu | État |
+| ----- | ------- | ---- |
+| M0 | Fondations : monorepo, schéma Prisma, infra Docker | ✅ |
+| M1 | Authentification / KYC / RBAC / stockage objet | ✅ |
+| M2 | Annonces : CRUD, rattachement, filigrane, modération | ✅ |
+| M3 | Recherche / assistant budget / recherches sauvegardées / alertes | ✅ |
+| M4 | Marché élargi (location + vente, terrain, commerce) + baromètre | ✅ |
+| **M5** | **Sécurité & durcissement** : rate limiting, verrouillage de compte, garde-fou secrets, filtre d'exception, cookies `httpOnly` + CSRF web, conteneurs non-root, CI de sécurité (Semgrep / `pnpm audit` / gitleaks / Trivy), montée NestJS 11, primitives du flux d'argent (`WebhookVerifier`, idempotence), `docs/SECURITE.md` | 🔨 |
+| M6 | Séquestre + simulateur Mobile Money (location **et** vente — flux distincts) ; `analytics.transaction_outcome` | ⏳ |
+| M7 | Chat temps réel (Socket.IO + adapter Redis, anti-fuite de numéro) | ⏳ |
+| M8 | Confiance & Support : litiges/médiation, badges vérifiés, centre d'aide + WhatsApp, page transparence | ⏳ |
+| M9 | Monétisation : commission séquestre, boosts, pack « vente sécurisée », reçus. Location gratuite à publier ; jamais de péage de dépôt | ⏳ |
+| M10 | Prix suggéré (baromètre v2, déterministe, sans ML) | ⏳ |
+| M11 | Place de marché de services : déménagement + ménage | ⏳ |
+| M12 | Client mobile natif (Expo) + docs finales | ⏳ |
+
+Hors roadmap produit : entraînement des modèles IA (§ 18, dépend du volume de
+données), produits B2B/B2G dérivés.

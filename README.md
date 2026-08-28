@@ -5,20 +5,24 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M4 — marché élargi + baromètre livré**. Le catalogue
-> couvre désormais **location et vente**, **logements** (studios → villas, maisons,
-> cours communes), **terrains / parcelles** et **locaux commerciaux** (magasins,
-> entrepôts) ; une annonce porte sur une seule transaction. **Baromètre du marché**
-> (`/barometre`) : loyer et prix de vente au m² médian/moyen, par commune et type de
-> bien, agrégat recalculé chaque nuit. Rappel M3 : assistant budget (± 10 %), conseil
-> de solvabilité, recherches sauvegardées + alertes, notifications in-app. Rappel M2 :
-> publication d'annonces (plafonds loi n°2019-576 pour le bail d'habitation),
-> rattachement souple du bien, photos filigranées (worker BullMQ), modération admin.
-> Socle M0/M1 (config, Prisma, Redis, auth/KYC, infra Docker) inchangé.
+> État d'avancement : **jalon M5 — sécurité & durcissement livré**. Limitation de
+> débit (Redis) globale + stricte sur `/auth/*`, verrou anti-bruteforce par compte
+> et par IP, garde-fou de configuration en production, filtre d'exception global
+> (aucune fuite interne, `requestId`), **session web en cookie `httpOnly` + CSRF**,
+> `helmet`/HSTS/corps borné, conteneurs non-root (`no-new-privileges`, `cap_drop`),
+> CI de sécurité (Semgrep, `pnpm audit`, gitleaks, Trivy) et primitives du flux
+> d'argent (`WebhookVerifier`, `IdempotencyService`) prêtes pour M6. Détail :
+> [docs/SECURITE.md](docs/SECURITE.md). Rappel M4 : catalogue **location et vente**
+> (logements, cours communes, terrains, locaux commerciaux), **baromètre du marché**
+> (`/barometre`). Rappel M3 : assistant budget (± 10 %), recherches sauvegardées +
+> alertes, notifications. Rappel M2 : annonces (plafonds loi n°2019-576 pour le bail
+> d'habitation), rattachement souple, photos filigranées, modération. Socle M0/M1
+> (config, Prisma, Redis, auth/KYC, infra Docker) inchangé.
 > Écrans web : `/annonces` (onglets location/vente), `/barometre`, `/assistant-budget`,
 > `/compte/annonces*`, `/compte/recherches*`, `/notifications`.
-> Suite : M5 séquestre + simulateur Mobile Money. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> Suite : M6 séquestre + simulateur Mobile Money. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
+> [docs/SECURITE.md](docs/SECURITE.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
 > [docs/SOUVERAINETE-DONNEES.md](docs/SOUVERAINETE-DONNEES.md).
 
@@ -97,6 +101,25 @@ utilisateurs au numérique) et des contre-mesures traçables est dans
   subrogation contre le fraudeur grâce au KYC fort.
 - **Recours internalisé** — arbitrage au barème, *blacklist*, dossier de preuve
   exportable, signalement aux opérateurs Mobile Money.
+
+### Durcissement technique (M5)
+
+- **Authentification** — argon2id, refresh tokens opaques hachés à rotation +
+  détection de réutilisation, verrou anti-bruteforce par compte **et** par IP,
+  session web en cookie `httpOnly` + `SameSite=Strict` + CSRF en double soumission.
+- **Limitation de débit** — `@nestjs/throttler` sur Redis (cohérent multi-instance),
+  strict sur `/auth/*` ; corps de requête borné, timeout, `helmet` + HSTS.
+- **Étanchéité** — filtre d'exception global (aucune trace de pile ni de SQL en
+  réponse, `requestId` de corrélation), Swagger coupé en production, garde-fou qui
+  **refuse de démarrer** avec des secrets faibles ou de développement en prod.
+- **Conteneurs** — processus non-root, `no-new-privileges`, `cap_drop: ALL`, web en
+  `read_only`, bases liées à `127.0.0.1`.
+- **Chaîne de contrôle** — `pnpm security` (audit des dépendances de production
+  filtré, Semgrep, gitleaks) + CI GitHub (mêmes contrôles + Trivy sur les images).
+  SonarQube CE en profil optionnel (`docker compose -f docker-compose.security.yml up`).
+
+Modèle de menace, contrôles détaillés, **checklist de mise en production** et
+procédure d'incident : [docs/SECURITE.md](docs/SECURITE.md).
 
 ## Modèle économique & anti-contournement
 
@@ -197,7 +220,7 @@ puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
 | Domaine | API (`/api/…`) | Web |
 |---|---|---|
-| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `POST /auth/change-password`, `GET /auth/me` | `/inscription`, `/connexion`, `/compte/mot-de-passe` |
+| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `POST /auth/change-password`, `GET /auth/me`, `GET /auth/csrf` | `/inscription`, `/connexion`, `/compte/mot-de-passe` |
 | Profil | `GET /users/me`, `PATCH /users/me`, `GET /users/:id` | `/compte`, `/compte/profil` |
 | Uploads | `POST /uploads/sign` (URL signée MinIO, upload direct navigateur → stockage) | — |
 | KYC | `GET /kyc/me`, `POST /kyc/submit`, `GET /kyc/pending` *(admin)*, `GET /kyc/:userId` *(admin)*, `POST /kyc/decisions` *(admin)* | `/compte/verification`, `/admin/kyc` |
@@ -214,6 +237,15 @@ Sécurité : mots de passe **argon2id**, refresh tokens opaques stockés hachés
 poivre) avec **rotation** et détection de réutilisation, IP/empreintes **pseudonymisées**
 avant journalisation, pièces KYC **et photos d'annonces originales** servies uniquement
 via URL signées à durée limitée (seule la version filigranée des photos est publique).
+Depuis M5 : session web en cookie `httpOnly` + CSRF, limitation de débit Redis, verrou
+anti-bruteforce, filtre d'exception étanche, conteneurs non-root. Voir
+[docs/SECURITE.md](docs/SECURITE.md).
+
+**Analyse de sécurité** : `pnpm security` enchaîne l'audit des dépendances de
+production (filtré par `security/audit-allowlist.json`), gitleaks et Semgrep. La CI
+GitHub (`.github/workflows/ci.yml`) rejoue ces contrôles et scanne les images avec
+Trivy. Analyse de fond optionnelle : `docker compose -f docker-compose.security.yml up`
+puis `sonar-scanner` (SonarQube CE, `http://localhost:9002`).
 
 **Rattachement d'un bien** : au moins un identifiant (compteur CIE, compteur SODECI,
 référence foncière) — sauf `zoneNonDesservie` pour les quartiers sans branchement

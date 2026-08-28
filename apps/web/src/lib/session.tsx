@@ -13,30 +13,38 @@ import {
 import type { AuthSession, AuthTokens, AuthUser, LoginInput, RegisterInput } from '@monbail/domain';
 import { API_URL, ApiError, readApiError } from './api';
 
-const STORAGE_KEY = 'monbail.refreshToken';
+const CSRF_COOKIE = 'mb_csrf';
+const CSRF_HEADER = 'x-csrf-token';
 
-function loadRefreshToken(): string | null {
-  if (typeof window === 'undefined') return null;
-  try {
-    return window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
+/**
+ * Le jeton de rafraîchissement vit désormais dans un cookie `httpOnly` posé par
+ * l'API (`mb_rt`) : invisible au JavaScript, donc hors de portée d'une injection
+ * XSS. Le navigateur le renvoie tout seul sur `/auth/refresh` et `/auth/logout`.
+ * Ne reste en mémoire que l'access token, court et jamais persisté.
+ */
+
+function readCsrfToken(): string | null {
+  if (typeof document === 'undefined') return null;
+  for (const part of document.cookie.split('; ')) {
+    const eq = part.indexOf('=');
+    if (eq > 0 && part.slice(0, eq) === CSRF_COOKIE) {
+      return decodeURIComponent(part.slice(eq + 1));
+    }
   }
+  return null;
 }
 
-function persistRefreshToken(token: string | null): void {
-  if (typeof window === 'undefined') return;
-  try {
-    if (token) window.localStorage.setItem(STORAGE_KEY, token);
-    else window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    /* stockage indisponible (navigation privée) */
-  }
+/** Garantit la présence du cookie `mb_csrf` (le récupère si besoin). */
+async function ensureCsrf(): Promise<void> {
+  if (readCsrfToken()) return;
+  await fetch(`${API_URL}/auth/csrf`, { credentials: 'include' }).catch(() => undefined);
 }
 
-interface TokenState {
-  access: string | null;
-  refresh: string | null;
+function csrfHeaders(extra?: HeadersInit): Headers {
+  const headers = new Headers(extra);
+  const token = readCsrfToken();
+  if (token) headers.set(CSRF_HEADER, token);
+  return headers;
 }
 
 type SessionStatus = 'loading' | 'authenticated' | 'anonymous';
@@ -57,34 +65,26 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SessionStatus>('loading');
   const [user, setUser] = useState<AuthUser | null>(null);
-  const tokens = useRef<TokenState>({ access: null, refresh: loadRefreshToken() });
+  const accessToken = useRef<string | null>(null);
   const refreshInFlight = useRef<Promise<boolean> | null>(null);
-
-  const setTokens = useCallback((next: AuthTokens | null) => {
-    tokens.current = {
-      access: next?.accessToken ?? null,
-      refresh: next?.refreshToken ?? null,
-    };
-    persistRefreshToken(next?.refreshToken ?? null);
-  }, []);
 
   const doRefresh = useCallback(async (): Promise<boolean> => {
     if (refreshInFlight.current) return refreshInFlight.current;
-    const current = tokens.current.refresh;
-    if (!current) return false;
 
     refreshInFlight.current = (async () => {
+      await ensureCsrf();
       const res = await fetch(`${API_URL}/auth/refresh`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ refreshToken: current }),
+        credentials: 'include',
+        headers: csrfHeaders({ 'content-type': 'application/json' }),
+        body: '{}',
       });
       if (!res.ok) {
-        setTokens(null);
+        accessToken.current = null;
         return false;
       }
       const bundle = (await res.json()) as AuthTokens;
-      setTokens(bundle);
+      accessToken.current = bundle.accessToken;
       return true;
     })();
 
@@ -93,17 +93,22 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     } finally {
       refreshInFlight.current = null;
     }
-  }, [setTokens]);
+  }, []);
 
   const authFetch = useCallback(
     async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
       const call = async (): Promise<Response> => {
         const headers = new Headers(init.headers);
-        if (tokens.current.access) headers.set('authorization', `Bearer ${tokens.current.access}`);
+        if (accessToken.current) headers.set('authorization', `Bearer ${accessToken.current}`);
         if (init.body && !headers.has('content-type')) {
           headers.set('content-type', 'application/json');
         }
-        return fetch(`${API_URL}${path}`, { ...init, headers, cache: 'no-store' });
+        return fetch(`${API_URL}${path}`, {
+          ...init,
+          headers,
+          credentials: 'include',
+          cache: 'no-store',
+        });
       };
 
       let res = await call();
@@ -128,14 +133,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [authFetch]);
 
-  // Hydratation initiale : si un refresh token est stocké, on ouvre la session.
+  // Hydratation initiale : on tente un rafraîchissement ; s'il n'y a pas de
+  // cookie de session valide, l'API répond 401 et on bascule anonyme.
   useEffect(() => {
     let active = true;
     (async () => {
-      if (!tokens.current.refresh) {
-        if (active) setStatus('anonymous');
-        return;
-      }
       const ok = await doRefresh();
       if (!active) return;
       if (!ok) {
@@ -149,58 +151,59 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [doRefresh, refreshUser]);
 
+  const openSession = useCallback((session: AuthSession) => {
+    accessToken.current = session.tokens.accessToken;
+    setUser(session.user);
+    setStatus('authenticated');
+  }, []);
+
   const login = useCallback(
     async (input: LoginInput) => {
       const res = await fetch(`${API_URL}/auth/login`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(input),
       });
       if (!res.ok) throw await readApiError(res);
       const session = (await res.json()) as AuthSession;
-      setTokens(session.tokens);
-      setUser(session.user);
-      setStatus('authenticated');
+      openSession(session);
       return session.user;
     },
-    [setTokens],
+    [openSession],
   );
 
   const register = useCallback(
     async (input: RegisterInput) => {
       const res = await fetch(`${API_URL}/auth/register`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(input),
       });
       if (!res.ok) throw await readApiError(res);
       const session = (await res.json()) as AuthSession;
-      setTokens(session.tokens);
-      setUser(session.user);
-      setStatus('authenticated');
+      openSession(session);
       return session.user;
     },
-    [setTokens],
+    [openSession],
   );
 
   const logout = useCallback(async () => {
-    const current = tokens.current.refresh;
-    if (current) {
-      await fetch(`${API_URL}/auth/logout`, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          ...(tokens.current.access
-            ? { authorization: `Bearer ${tokens.current.access}` }
-            : {}),
-        },
-        body: JSON.stringify({ refreshToken: current }),
-      }).catch(() => undefined);
-    }
-    setTokens(null);
+    await ensureCsrf();
+    await fetch(`${API_URL}/auth/logout`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: csrfHeaders({
+        'content-type': 'application/json',
+        ...(accessToken.current ? { authorization: `Bearer ${accessToken.current}` } : {}),
+      }),
+      body: '{}',
+    }).catch(() => undefined);
+    accessToken.current = null;
     setUser(null);
     setStatus('anonymous');
-  }, [setTokens]);
+  }, []);
 
   const value = useMemo<SessionContextValue>(
     () => ({ status, user, login, register, logout, refreshUser, authFetch }),

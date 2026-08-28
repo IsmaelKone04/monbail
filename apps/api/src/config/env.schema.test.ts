@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { validateEnv } from './env.schema.js';
+import { assertProductionHardening, validateEnv } from './env.schema.js';
 
 const base = {
   DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
   JWT_ACCESS_SECRET: 'access_secret_min_16_chars',
   JWT_REFRESH_SECRET: 'refresh_secret_min_16_chars',
   HASH_PEPPER: 'pepper_min_16_characters',
+};
+
+/** Environnement de production plausible et durci. */
+const prodBase = {
+  NODE_ENV: 'production',
+  DATABASE_URL: 'postgresql://monbail:S3cure-DB-p4ss-9f2a@db.internal:5432/monbail',
+  JWT_ACCESS_SECRET: 'a'.repeat(20) + 'ACCESS-1a2b3c4d5e6f7g8h',
+  JWT_REFRESH_SECRET: 'b'.repeat(20) + 'REFRESH-9z8y7x6w5v4u3t2s',
+  HASH_PEPPER: 'c'.repeat(20) + 'PEPPER-q1w2e3r4t5y6u7i8',
+  S3_SECRET_KEY: 'minio-prod-9d8c7b6a5f4e3d2c',
+  CORS_ORIGINS: 'https://monbail.ci',
 };
 
 describe('validateEnv', () => {
@@ -64,5 +75,68 @@ describe('validateEnv', () => {
     expect(validateEnv({ ...base, BAROMETER_REFRESH_ENABLED: 'false' }).BAROMETER_REFRESH_ENABLED).toBe(
       false,
     );
+  });
+
+  it('expose Swagger par défaut, désactivable', () => {
+    expect(validateEnv(base).SWAGGER_ENABLED).toBe(true);
+    expect(validateEnv({ ...base, SWAGGER_ENABLED: 'false' }).SWAGGER_ENABLED).toBe(false);
+  });
+
+  it('applique les valeurs par défaut de limitation de débit', () => {
+    const env = validateEnv(base);
+    expect(env.THROTTLE_LIMIT).toBe(120);
+    expect(env.THROTTLE_TTL_MS).toBe(60_000);
+    expect(env.LOGIN_MAX_ATTEMPTS).toBe(5);
+    expect(env.REQUEST_TIMEOUT_MS).toBe(30_000);
+  });
+});
+
+describe('assertProductionHardening', () => {
+  it('ne fait rien hors production', () => {
+    expect(() => validateEnv({ ...base, JWT_ACCESS_SECRET: 'change_me_access_secret_x' })).not.toThrow();
+  });
+
+  it('accepte une configuration de production durcie', () => {
+    expect(() => validateEnv(prodBase)).not.toThrow();
+  });
+
+  it('refuse un secret de production trop court', () => {
+    expect(() => validateEnv({ ...prodBase, JWT_ACCESS_SECRET: 'trop-court-1234567' })).toThrow(
+      /Durcissement production/,
+    );
+  });
+
+  it('refuse un secret encore au format du modèle', () => {
+    expect(() =>
+      validateEnv({ ...prodBase, HASH_PEPPER: 'change_me_hash_pepper_min_16_chars_long_enough' }),
+    ).toThrow(/valeur par défaut/);
+  });
+
+  it('refuse deux secrets JWT identiques', () => {
+    const shared = 'x'.repeat(40) + '-SHARED';
+    expect(() =>
+      validateEnv({ ...prodBase, JWT_ACCESS_SECRET: shared, JWT_REFRESH_SECRET: shared }),
+    ).toThrow(/distincts/);
+  });
+
+  it('refuse une origine CORS en clair ou localhost en production', () => {
+    expect(() => validateEnv({ ...prodBase, CORS_ORIGINS: 'http://monbail.ci' })).toThrow(/HTTPS/);
+    expect(() => validateEnv({ ...prodBase, CORS_ORIGINS: 'https://localhost:3000' })).toThrow(
+      /localhost/,
+    );
+  });
+
+  it('refuse le mot de passe PostgreSQL de développement', () => {
+    expect(() =>
+      validateEnv({
+        ...prodBase,
+        DATABASE_URL: 'postgresql://monbail:monbail_dev_password@db:5432/monbail',
+      }),
+    ).toThrow(/développement/);
+  });
+
+  it('est appelable directement sur un objet Env déjà validé', () => {
+    const env = validateEnv(base);
+    expect(() => assertProductionHardening(env)).not.toThrow();
   });
 });

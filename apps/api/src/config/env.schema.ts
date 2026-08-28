@@ -13,6 +13,24 @@ export const envSchema = z.object({
   API_GLOBAL_PREFIX: z.string().default('api'),
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
 
+  // Documentation OpenAPI (`/api/docs`). Doit être explicitement activée : coupée
+  // en production par défaut pour ne pas exposer toute la surface de l'API.
+  SWAGGER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
+  // Limitation de débit globale : fenêtre glissante par IP, stockage Redis.
+  THROTTLE_TTL_MS: z.coerce.number().int().positive().default(60_000),
+  THROTTLE_LIMIT: z.coerce.number().int().positive().default(120),
+  // Verrouillage anti-bruteforce de `/auth/login` : au-delà de N échecs dans la
+  // fenêtre, l'identifiant (téléphone) et l'IP sont bloqués pour la même durée.
+  LOGIN_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  LOGIN_LOCK_WINDOW_S: z.coerce.number().int().positive().default(900),
+  // Délai maximal de traitement d'une requête (le corps est déjà borné à 100 ko
+  // par le parseur par défaut de NestJS).
+  REQUEST_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+
   DATABASE_URL: z.string().url(),
 
   REDIS_HOST: z.string().default('localhost'),
@@ -86,6 +104,57 @@ export const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
+/** Valeurs livrées dans `.env.example` — interdites en production. */
+const DEV_PLACEHOLDERS = [
+  'change_me_access_secret',
+  'change_me_refresh_secret',
+  'change_me_hash_pepper_min_16_chars',
+  'monbail_dev_password',
+];
+
+/**
+ * Contrôles supplémentaires appliqués uniquement quand `NODE_ENV=production` :
+ * refuse de démarrer si les secrets sont faibles, identiques, ou encore ceux du
+ * modèle de développement. En dev/test, on laisse passer pour ne pas gêner.
+ */
+export function assertProductionHardening(env: Env): void {
+  if (env.NODE_ENV !== 'production') return;
+
+  const problems: string[] = [];
+  const secrets: Array<[string, string]> = [
+    ['JWT_ACCESS_SECRET', env.JWT_ACCESS_SECRET],
+    ['JWT_REFRESH_SECRET', env.JWT_REFRESH_SECRET],
+    ['HASH_PEPPER', env.HASH_PEPPER],
+  ];
+  for (const [name, value] of secrets) {
+    if (value.length < 32) problems.push(`${name} doit faire au moins 32 caractères en production`);
+    if (/change_me|changeme|^secret|^password|default|example|test/i.test(value)) {
+      problems.push(`${name} ressemble à une valeur par défaut`);
+    }
+  }
+  if (env.JWT_ACCESS_SECRET === env.JWT_REFRESH_SECRET) {
+    problems.push('JWT_ACCESS_SECRET et JWT_REFRESH_SECRET doivent être distincts');
+  }
+  if (DEV_PLACEHOLDERS.includes(env.S3_SECRET_KEY)) {
+    problems.push('S3_SECRET_KEY est encore la valeur de développement');
+  }
+  if (DEV_PLACEHOLDERS.some((p) => env.DATABASE_URL.includes(p))) {
+    problems.push('DATABASE_URL contient le mot de passe PostgreSQL de développement');
+  }
+  if (env.CORS_ORIGINS.split(',').some((o) => /localhost|127\.0\.0\.1/.test(o))) {
+    problems.push('CORS_ORIGINS pointe encore vers localhost');
+  }
+  if (env.CORS_ORIGINS.split(',').some((o) => o.trim().startsWith('http://'))) {
+    problems.push('CORS_ORIGINS doit être en HTTPS en production');
+  }
+
+  if (problems.length > 0) {
+    throw new Error(
+      `Durcissement production insuffisant :\n${problems.map((p) => `  - ${p}`).join('\n')}`,
+    );
+  }
+}
+
 export function validateEnv(raw: Record<string, unknown>): Env {
   const parsed = envSchema.safeParse(raw);
   if (!parsed.success) {
@@ -94,5 +163,6 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       .join('\n');
     throw new Error(`Configuration d'environnement invalide :\n${details}`);
   }
+  assertProductionHardening(parsed.data);
   return parsed.data;
 }

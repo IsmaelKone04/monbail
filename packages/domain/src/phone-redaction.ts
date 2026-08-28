@@ -47,6 +47,9 @@ export const MOTS_CLES_SENSIBLES = [
   'mon contact',
 ];
 
+// Linéaire : `\d` est obligatoire à chaque itération et le séparateur optionnel
+// ne peut pas provoquer de retour arrière catastrophique (pas de quantificateur imbriqué).
+// eslint-disable-next-line security/detect-unsafe-regex
 const NUMERO_BRUT = /(?:\+?225[\s.-]?)?(?:\d[\s.-]?){8,}/g;
 
 /**
@@ -73,9 +76,15 @@ export function analyserMessageChat(texteOriginal: string): AnalyseMessage {
   const raisons: string[] = [];
   const normalise = normaliserChiffresEnLettres(texteOriginal);
 
-  // Comptage brut de chiffres : 8+ chiffres agrégés ⇒ probable numéro.
-  const chiffres = normalise.replace(/\D/g, '');
-  if (chiffres.length >= 8 && /(?:\D*\d){8,}/.test(normalise)) {
+  // Comptage brut de chiffres : 8+ chiffres au total ⇒ probable numéro.
+  // (Comptage par caractère, sans expression régulière, pour rester linéaire
+  // même sur un message volumineux.)
+  let chiffresCount = 0;
+  for (let i = 0; i < normalise.length; i += 1) {
+    const code = normalise.charCodeAt(i);
+    if (code >= 48 && code <= 57) chiffresCount += 1;
+  }
+  if (chiffresCount >= 8) {
     raisons.push('SEQUENCE_NUMERIQUE_LONGUE');
   }
 

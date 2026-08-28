@@ -9,6 +9,9 @@ export const phoneCI = z
   .string()
   .trim()
   .transform((v) => v.replace(/[\s.-]/g, ''))
+  // Ancré des deux côtés, préfixe optionnel puis compte fixe de 10 chiffres :
+  // pas de retour arrière catastrophique possible.
+  // eslint-disable-next-line security/detect-unsafe-regex
   .pipe(z.string().regex(/^(?:\+?225|00225)?\d{10}$/, 'Numéro ivoirien invalide (10 chiffres)'))
   .transform((v) => {
     const digits = v.replace(/^\+?225|^00225/, '');

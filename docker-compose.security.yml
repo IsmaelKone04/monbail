@@ -1,0 +1,50 @@
+name: monbail-security
+
+# Pile d'analyse de sécurité de fond, séparée du docker-compose principal.
+#
+#   docker compose -f docker-compose.security.yml up -d
+#   # première connexion : http://localhost:9002  (admin / admin)
+#   # créer un token, puis :
+#   docker run --rm --network monbail-security_default \
+#     -v "$PWD:/usr/src" sonarsource/sonar-scanner-cli \
+#     -Dsonar.host.url=http://sonarqube:9000 -Dsonar.token=<TOKEN>
+#
+# La stack légère (Semgrep / pnpm audit / gitleaks / Trivy) reste la barrière
+# bloquante en CI ; SonarQube sert aux passes périodiques (hotspots, dette).
+
+services:
+  sonarqube-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sonar
+      POSTGRES_PASSWORD: sonar
+      POSTGRES_DB: sonar
+    volumes:
+      - sonarqube-db:/var/lib/postgresql/data
+    security_opt:
+      - no-new-privileges:true
+
+  sonarqube:
+    image: sonarqube:community
+    restart: unless-stopped
+    depends_on:
+      - sonarqube-db
+    environment:
+      SONAR_JDBC_URL: jdbc:postgresql://sonarqube-db:5432/sonar
+      SONAR_JDBC_USERNAME: sonar
+      SONAR_JDBC_PASSWORD: sonar
+    ports:
+      - '127.0.0.1:9002:9000'
+    volumes:
+      - sonarqube-data:/opt/sonarqube/data
+      - sonarqube-extensions:/opt/sonarqube/extensions
+      - sonarqube-logs:/opt/sonarqube/logs
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  sonarqube-db:
+  sonarqube-data:
+  sonarqube-extensions:
+  sonarqube-logs:

@@ -35,8 +35,15 @@ RUN pnpm --filter @monbail/domain build \
 # ── Runtime ────────────────────────────────────────────────────────────────────
 FROM base AS runtime
 ENV NODE_ENV=production
+# Le code et les dépendances appartiennent à root et sont seulement lus :
+# le processus tourne sous l'utilisateur non privilégié `node` (uid 1000).
 COPY --from=build /repo /repo
 WORKDIR /repo/apps/api
+USER node
 EXPOSE 3001
-# Applique les migrations en attente puis démarre l'API.
-CMD ["sh", "-c", "pnpm exec prisma migrate deploy && node dist/main.js"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=40s --retries=6 \
+  CMD node -e "require('http').get('http://localhost:3001/api/health/live',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+# Applique les migrations en attente puis démarre l'API. On appelle le binaire
+# Prisma directement (pas via pnpm) pour ne rien écrire hors du conteneur, et
+# `exec` pour que SIGTERM aille droit au process Node (arrêt propre).
+CMD ["sh", "-c", "node_modules/.bin/prisma migrate deploy && exec node dist/main.js"]

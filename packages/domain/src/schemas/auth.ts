@@ -21,9 +21,18 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-export const refreshSchema = z.object({
-  refreshToken: z.string().min(20),
-});
+/**
+ * Le jeton de rafraîchissement peut arriver dans le corps (clients mobile / API)
+ * **ou** dans un cookie `httpOnly` posé pour le web. Il est donc optionnel, et un
+ * corps totalement absent (cas du web) est toléré ; le contrôleur exige ensuite
+ * au moins l'une des deux sources.
+ */
+export const refreshSchema = z.preprocess(
+  (v) => (v == null ? {} : v),
+  z.object({
+    refreshToken: z.string().min(20).optional(),
+  }),
+);
 export type RefreshInput = z.infer<typeof refreshSchema>;
 
 export const authTokensSchema = z.object({
