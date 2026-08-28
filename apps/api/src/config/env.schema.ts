@@ -84,6 +84,22 @@ export const envSchema = z.object({
   ESCROW_SERVICE_FEE: z.coerce.number().int().nonnegative().default(2000),
   GUARANTEE_FUND_RATE: z.coerce.number().min(0).max(1).default(0.15),
 
+  // Séquestre de vente (flux distinct) : arrhes et commission en fraction du prix
+  // affiché, montants libres (pas de plafond loi 2019-576).
+  SALE_ARRHES_RATE: z.coerce.number().min(0).max(1).default(0.1),
+  SALE_ESCROW_COMMISSION_RATE: z.coerce.number().min(0).max(1).default(0.01),
+  SALE_SERVICE_FEE: z.coerce.number().int().nonnegative().default(50_000),
+
+  // Webhooks des prestataires de paiement : secret HMAC partagé + fenêtre de
+  // fraîcheur (anti-rejeu). Le secret doit être fort et propre à chaque PSP en prod.
+  PAYMENT_WEBHOOK_SECRET: z.string().min(16),
+  PAYMENT_WEBHOOK_TOLERANCE_S: z.coerce.number().int().positive().default(300),
+  // Contrôle d'intégrité quotidien du grand livre (Σ débit = Σ crédit par transaction).
+  LEDGER_INTEGRITY_CRON_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
   SMS_PROVIDER: z.enum(['console', 'twilio', 'orange']).default('console'),
   FRAUD_REVIEW_THRESHOLD: z.coerce.number().int().default(70),
   BAROMETER_MIN_SAMPLE: z.coerce.number().int().positive().default(5),
@@ -109,6 +125,7 @@ const DEV_PLACEHOLDERS = [
   'change_me_access_secret',
   'change_me_refresh_secret',
   'change_me_hash_pepper_min_16_chars',
+  'change_me_payment_webhook_secret',
   'monbail_dev_password',
 ];
 
@@ -125,6 +142,7 @@ export function assertProductionHardening(env: Env): void {
     ['JWT_ACCESS_SECRET', env.JWT_ACCESS_SECRET],
     ['JWT_REFRESH_SECRET', env.JWT_REFRESH_SECRET],
     ['HASH_PEPPER', env.HASH_PEPPER],
+    ['PAYMENT_WEBHOOK_SECRET', env.PAYMENT_WEBHOOK_SECRET],
   ];
   for (const [name, value] of secrets) {
     if (value.length < 32) problems.push(`${name} doit faire au moins 32 caractères en production`);

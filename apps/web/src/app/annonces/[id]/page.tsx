@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ListingReportMotif, listingReportSchema } from '@monbail/domain';
+import { ListingReportMotif, listingReportSchema, type Listing } from '@monbail/domain';
 import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
 import { useListing } from '@/lib/queries';
 import {
@@ -57,6 +57,89 @@ function Gallery({ photos }: { photos: { id: string; url: string | null }[] }) {
         </div>
       )}
     </div>
+  );
+}
+
+function EscrowStart({ listing }: { listing: Listing }) {
+  const { status, user, authFetch } = useSession();
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const vente = listing.transactionType === 'VENTE';
+  const indisponible = listing.status !== 'PUBLIEE';
+
+  if (status !== 'authenticated' || !user) {
+    return (
+      <Card>
+        <h2 className="text-sm font-semibold text-slate-700">
+          {vente ? 'Acheter en toute sécurité' : 'Réserver ce logement'}
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
+          <Link href="/connexion" className="text-brand hover:underline">
+            Connectez-vous
+          </Link>{' '}
+          pour {vente ? 'faire une offre sécurisée' : 'réserver via séquestre'}. Votre argent est
+          conservé par monbail jusqu’à la vérification.
+        </p>
+      </Card>
+    );
+  }
+
+  if (user.id === listing.proprietaire.id) return null;
+
+  const kycOk = user.kycStatus === 'VERIFIE';
+
+  async function demarrer(): Promise<void> {
+    setError(null);
+    setBusy(true);
+    try {
+      const path = vente ? '/sequestre-vente' : '/escrow';
+      const res = await authFetch<{ id: string }>(path, {
+        method: 'POST',
+        body: JSON.stringify({ listingId: listing.id }),
+      });
+      router.push(vente ? `/compte/sequestres/vente/${res.id}` : `/compte/sequestres/${res.id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Impossible d’ouvrir le séquestre');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <h2 className="text-sm font-semibold text-slate-700">
+        {vente ? 'Acheter en toute sécurité' : 'Réserver ce logement'}
+      </h2>
+      <p className="mt-1 text-xs text-slate-500">
+        {vente
+          ? 'Vous déposez des arrhes en séquestre. monbail ne les verse au vendeur qu’après l’acte notarié ; en cas d’annulation, vous êtes remboursé.'
+          : 'Vous déposez l’avance et la caution en séquestre. L’avance n’est versée au bailleur qu’après confirmation de votre entrée dans les lieux.'}
+      </p>
+      {error && (
+        <div className="mt-3">
+          <Alert tone="error">{error}</Alert>
+        </div>
+      )}
+      {indisponible ? (
+        <p className="mt-3 text-sm text-slate-500">Cette annonce n’est plus disponible.</p>
+      ) : !kycOk ? (
+        <div className="mt-3">
+          <Alert tone="warning">
+            Vérifiez votre identité (
+            <Link href="/compte/verification" className="underline">
+              KYC
+            </Link>
+            ) pour pouvoir engager des fonds.
+          </Alert>
+        </div>
+      ) : (
+        <Button className="mt-3" onClick={demarrer} loading={busy}>
+          {vente ? 'Faire une offre sécurisée' : 'Réserver via séquestre'}
+        </Button>
+      )}
+    </Card>
   );
 }
 
@@ -283,6 +366,8 @@ export default function ListingDetailPage() {
               )}
             </ul>
           </Card>
+
+          <EscrowStart listing={listing} />
 
           <Card>
             <h2 className="text-sm font-semibold text-slate-700">Propriétaire</h2>

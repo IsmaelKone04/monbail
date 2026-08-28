@@ -1,0 +1,171 @@
+import { UnauthorizedException } from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PaymentWebhookInput } from '@monbail/domain';
+import { WebhookVerifier } from '../common/webhooks/webhook-verifier.js';
+import { PaymentWebhookService } from './payment-webhook.service.js';
+import { signerWebhook } from './providers/webhook-signature.js';
+
+const SECRET = 'secret_webhook_de_test_1234';
+
+function makeService(overrides: { payment?: Record<string, unknown> | null; seenEvent?: boolean }) {
+  const escrow = {
+    onDepositConfirmed: vi.fn().mockResolvedValue(undefined),
+    onDepositFailed: vi.fn().mockResolvedValue(undefined),
+    onPayoutConfirmed: vi.fn().mockResolvedValue(undefined),
+  };
+  const saleEscrow = {
+    onArrhesConfirmed: vi.fn().mockResolvedValue(undefined),
+    onArrhesFailed: vi.fn().mockResolvedValue(undefined),
+    onPayoutConfirmed: vi.fn().mockResolvedValue(undefined),
+  };
+  const prisma = {
+    paymentEvent: {
+      create: vi.fn().mockResolvedValue({ id: 'evt-row' }),
+      findUnique: vi
+        .fn()
+        .mockResolvedValue(overrides.seenEvent ? { id: 'seen', outcome: 'APPLIQUE' } : null),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    payment: {
+      findFirst: vi.fn().mockResolvedValue(overrides.payment ?? null),
+      findUnique: vi.fn().mockResolvedValue(overrides.payment ?? null),
+    },
+  };
+  const idempotency = {
+    run: vi.fn().mockImplementation(async (_k: string, _t: number, op: () => Promise<unknown>) => ({
+      replayed: false,
+      result: await op(),
+    })),
+  };
+  const config = { get: (k: string) => (k === 'PAYMENT_WEBHOOK_SECRET' ? SECRET : 300) };
+  const audit = { record: vi.fn().mockResolvedValue(undefined) };
+
+  const service = new PaymentWebhookService(
+    prisma as never,
+    config as never,
+    new WebhookVerifier(),
+    idempotency as never,
+    audit as never,
+    escrow as never,
+    saleEscrow as never,
+  );
+  return { service, prisma, escrow, saleEscrow, idempotency };
+}
+
+function signed(payload: PaymentWebhookInput, secret = SECRET) {
+  const body = JSON.stringify(payload);
+  const timestamp = Math.floor(Date.now() / 1000).toString();
+  return { body, timestamp, signature: signerWebhook(secret, timestamp, body) };
+}
+
+const basePayload: PaymentWebhookInput = {
+  eventId: 'evt_1',
+  providerRef: 'simi_abc',
+  event: 'payment.succeeded',
+  amount: 402_000,
+  currency: 'XOF',
+  occurredAt: new Date().toISOString(),
+};
+
+describe('PaymentWebhookService.ingest', () => {
+  let mocks: ReturnType<typeof makeService>;
+  beforeEach(() => {
+    mocks = makeService({
+      payment: {
+        id: 'pay-1',
+        purpose: 'DEPOT_SEQUESTRE',
+        providerRef: 'simi_abc',
+        saleEscrowId: null,
+        status: 'EN_ATTENTE',
+      },
+    });
+  });
+
+  it('rejette une signature invalide sans rien dispatcher', async () => {
+    const { body, timestamp } = signed(basePayload);
+    await expect(
+      mocks.service.ingest({
+        provider: 'simulator',
+        rawBody: body,
+        signature: 'deadbeef',
+        timestamp,
+      }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(mocks.escrow.onDepositConfirmed).not.toHaveBeenCalled();
+  });
+
+  it('rejette une signature calculée avec un mauvais secret', async () => {
+    const { body, timestamp, signature } = signed(basePayload, 'mauvais_secret_aaaaaaaa');
+    await expect(
+      mocks.service.ingest({ provider: 'simulator', rawBody: body, signature, timestamp }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('applique un encaissement confirmé au bon service avec le montant du webhook', async () => {
+    const { body, timestamp, signature } = signed(basePayload);
+    const res = await mocks.service.ingest({
+      provider: 'simulator',
+      rawBody: body,
+      signature,
+      timestamp,
+    });
+    expect(res.status).toBe('applique');
+    expect(mocks.escrow.onDepositConfirmed).toHaveBeenCalledWith('pay-1', 402_000);
+  });
+
+  it('route un échec de paiement vers onDepositFailed', async () => {
+    const { body, timestamp, signature } = signed({ ...basePayload, event: 'payment.failed' });
+    await mocks.service.ingest({ provider: 'simulator', rawBody: body, signature, timestamp });
+    expect(mocks.escrow.onDepositFailed).toHaveBeenCalled();
+    expect(mocks.escrow.onDepositConfirmed).not.toHaveBeenCalled();
+  });
+
+  it('ignore un événement déjà vu (déduplication persistante)', async () => {
+    const deja = makeService({
+      payment: {
+        id: 'pay-1',
+        purpose: 'DEPOT_SEQUESTRE',
+        providerRef: 'simi_abc',
+        saleEscrowId: null,
+        status: 'EN_ATTENTE',
+      },
+      seenEvent: true,
+    });
+    const { body, timestamp, signature } = signed(basePayload);
+    const res = await deja.service.ingest({
+      provider: 'simulator',
+      rawBody: body,
+      signature,
+      timestamp,
+    });
+    expect(res.status).toBe('ignore_doublon');
+    expect(deja.escrow.onDepositConfirmed).not.toHaveBeenCalled();
+  });
+
+  it('accuse réception sans effet quand aucun paiement ne correspond', async () => {
+    const sans = makeService({ payment: null });
+    const { body, timestamp, signature } = signed(basePayload);
+    const res = await sans.service.ingest({
+      provider: 'simulator',
+      rawBody: body,
+      signature,
+      timestamp,
+    });
+    expect(res.status).toBe('sans_correspondance');
+  });
+
+  it('route un remboursement de vente vers le service de vente', async () => {
+    const vente = makeService({
+      payment: {
+        id: 'pay-9',
+        purpose: 'REMBOURSEMENT',
+        providerRef: 'simo_xyz',
+        saleEscrowId: 'sale-1',
+        status: 'EN_ATTENTE',
+      },
+    });
+    const { body, timestamp, signature } = signed({ ...basePayload, providerRef: 'simo_xyz' });
+    await vente.service.ingest({ provider: 'simulator', rawBody: body, signature, timestamp });
+    expect(vente.saleEscrow.onPayoutConfirmed).toHaveBeenCalledWith('pay-9', 'refund');
+  });
+});

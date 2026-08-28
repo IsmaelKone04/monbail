@@ -67,6 +67,12 @@ export function SiteHeader() {
               >
                 Mes recherches
               </Link>
+              <Link
+                href="/compte/sequestres"
+                className="font-medium text-slate-600 hover:text-brand"
+              >
+                Mes séquestres
+              </Link>
               {user.role === 'ADMIN' && (
                 <Link href="/admin/kyc" className="font-medium text-slate-600 hover:text-brand">
                   Administration

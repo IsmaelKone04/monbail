@@ -6,7 +6,7 @@
 > le développement technique. Il intègre les contre-mesures du
 > [registre de risques](./ANALYSE-RISQUES.md) dans des sections dédiées.
 >
-> Version 0.1 — 2026-08-27 — *à valider par Ismaël.*
+> Version 0.1 — 2026-08-27 — _à valider par Ismaël._
 
 ---
 
@@ -37,53 +37,53 @@ entreprise.
 
 ### 2.1 Locataire
 
-| Élément | Détail |
-|---|---|
-| Inscription | Téléphone (identifiant principal) + mot de passe ; e-mail optionnel. |
-| KYC requis | Pièce d'identité (CNI ou passeport) + selfie *liveness* + n° Mobile Money **au même nom**. Obligatoire avant toute mise sous séquestre. |
-| Peut publier une annonce | Non. |
-| Fonctions | Recherche + assistant budget, déblocage de contact, chat sécurisé, demande de visite, signature du bail électronique, paiement via séquestre, paiement du loyer mensuel, état des lieux, demande de restitution de caution, avis vérifiés. |
-| Actif rattaché | **monbail Score** (historique de bon payeur), badges « Locataire fiable ». |
-| Monétisation | Frais de déblocage de contact/visite ; frais de service à la transaction ; produits financiers optionnels (paiement fractionné de l'avance, voir §9). |
+| Élément                  | Détail                                                                                                                                                                                                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Inscription              | Téléphone (identifiant principal) + mot de passe ; e-mail optionnel.                                                                                                                                                                       |
+| KYC requis               | Pièce d'identité (CNI ou passeport) + selfie _liveness_ + n° Mobile Money **au même nom**. Obligatoire avant toute mise sous séquestre.                                                                                                    |
+| Peut publier une annonce | Non.                                                                                                                                                                                                                                       |
+| Fonctions                | Recherche + assistant budget, déblocage de contact, chat sécurisé, demande de visite, signature du bail électronique, paiement via séquestre, paiement du loyer mensuel, état des lieux, demande de restitution de caution, avis vérifiés. |
+| Actif rattaché           | **monbail Score** (historique de bon payeur), badges « Locataire fiable ».                                                                                                                                                                 |
+| Monétisation             | Frais de déblocage de contact/visite ; frais de service à la transaction ; produits financiers optionnels (paiement fractionné de l'avance, voir §9).                                                                                      |
 
 ### 2.2 Propriétaire (particulier)
 
-| Élément | Détail |
-|---|---|
-| KYC requis | Identité + selfie *liveness* + n° Mobile Money nominatif. |
-| Vérification par bien | Justificatif de propriété (titre foncier / ACD / lettre d'attribution / attestation) **au même nom que le compte** ; option visite terrain (badge renforcé). |
-| Peut publier | Oui, uniquement des biens dont il est propriétaire. |
-| Quota | Plafond gratuit d'annonces actives (paramétrable, ex. 3) ; au-delà, passage à l'offre multi-biens (abonnement léger). |
-| Fonctions | Publication et gestion des annonces, agenda de visites, chat, génération et signature de bail, réception des fonds via séquestre, gestion locative simple (quittances, relances), suivi de la caution séquestrée, arbitrage des litiges, options de mise en avant. |
-| Actif rattaché | Note bailleur, badge « Bailleur vérifié » / « Propriété vérifiée sur place ». |
-| Monétisation | Commission prélevée dans le séquestre ; abonnement multi-biens ; options (boost, photos pro, visite vérifiée) ; commission de gestion locative si activée. |
+| Élément               | Détail                                                                                                                                                                                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| KYC requis            | Identité + selfie _liveness_ + n° Mobile Money nominatif.                                                                                                                                                                                                          |
+| Vérification par bien | Justificatif de propriété (titre foncier / ACD / lettre d'attribution / attestation) **au même nom que le compte** ; option visite terrain (badge renforcé).                                                                                                       |
+| Peut publier          | Oui, uniquement des biens dont il est propriétaire.                                                                                                                                                                                                                |
+| Quota                 | Plafond gratuit d'annonces actives (paramétrable, ex. 3) ; au-delà, passage à l'offre multi-biens (abonnement léger).                                                                                                                                              |
+| Fonctions             | Publication et gestion des annonces, agenda de visites, chat, génération et signature de bail, réception des fonds via séquestre, gestion locative simple (quittances, relances), suivi de la caution séquestrée, arbitrage des litiges, options de mise en avant. |
+| Actif rattaché        | Note bailleur, badge « Bailleur vérifié » / « Propriété vérifiée sur place ».                                                                                                                                                                                      |
+| Monétisation          | Commission prélevée dans le séquestre ; abonnement multi-biens ; options (boost, photos pro, visite vérifiée) ; commission de gestion locative si activée.                                                                                                         |
 
 ### 2.3 Gestionnaire / Agence agréée
 
-| Élément | Détail |
-|---|---|
-| Onboarding entreprise | **RCCM**, **agrément du Ministère de la Construction, du Logement et de l'Urbanisme**, carte professionnelle du dirigeant, attestation de régularité fiscale, KYC du dirigeant. Vérification manuelle par l'admin monbail avant activation. |
-| Vérification par mandat | Upload du **mandat de gestion** signé du propriétaire pour chaque bien géré. |
-| Structure du compte | Entité « agence » + sièges **agents** avec RBAC : un agent ne voit et ne gère que **ses** mandats. |
-| Peut publier | Oui, biens sous mandat, en illimité (abonnement). |
-| Fonctions | Tout le périmètre Propriétaire + **tableau de bord portefeuille** (occupation, impayés, échéances), **encaissement centralisé et reversement groupé** par monbail (l'agent ne touche jamais les fonds), comptabilité par mandat et export, génération de baux en série, états des lieux numériques, gestion multi-agents, accès API. |
-| Contrôles | Audit périodique de l'agrément, *mystery shopping*, **taux de litige public par agence**, responsabilité contractuelle sur les actes de ses agents, caution professionnelle. |
-| Monétisation | Abonnement mensuel par palier (nombre de mandats / d'agents) + commission de transaction **réduite** + options. |
+| Élément                 | Détail                                                                                                                                                                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Onboarding entreprise   | **RCCM**, **agrément du Ministère de la Construction, du Logement et de l'Urbanisme**, carte professionnelle du dirigeant, attestation de régularité fiscale, KYC du dirigeant. Vérification manuelle par l'admin monbail avant activation.                                                                                          |
+| Vérification par mandat | Upload du **mandat de gestion** signé du propriétaire pour chaque bien géré.                                                                                                                                                                                                                                                         |
+| Structure du compte     | Entité « agence » + sièges **agents** avec RBAC : un agent ne voit et ne gère que **ses** mandats.                                                                                                                                                                                                                                   |
+| Peut publier            | Oui, biens sous mandat, en illimité (abonnement).                                                                                                                                                                                                                                                                                    |
+| Fonctions               | Tout le périmètre Propriétaire + **tableau de bord portefeuille** (occupation, impayés, échéances), **encaissement centralisé et reversement groupé** par monbail (l'agent ne touche jamais les fonds), comptabilité par mandat et export, génération de baux en série, états des lieux numériques, gestion multi-agents, accès API. |
+| Contrôles               | Audit périodique de l'agrément, _mystery shopping_, **taux de litige public par agence**, responsabilité contractuelle sur les actes de ses agents, caution professionnelle.                                                                                                                                                         |
+| Monétisation            | Abonnement mensuel par palier (nombre de mandats / d'agents) + commission de transaction **réduite** + options.                                                                                                                                                                                                                      |
 
 ### 2.4 Administration monbail
 
 Modération des annonces ; validation KYC et vérification de propriété ; pilotage du
 **réseau d'agents vérificateurs** ; arbitrage des litiges au barème ; gestion du
-**Fonds de garantie** ; back-office du baromètre des loyers ; gestion des *blacklists*
+**Fonds de garantie** ; back-office du baromètre des loyers ; gestion des _blacklists_
 et des signalements ; tableau de bord anti-fraude (alertes de contournement, doublons,
 comptes multiples).
 
-## 3. Vérification d'identité et de propriété *(couvre FT-01→05, FT-13, FT-15, FB-08)*
+## 3. Vérification d'identité et de propriété _(couvre FT-01→05, FT-13, FT-15, FB-08)_
 
 ### 3.1 KYC des personnes
 
 1. Saisie identité + upload recto/verso de la pièce (caméra in-app).
-2. **Selfie avec détection de vivacité** (*liveness*) comparé à la photo de la pièce.
+2. **Selfie avec détection de vivacité** (_liveness_) comparé à la photo de la pièce.
 3. **Preuve Mobile Money** : micro-transaction ou vérification du nom du titulaire du
    compte MM ; le nom doit concorder avec la pièce. Le compte MM étant nominatif chez
    l'opérateur, c'est un signal d'identité fort, souvent plus fiable qu'une CNI.
@@ -96,27 +96,27 @@ comptes multiples).
 
 Niveaux de confiance **gradués et affichés** sur l'annonce :
 
-| Badge | Conditions |
-|---|---|
-| `Documents vérifiés` | Justificatif de propriété cohérent + nom concordant avec le KYC du bailleur + contrôle documentaire. |
+| Badge                          | Conditions                                                                                                                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Documents vérifiés`           | Justificatif de propriété cohérent + nom concordant avec le KYC du bailleur + contrôle documentaire.                                                                                                    |
 | `Propriété vérifiée sur place` | En plus : visite d'un **agent monbail assermenté** — photo géotaguée du bien + du **compteur CIE/SODECI**, constat de détention des clés, reconnaissance par le voisinage (gardien / chef de quartier). |
-| `Mandat agence vérifié` | Mandat de gestion signé + agence agréée. |
-| `Non vérifié` | Annonce visible mais dégradée dans le classement, séquestre indisponible, avertissement affiché. |
+| `Mandat agence vérifié`        | Mandat de gestion signé + agence agréée.                                                                                                                                                                |
+| `Non vérifié`                  | Annonce visible mais dégradée dans le classement, séquestre indisponible, avertissement affiché.                                                                                                        |
 
 ### 3.3 Anti-doublon et anti-photos volées
 
-- **pHash** (hachage perceptuel) sur toutes les images + *reverse image search* au dépôt.
+- **pHash** (hachage perceptuel) sur toutes les images + _reverse image search_ au dépôt.
 - Photos de vérification **prises via la caméra in-app uniquement** (horodatage,
   géotag) — pas d'import galerie pour la validation.
 - **Filigrane** monbail + identifiant d'annonce sur chaque image publiée.
 - Clé d'unicité d'un bien = **point GPS + numéro de compteur** ; blocage si collision.
 
-### 3.4 Réseau d'agents vérificateurs *(anti-corruption, FT-15)*
+### 3.4 Réseau d'agents vérificateurs _(anti-corruption, FT-15)_
 
 Agents **salariés** (jamais payés à l'acte) ; **affectation aléatoire** et rotation
 géographique ; géolocalisation et photos horodatées obligatoires ; **double contrôle
 sur échantillon aléatoire** par un second agent ; séparation stricte entre l'agent qui
-**vérifie** et l'admin qui **valide** ; *mystery checks* ; notation des agents,
+**vérifie** et l'admin qui **valide** ; _mystery checks_ ; notation des agents,
 sanctions et journal d'audit.
 
 ## 4. Cycle de vie de l'annonce
@@ -131,7 +131,7 @@ sanctions et journal d'audit.
   relance du locataire supposé + marquage pour le tableau anti-contournement (FB-06).
 - Une seule transaction de séquestre active par bien (FT-07).
 
-## 5. Machine à états du séquestre *(couvre FT-06, FT-07, FT-09, FT-11, FB-10)*
+## 5. Machine à états du séquestre _(couvre FT-06, FT-07, FT-09, FT-11, FB-10)_
 
 ```
 INITIÉE
@@ -150,7 +150,7 @@ Règles :
 - **Commission et frais de service prélevés à la source** dans le séquestre, jamais
   facturés après coup (FB-10).
 - Montant d'avance + caution **plafonné** : refus si > 2 mois + 2 mois (FT-09).
-- Fonds considérés `FONDS_SÉCURISÉS` seulement après le *settlement* opérateur, pour
+- Fonds considérés `FONDS_SÉCURISÉS` seulement après le _settlement_ opérateur, pour
   neutraliser les annulations Mobile Money (FT-11).
 - **Idempotence** de toutes les opérations de paiement (FT-22) ; réconciliation
   quotidienne avec les relevés opérateur.
@@ -161,7 +161,7 @@ Règles :
   polling de statut, remboursement) ; connecteurs CinetPay / Bizao / opérateurs
   documentés et branchables sans changer la machine à états.
 
-## 6. Gestion de la caution *(couvre FT-08 — problème n°1 des locataires)*
+## 6. Gestion de la caution _(couvre FT-08 — problème n°1 des locataires)_
 
 - La caution est **conservée par monbail** pendant toute la durée du bail, **jamais
   versée au bailleur**.
@@ -173,7 +173,7 @@ Règles :
   publié ; décision motivée ; voie de recours interne.
 - Le bailleur ne peut pas « inventer » de dégâts non documentés à l'entrée.
 
-## 7. Chat sécurisé & anti-fuite *(couvre FT-16, FB-09)*
+## 7. Chat sécurisé & anti-fuite _(couvre FT-16, FB-09)_
 
 - Messagerie **interne temps réel** (WebSocket) ; **numéros personnels masqués** par
   défaut.
@@ -189,22 +189,22 @@ Règles :
   refusent le chat in-app : la conversation reste tracée, le séquestre préservé
   (FT-16). On absorbe le canal plutôt que de le combattre.
 
-## 8. Modèle économique & anti-contournement *(couvre FB-01→FB-05, FB-10, FB-12)*
+## 8. Modèle économique & anti-contournement _(couvre FB-01→FB-05, FB-10, FB-12)_
 
 **Principe directeur** : ne jamais dépendre d'une commission unique à la mise en
 relation, structurellement contournable. Empiler des sources de valeur dont la sortie
 de plateforme fait perdre le bénéfice.
 
-| Levier | Description | Rôle anti-contournement |
-|---|---|---|
-| **Frais de déblocage contact/visite** | Payé par le locataire, ordre de grandeur du frais de démarcheur déjà pratiqué (1 000–2 000 FCFA). Remboursable si bien indisponible. | Capte de la valeur **avant** le point de fuite (FB-02). |
-| **Frais de service + commission séquestre** | Prélevés à la source lors de la transaction sécurisée. Réduits pour les agences. | Non facturables après coup (FB-10) ; conditionnent la **garantie de remboursement**. |
-| **Gestion locative** | Encaissement du loyer mensuel par Mobile Money, reversement auto, quittance, relances, historique. Commission sur le flux encaissé. | Produit d'**ancrage récurrent** ; sortir = reprendre les relances à la main (FB-03). |
-| **Caution séquestrée** | Conservée par monbail toute la durée du bail. | Lien maintenu jusqu'à la fin du bail (FB-03). |
-| **monbail Score** | Historique de fiabilité portable et réutilisable (locataire bon payeur, bailleur sérieux). | Actif que le contournement détruit (FB-04). |
-| **Abonnements multi-biens / agences** | Paliers selon volume. | Monétise les gros comptes sans dépendre de la transaction. |
-| **Options** | Mise en avant, boost, photos pro, visite vérifiée, GLI, paiement fractionné. | Revenus additionnels, valeur perçue. |
-| **Incitations positives** | Réduction de commission / cashback si tout le parcours est fait dans l'app ; tombola mensuelle des transactions complètes ; fidélité. | Récompense le non-contournement (FB-07 registre). |
+| Levier                                      | Description                                                                                                                           | Rôle anti-contournement                                                              |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **Frais de déblocage contact/visite**       | Payé par le locataire, ordre de grandeur du frais de démarcheur déjà pratiqué (1 000–2 000 FCFA). Remboursable si bien indisponible.  | Capte de la valeur **avant** le point de fuite (FB-02).                              |
+| **Frais de service + commission séquestre** | Prélevés à la source lors de la transaction sécurisée. Réduits pour les agences.                                                      | Non facturables après coup (FB-10) ; conditionnent la **garantie de remboursement**. |
+| **Gestion locative**                        | Encaissement du loyer mensuel par Mobile Money, reversement auto, quittance, relances, historique. Commission sur le flux encaissé.   | Produit d'**ancrage récurrent** ; sortir = reprendre les relances à la main (FB-03). |
+| **Caution séquestrée**                      | Conservée par monbail toute la durée du bail.                                                                                         | Lien maintenu jusqu'à la fin du bail (FB-03).                                        |
+| **monbail Score**                           | Historique de fiabilité portable et réutilisable (locataire bon payeur, bailleur sérieux).                                            | Actif que le contournement détruit (FB-04).                                          |
+| **Abonnements multi-biens / agences**       | Paliers selon volume.                                                                                                                 | Monétise les gros comptes sans dépendre de la transaction.                           |
+| **Options**                                 | Mise en avant, boost, photos pro, visite vérifiée, GLI, paiement fractionné.                                                          | Revenus additionnels, valeur perçue.                                                 |
+| **Incitations positives**                   | Réduction de commission / cashback si tout le parcours est fait dans l'app ; tombola mensuelle des transactions complètes ; fidélité. | Récompense le non-contournement (FB-07 registre).                                    |
 
 **Garantie monbail** (argument de vente central) : tout paiement passé par le séquestre
 est **remboursé intégralement** en cas d'arnaque avérée, sous délai affiché, via le
@@ -219,25 +219,25 @@ avertissement, perte de badge, déclassement, suspension, perte de la garantie.
 
 ## 9. Fonctionnalités premium différenciantes
 
-| # | Fonctionnalité | Valeur | Comptes concernés |
-|---|---|---|---|
-| P1 | **Séquestre + Garantie monbail** | Élimine l'arnaque à l'avance ; remboursement garanti. | Tous |
-| P2 | **Caution séquestrée + restitution arbitrée 72 h** | Résout le problème n°1 des locataires ivoiriens. | Locataire, Propriétaire, Agence |
-| P3 | **monbail Score** (fiabilité portable) | Le bon locataire loue plus vite ; le bon bailleur loue mieux. | Locataire, Propriétaire |
-| P4 | **Gestion locative automatisée** | Encaissement MM, reversement, quittances, relances, tableau de bord, export fiscal/comptable. | Propriétaire, Agence |
-| P5 | **Baromètre des loyers** | Prix moyen au m² par commune et type de bien ; anti-surfacturation (FT-10) ; alertes « bien dans ton budget ». | Tous (public) |
-| P6 | **État des lieux numérique** horodaté / géotagué | Preuve contradictoire entrée/sortie, barème. | Tous |
-| P7 | **Bail électronique conforme loi n°2019-576** | Signature électronique, archivage, opposabilité, plafonds respectés. | Tous |
-| P8 | **Assistant budget intelligent** | À partir du revenu → loyer soutenable (règle du tiers), correspondances exactes ou ± 10 %, suggestion de colocation. | Locataire |
-| P9 | **Colocation matching** | Marché étudiant/jeunes actifs très large à Abidjan. | Locataire |
-| P10 | **Mode diaspora** | Visite en visio par un agent monbail, séquestre en devise, double validation. | Locataire (étranger) |
-| P11 | **Assurance loyers impayés (GLI)** | Produit financier optionnel pour le bailleur. | Propriétaire, Agence |
-| P12 | **Paiement fractionné de l'avance** | monbail avance, le locataire rembourse — besoin très fort, forte marge. | Locataire |
-| P13 | **Mode économie de données + notifications SMS/USSD** | Fonctionne en réseau dégradé et pendant le délestage (FT-22). | Tous |
-| P14 | **Chat proxy WhatsApp** | Absorbe le canal de fuite n°1 (FT-16). | Tous |
-| P15 | **Alerte anti-arnaque temps réel** | Éducation contextuelle dans le chat. | Tous |
-| P16 | **Annuaire des quartiers** | Sécurité, transports (gbaka, woro-woro), écoles, marchés, coupures d'eau/électricité — data communautaire. | Tous |
-| P17 | **Attestation de résidence monbail** | Générée pour les baux passés par la plateforme — utile pour les démarches administratives ; incitation à ne pas contourner. | Locataire |
+| #   | Fonctionnalité                                        | Valeur                                                                                                                      | Comptes concernés               |
+| --- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| P1  | **Séquestre + Garantie monbail**                      | Élimine l'arnaque à l'avance ; remboursement garanti.                                                                       | Tous                            |
+| P2  | **Caution séquestrée + restitution arbitrée 72 h**    | Résout le problème n°1 des locataires ivoiriens.                                                                            | Locataire, Propriétaire, Agence |
+| P3  | **monbail Score** (fiabilité portable)                | Le bon locataire loue plus vite ; le bon bailleur loue mieux.                                                               | Locataire, Propriétaire         |
+| P4  | **Gestion locative automatisée**                      | Encaissement MM, reversement, quittances, relances, tableau de bord, export fiscal/comptable.                               | Propriétaire, Agence            |
+| P5  | **Baromètre des loyers**                              | Prix moyen au m² par commune et type de bien ; anti-surfacturation (FT-10) ; alertes « bien dans ton budget ».              | Tous (public)                   |
+| P6  | **État des lieux numérique** horodaté / géotagué      | Preuve contradictoire entrée/sortie, barème.                                                                                | Tous                            |
+| P7  | **Bail électronique conforme loi n°2019-576**         | Signature électronique, archivage, opposabilité, plafonds respectés.                                                        | Tous                            |
+| P8  | **Assistant budget intelligent**                      | À partir du revenu → loyer soutenable (règle du tiers), correspondances exactes ou ± 10 %, suggestion de colocation.        | Locataire                       |
+| P9  | **Colocation matching**                               | Marché étudiant/jeunes actifs très large à Abidjan.                                                                         | Locataire                       |
+| P10 | **Mode diaspora**                                     | Visite en visio par un agent monbail, séquestre en devise, double validation.                                               | Locataire (étranger)            |
+| P11 | **Assurance loyers impayés (GLI)**                    | Produit financier optionnel pour le bailleur.                                                                               | Propriétaire, Agence            |
+| P12 | **Paiement fractionné de l'avance**                   | monbail avance, le locataire rembourse — besoin très fort, forte marge.                                                     | Locataire                       |
+| P13 | **Mode économie de données + notifications SMS/USSD** | Fonctionne en réseau dégradé et pendant le délestage (FT-22).                                                               | Tous                            |
+| P14 | **Chat proxy WhatsApp**                               | Absorbe le canal de fuite n°1 (FT-16).                                                                                      | Tous                            |
+| P15 | **Alerte anti-arnaque temps réel**                    | Éducation contextuelle dans le chat.                                                                                        | Tous                            |
+| P16 | **Annuaire des quartiers**                            | Sécurité, transports (gbaka, woro-woro), écoles, marchés, coupures d'eau/électricité — data communautaire.                  | Tous                            |
+| P17 | **Attestation de résidence monbail**                  | Générée pour les baux passés par la plateforme — utile pour les démarches administratives ; incitation à ne pas contourner. | Locataire                       |
 
 ## 10. Recherche & assistant budget
 
@@ -261,10 +261,10 @@ avertissement, perte de badge, déclassement, suspension, perte de la garantie.
 - Usage anti-fraude : détection des annonces au prix anormal (FB-07), objectivation
   du prix pour la diaspora (FT-10).
 
-## 12. Recours & arbitrage *(couvre FT-20, FT-03)*
+## 12. Recours & arbitrage _(couvre FT-20, FT-03)_
 
 - monbail **internalise le recours** : arbitrage au barème + Fonds de garantie +
-  *blacklist* + signalement aux opérateurs Mobile Money.
+  _blacklist_ + signalement aux opérateurs Mobile Money.
 - **Signalement communautaire** d'une annonce (« ce bien est en litige », « photos
   volées ») → gel de l'annonce + instruction.
 - Dossier de preuve exportable (KYC, journal du séquestre, chat, paiements, états des
@@ -273,7 +273,7 @@ avertissement, perte de badge, déclassement, suspension, perte de la garantie.
 - Subrogation : monbail indemnise puis se retourne contre le fraudeur (possible grâce
   au KYC fort).
 
-## 13. Accessibilité & résilience *(couvre FT-17→19, FT-21, FT-22)*
+## 13. Accessibilité & résilience _(couvre FT-17→19, FT-21, FT-22)_
 
 - UX ultra-simplifiée, gros boutons, parcours guidé, **onboarding audio/vocal** en
   français accessible, résumé du bail en langage clair.
@@ -377,13 +377,13 @@ Ismaël a délégué les arbitrages et donné le feu vert au développement. Son
    jalon ; P1–P8 + baromètre + chat dans le premier lot, P9–P17 en itérations
    suivantes.
 
-## 18. Souveraineté des données & évolution IA *(note `question.txt`)*
+## 18. Souveraineté des données & évolution IA _(note `question.txt`)_
 
 Dès le MVP, la base isole deux espaces **physiquement séparés** (multiSchema Prisma) :
 
-| Schéma      | Contenu                                | Données personnelles |
-| ----------- | -------------------------------------- | -------------------- |
-| `public`    | Métier (comptes, annonces, séquestres) | Oui                  |
+| Schéma      | Contenu                                | Données personnelles                   |
+| ----------- | -------------------------------------- | -------------------------------------- |
+| `public`    | Métier (comptes, annonces, séquestres) | Oui                                    |
 | `analytics` | Data Lake append-only                  | **Non** — identifiants hachés et salés |
 
 Le schéma `analytics` capte : recherches (`search_event`), cycle de vie des annonces
@@ -427,21 +427,21 @@ au fil des retours terrain et du volume de données collecté.
 Tranches verticales, **un commit local par jalon**, chaque jalon livre l'API **et**
 les écrans web. M0–M4 sont livrés (voir `docs/RAPPORT.md`).
 
-| Jalon | Contenu | État |
-| ----- | ------- | ---- |
-| M0 | Fondations : monorepo, schéma Prisma, infra Docker | ✅ |
-| M1 | Authentification / KYC / RBAC / stockage objet | ✅ |
-| M2 | Annonces : CRUD, rattachement, filigrane, modération | ✅ |
-| M3 | Recherche / assistant budget / recherches sauvegardées / alertes | ✅ |
-| M4 | Marché élargi (location + vente, terrain, commerce) + baromètre | ✅ |
-| **M5** | **Sécurité & durcissement** : rate limiting, verrouillage de compte, garde-fou secrets, filtre d'exception, cookies `httpOnly` + CSRF web, conteneurs non-root, CI de sécurité (Semgrep / `pnpm audit` / gitleaks / Trivy), montée NestJS 11, primitives du flux d'argent (`WebhookVerifier`, idempotence), `docs/SECURITE.md` | 🔨 |
-| M6 | Séquestre + simulateur Mobile Money (location **et** vente — flux distincts) ; `analytics.transaction_outcome` | ⏳ |
-| M7 | Chat temps réel (Socket.IO + adapter Redis, anti-fuite de numéro) | ⏳ |
-| M8 | Confiance & Support : litiges/médiation, badges vérifiés, centre d'aide + WhatsApp, page transparence | ⏳ |
-| M9 | Monétisation : commission séquestre, boosts, pack « vente sécurisée », reçus. Location gratuite à publier ; jamais de péage de dépôt | ⏳ |
-| M10 | Prix suggéré (baromètre v2, déterministe, sans ML) | ⏳ |
-| M11 | Place de marché de services : déménagement + ménage | ⏳ |
-| M12 | Client mobile natif (Expo) + docs finales | ⏳ |
+| Jalon  | Contenu                                                                                                                                                                                                                                                                                                      | État |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| M0     | Fondations : monorepo, schéma Prisma, infra Docker                                                                                                                                                                                                                                                           | ✅   |
+| M1     | Authentification / KYC / RBAC / stockage objet                                                                                                                                                                                                                                                               | ✅   |
+| M2     | Annonces : CRUD, rattachement, filigrane, modération                                                                                                                                                                                                                                                         | ✅   |
+| M3     | Recherche / assistant budget / recherches sauvegardées / alertes                                                                                                                                                                                                                                             | ✅   |
+| M4     | Marché élargi (location + vente, terrain, commerce) + baromètre                                                                                                                                                                                                                                              | ✅   |
+| M5     | **Sécurité & durcissement** : rate limiting, verrouillage de compte, garde-fou secrets, filtre d'exception, cookies `httpOnly` + CSRF web, conteneurs non-root, CI de sécurité (Semgrep / `pnpm audit` / gitleaks / Trivy), primitives du flux d'argent (`WebhookVerifier`, idempotence), `docs/SECURITE.md` | ✅   |
+| **M6** | **Séquestre + simulateur Mobile Money** : grand livre append-only en partie double, machine à états verrouillée (`SELECT … FOR UPDATE`), webhooks signés + déduplication, location **et** vente (flux distincts), arbitrage des litiges, `analytics.transaction_outcome`                                     | ✅   |
+| M7     | Chat temps réel (Socket.IO + adapter Redis, anti-fuite de numéro)                                                                                                                                                                                                                                            | ⏳   |
+| M8     | Confiance & Support : litiges/médiation, badges vérifiés, centre d'aide + WhatsApp, page transparence                                                                                                                                                                                                        | ⏳   |
+| M9     | Monétisation : commission séquestre, boosts, pack « vente sécurisée », reçus. Location gratuite à publier ; jamais de péage de dépôt                                                                                                                                                                         | ⏳   |
+| M10    | Prix suggéré (baromètre v2, déterministe, sans ML)                                                                                                                                                                                                                                                           | ⏳   |
+| M11    | Place de marché de services : déménagement + ménage                                                                                                                                                                                                                                                          | ⏳   |
+| M12    | Client mobile natif (Expo) + docs finales                                                                                                                                                                                                                                                                    | ⏳   |
 
 Hors roadmap produit : entraînement des modèles IA (§ 18, dépend du volume de
 données), produits B2B/B2G dérivés.

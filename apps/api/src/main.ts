@@ -14,6 +14,9 @@ async function bootstrap(): Promise<void> {
   // route ne reçoit de gros corps — les fichiers passent en URL signée directe).
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bufferLogs: true,
+    // Conserve le corps brut des requêtes (`req.rawBody`) : indispensable pour
+    // vérifier la signature HMAC des webhooks de paiement à l'octet près.
+    rawBody: true,
   });
   app.useLogger(app.get(Logger));
 

@@ -562,3 +562,90 @@ verrou bruteforce, rotation refresh, RBAC, filtre d'exception).
 **Prochaine étape** : jalon M6 — séquestre + simulateur Mobile Money, construit sur
 les primitives M5 (initiation / webhook signé / statut / remboursement ; grand livre ;
 `analytics.transaction_outcome`). Le séquestre de vente reste un flux distinct.
+
+---
+
+## 2026-08-31 — Jalon M6 : séquestre + simulateur Mobile Money
+
+**Contexte** : premier jalon qui fait bouger de l'argent. Construit sur les primitives
+livrées en M5 (`WebhookVerifier`, `IdempotencyService`). Objectif : qu'aucun montant ni
+aucune transition d'état ne puisse être imposé par le client, et que tout mouvement de
+fonds soit traçable et réconciliable.
+
+**Livré** :
+
+- **Grand livre en partie double** — `LedgerEntry` **append-only** (aucun `UPDATE`,
+  aucun `DELETE` ; une correction = une écriture inverse). `LedgerService.postEntries`
+  refuse un lot déséquilibré (`assertLivreEquilibre` : Σ débit = Σ crédit, tolérance
+  nulle, entiers FCFA) et est idempotent sur la clé du lot. Contrôle d'intégrité
+  (`GET /admin/escrow/integrite`, cron quotidien) : toute transaction déséquilibrée
+  est une anomalie à geler.
+- **Séquestre de location** — machine à états serveur (`EscrowService`), chaque
+  transition dans `prisma.$transaction` avec **`SELECT … FOR UPDATE`** sur la ligne
+  séquestre (pas de double-libération). Parcours : ouverture (montants recalculés
+  serveur depuis l'annonce + config) → dépôt Mobile Money → webhook signé → fonds
+  sécurisés → confirmation d'entrée du locataire → avance libérée au bailleur (ou
+  remboursement si non conforme) → règlement automatique en fin de rétractation →
+  bail actif + `analytics.transaction_outcome`. Litige à tout moment → arbitrage
+  admin (rembourser / libérer / partage) qui ventile le solde restant du séquestre.
+- **Séquestre de vente (flux distinct)** — `SaleEscrowService`, machine à états
+  dédiée : arrhes (% du prix, montants **libres**, pas de plafond loi 2019-576) →
+  compromis (vendeur/admin) → **constatation de l'acte notarié par un administrateur**
+  → libération du net au vendeur. Annulation à tout moment → remboursement de
+  l'acheteur.
+- **Prestataire de paiement** — contrat `PaymentProvider` + `SimulatorProvider`
+  pleinement fonctionnel : `SimulatorSweepService` (`@Interval`) joue le rôle du PSP
+  et **émet un webhook signé HMAC** après `PAYMENT_SIMULATOR_DELAY_MS` — le chemin de
+  vérification (signature sur corps brut, fraîcheur anti-rejeu, déduplication
+  persistante `PaymentEvent.providerEventId`, exécution unique `IdempotencyService`)
+  est donc éprouvé en continu, exactement comme avec un PSP réel. Adaptateurs
+  CinetPay / Bizao : à brancher sur le même contrat (`PAYMENT_PROVIDER`).
+- **Intégrité des montants** — le montant rapporté par le webhook est comparé au
+  montant recalculé serveur (tolérance 0) ; en cas d'écart, la transaction part en
+  revue (`outcome=MONTANT_INCOHERENT`), le séquestre n'avance pas.
+- **Fonds de garantie** — prélevé **sur la commission monbail** (`GUARANTEE_FUND_RATE`),
+  n'alourdit pas ce que dépose le locataire ; tracé dans `GuaranteeFundEntry` et au
+  grand livre (compte `FONDS_GARANTIE`).
+- **Corps brut des requêtes** — `rawBody: true` dans `main.ts` pour vérifier la
+  signature des webhooks à l'octet près ; la route `/webhooks/paiement/:provider` est
+  **publique** (ni JWT ni CSRF) — sa seule authentification est la signature HMAC.
+- **Web** — `/compte/sequestres` (+ `[id]` location et `vente/[id]`) : paiement Mobile
+  Money, écran d'attente qui se met à jour tout seul, confirmation d'entrée, litige,
+  annulation, historique. Boutons « Réserver via séquestre » / « Faire une offre
+  sécurisée » sur `/annonces/[id]`. `/admin/sequestres` : liste, badge d'intégrité du
+  grand livre, arbitrage des litiges, constatation de l'acte notarié.
+- **Schéma** — nouveaux modèles `LedgerEntry`, `PaymentEvent`, `SaleEscrowTransaction`,
+  `SaleEscrowEvent` ; `Payment` gagne `saleEscrowId` + `idempotencyKey` unique ; enums
+  `LedgerAccount` / `LedgerDirection` / `SaleEscrowState` ; `PaymentStatus` /
+  `PaymentPurpose` réalignés sur `@monbail/domain` (aucune donnée existante).
+  Migration `20260831090000_m6_sequestre_ledger`.
+
+**Choix notables** :
+
+- **Simulateur = webhook signé réel**, pas un raccourci interne : c'est le meilleur
+  moyen d'avoir confiance dans la chaîne de vérification avant de brancher un PSP.
+- **Fonds de garantie prélevé sur la commission** (et non ajouté au locataire) —
+  décision de cadrage : la protection anti-fraude ne doit pas renchérir le service.
+- **Mouvements internes vs encaissements** : l'argent qui **entre** dans le système
+  (dépôt du locataire, arrhes de l'acheteur) est toujours piloté par webhook PSP
+  vérifié ; les mouvements **au sein des livres de monbail** (séquestre → bailleur,
+  → commission, → remboursement) sont décidés serveur puis matérialisés par un
+  `Payment` de versement que le PSP confirme à son tour. Si un versement sortant
+  échoue, c'est un incident d'exploitation (fonds bloqués → litige), documenté.
+- **Séquestre de vente traité comme un flux à part entière** (schéma, service,
+  machine à états, écrans) et non comme une variante de la location.
+- **Pas de migration NestJS 11** (décision M5 maintenue) : hors périmètre de ce jalon.
+
+**Tests** : 100 domaine (+19 : grand livre, machine à états de vente, ventilations
+location/vente, schémas) + **62 api** (+15 : `LedgerService`, `SimulatorProvider` +
+signature, `PaymentWebhookService` — signature invalide / mauvais secret / échec /
+déduplication / sans correspondance / routage vente ; garde-fou `PAYMENT_WEBHOOK_SECRET`).
+E2E `docker compose` M6 (**50/50**) :
+parcours location complet, ventilation exacte (avance nette 190 000, fonds de garantie
+1 500), règlement automatique + `transaction_outcome`, **sécurité des webhooks**
+(signature invalide → 401, horodatage périmé → 401, montant altéré → revue sans
+avancement, rejeu du même `eventId` → sans effet, pas de double écriture), flux vente
+complet jusqu'à l'acte notarié, litige + arbitrage (partage 50/50), contrôle d'accès.
+
+**Prochaine étape** : jalon M7 — chat temps réel (Socket.IO + adapter Redis,
+anti-fuite de numéro).

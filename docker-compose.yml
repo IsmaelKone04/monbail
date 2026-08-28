@@ -106,6 +106,13 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:-monbail_dev_password}
       S3_BUCKET: ${S3_BUCKET:-monbail-media}
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-simulator}
+      PAYMENT_SIMULATOR_DELAY_MS: ${PAYMENT_SIMULATOR_DELAY_MS:-4000}
+      # Séquestre : fenêtre de rétractation du locataire (heures).
+      ESCROW_RETRACTATION_HOURS: ${ESCROW_RETRACTATION_HOURS:-24}
+      # Secret HMAC de vérification des webhooks de paiement (>=16 car.).
+      # En production : généré, fort, distinct par PSP, jamais commité.
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-dev_payment_webhook_secret_16plus}
+      PAYMENT_WEBHOOK_TOLERANCE_S: ${PAYMENT_WEBHOOK_TOLERANCE_S:-300}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       # Documentation OpenAPI : à passer à `false` en production.
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}

@@ -17,6 +17,9 @@ export const ESCROW_TRANSITIONS: Record<EscrowState, readonly EscrowState[]> = {
   [EscrowState.INITIEE]: [EscrowState.PAIEMENT_EN_ATTENTE, EscrowState.CLOTUREE],
   [EscrowState.PAIEMENT_EN_ATTENTE]: [
     EscrowState.FONDS_SECURISES,
+    // Paiement Mobile Money échoué : le séquestre revient à INITIEE, le locataire
+    // peut relancer un dépôt.
+    EscrowState.INITIEE,
     EscrowState.REMBOURSEMENT_LOCATAIRE,
     EscrowState.CLOTUREE,
   ],

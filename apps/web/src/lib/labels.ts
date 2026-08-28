@@ -3,11 +3,13 @@ import {
   PROPERTY_CATEGORY_LABEL,
   PROPERTY_TYPE_LABEL,
   TRANSACTION_TYPE_LABEL,
+  type EscrowState,
   type KycStatus,
   type ListingReportMotif,
   type ListingStatus,
   type ListingSummary,
   type OrganisationStatus,
+  type SaleEscrowState,
   type UserRole,
   type VerificationLevel,
 } from '@monbail/domain';
@@ -150,6 +152,77 @@ export function notificationTexte(
 export function formatXOF(amount: number): string {
   return `${amount.toLocaleString('fr-FR')} FCFA`;
 }
+
+export const ESCROW_STATE_LABEL: Record<EscrowState, string> = {
+  INITIEE: 'À financer',
+  PAIEMENT_EN_ATTENTE: 'Paiement en cours',
+  FONDS_SECURISES: 'Fonds sécurisés',
+  AVANCE_LIBEREE: 'Avance libérée au bailleur',
+  BAIL_ACTIF: 'Bail actif',
+  REMBOURSEMENT_LOCATAIRE: 'Remboursement en cours',
+  LITIGE: 'En litige',
+  CLOTUREE: 'Clôturé',
+};
+
+export const ESCROW_STATE_TONE: Record<
+  EscrowState,
+  'neutral' | 'success' | 'warning' | 'danger' | 'brand'
+> = {
+  INITIEE: 'neutral',
+  PAIEMENT_EN_ATTENTE: 'warning',
+  FONDS_SECURISES: 'brand',
+  AVANCE_LIBEREE: 'brand',
+  BAIL_ACTIF: 'success',
+  REMBOURSEMENT_LOCATAIRE: 'warning',
+  LITIGE: 'danger',
+  CLOTUREE: 'neutral',
+};
+
+export const SALE_ESCROW_STATE_LABEL: Record<SaleEscrowState, string> = {
+  INITIEE: 'À financer (arrhes)',
+  ARRHES_EN_ATTENTE: 'Paiement des arrhes en cours',
+  ARRHES_SECURISEES: 'Arrhes sécurisées',
+  COMPROMIS_SIGNE: 'Compromis signé',
+  ACTE_NOTARIE: 'Acte notarié constaté',
+  FONDS_LIBERES: 'Fonds libérés au vendeur',
+  ANNULEE_REMBOURSEMENT: 'Annulée — remboursement',
+  LITIGE: 'En litige',
+  CLOTUREE: 'Clôturé',
+};
+
+export const SALE_ESCROW_STATE_TONE: Record<
+  SaleEscrowState,
+  'neutral' | 'success' | 'warning' | 'danger' | 'brand'
+> = {
+  INITIEE: 'neutral',
+  ARRHES_EN_ATTENTE: 'warning',
+  ARRHES_SECURISEES: 'brand',
+  COMPROMIS_SIGNE: 'brand',
+  ACTE_NOTARIE: 'brand',
+  FONDS_LIBERES: 'success',
+  ANNULEE_REMBOURSEMENT: 'warning',
+  LITIGE: 'danger',
+  CLOTUREE: 'neutral',
+};
+
+export const PAYMENT_STATUS_LABEL: Record<string, string> = {
+  EN_ATTENTE: 'En attente',
+  CONFIRME: 'Confirmé',
+  ECHOUE: 'Échoué',
+  REMBOURSE: 'Remboursé',
+  ANNULE: 'Annulé',
+};
+
+export const PAYMENT_PURPOSE_LABEL: Record<string, string> = {
+  DEPOT_SEQUESTRE: 'Dépôt (avance + caution + frais)',
+  DEPOT_ARRHES: 'Dépôt des arrhes',
+  LIBERATION_BAILLEUR: 'Versement au bailleur',
+  LIBERATION_VENDEUR: 'Versement au vendeur',
+  REMBOURSEMENT: 'Remboursement',
+  RESTITUTION_CAUTION: 'Restitution de la caution',
+  LOYER_MENSUEL: 'Loyer mensuel',
+  DEBLOCAGE_CONTACT: 'Déblocage du contact',
+};
 
 /**
  * Montant affiché d'une annonce : loyer mensuel pour une location, prix pour une

@@ -8,6 +8,7 @@ const TABS = [
   { href: '/admin/kyc', label: 'Vérifications KYC' },
   { href: '/admin/agences', label: 'Agréments d’agences' },
   { href: '/admin/annonces', label: 'Modération des annonces' },
+  { href: '/admin/sequestres', label: 'Séquestres & litiges' },
 ];
 
 export function AdminNav() {

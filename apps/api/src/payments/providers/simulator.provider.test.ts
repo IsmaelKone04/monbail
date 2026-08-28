@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { signerWebhook } from './webhook-signature.js';
+import { SimulatorProvider } from './simulator.provider.js';
+
+describe('SimulatorProvider', () => {
+  const provider = new SimulatorProvider();
+
+  it('attribue une référence distincte encaissement / versement', async () => {
+    const encaissement = await provider.initiate({
+      amount: 1000,
+      currency: 'XOF',
+      operator: 'ORANGE',
+      phone: '+2250700000001',
+      reference: 'p1',
+      purpose: 'DEPOT_SEQUESTRE',
+    });
+    const versement = await provider.initiate({
+      amount: 1000,
+      currency: 'XOF',
+      operator: 'ORANGE',
+      phone: '+2250700000001',
+      reference: 'p2',
+      purpose: 'LIBERATION_BAILLEUR',
+      payout: true,
+    });
+    expect(encaissement.providerRef).toMatch(/^simi_/);
+    expect(versement.providerRef).toMatch(/^simo_/);
+  });
+
+  it('fait échouer un encaissement dont le numéro se termine par 0000', () => {
+    expect(SimulatorProvider.issue('+2250700000000', false)).toBe('failed');
+    expect(SimulatorProvider.issue('+2250700000001', false)).toBe('succeeded');
+  });
+
+  it('ne fait jamais échouer un versement', () => {
+    expect(SimulatorProvider.issue('+2250700000000', true)).toBe('succeeded');
+  });
+});
+
+describe('signerWebhook', () => {
+  it('produit une signature HMAC-SHA256 hex déterministe sur "timestamp.body"', () => {
+    const a = signerWebhook('secret_partage_1234', '1700000000', '{"a":1}');
+    const b = signerWebhook('secret_partage_1234', '1700000000', '{"a":1}');
+    expect(a).toBe(b);
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(signerWebhook('secret_partage_1234', '1700000001', '{"a":1}')).not.toBe(a);
+  });
+});

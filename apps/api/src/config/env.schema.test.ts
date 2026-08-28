@@ -6,6 +6,7 @@ const base = {
   JWT_ACCESS_SECRET: 'access_secret_min_16_chars',
   JWT_REFRESH_SECRET: 'refresh_secret_min_16_chars',
   HASH_PEPPER: 'pepper_min_16_characters',
+  PAYMENT_WEBHOOK_SECRET: 'webhook_secret_min_16_chars',
 };
 
 /** Environnement de production plausible et durci. */
@@ -16,6 +17,7 @@ const prodBase = {
   JWT_REFRESH_SECRET: 'b'.repeat(20) + 'REFRESH-9z8y7x6w5v4u3t2s',
   HASH_PEPPER: 'c'.repeat(20) + 'PEPPER-q1w2e3r4t5y6u7i8',
   S3_SECRET_KEY: 'minio-prod-9d8c7b6a5f4e3d2c',
+  PAYMENT_WEBHOOK_SECRET: 'd'.repeat(20) + 'WEBHOOK-k9j8h7g6f5d4s3a2',
   CORS_ORIGINS: 'https://monbail.ci',
 };
 
@@ -133,6 +135,12 @@ describe('assertProductionHardening', () => {
         DATABASE_URL: 'postgresql://monbail:monbail_dev_password@db:5432/monbail',
       }),
     ).toThrow(/développement/);
+  });
+
+  it('refuse un PAYMENT_WEBHOOK_SECRET encore au format du modèle', () => {
+    expect(() =>
+      validateEnv({ ...prodBase, PAYMENT_WEBHOOK_SECRET: 'change_me_payment_webhook_secret_xxxxx' }),
+    ).toThrow(/valeur par défaut/);
   });
 
   it('est appelable directement sur un objet Env déjà validé', () => {

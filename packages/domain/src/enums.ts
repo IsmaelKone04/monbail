@@ -212,8 +212,56 @@ export const PaymentPurpose = {
   LIBERATION_BAILLEUR: 'LIBERATION_BAILLEUR',
   REMBOURSEMENT: 'REMBOURSEMENT',
   RESTITUTION_CAUTION: 'RESTITUTION_CAUTION',
+  DEPOT_ARRHES: 'DEPOT_ARRHES',
+  LIBERATION_VENDEUR: 'LIBERATION_VENDEUR',
 } as const;
 export type PaymentPurpose = (typeof PaymentPurpose)[keyof typeof PaymentPurpose];
+
+/**
+ * Comptes du grand livre (`ledger_entry`). Chaque mouvement d'argent est une
+ * paire d'écritures équilibrées entre deux de ces comptes (double entrée).
+ *   - `PSP` : le prestataire Mobile Money (entrée/sortie du système) ;
+ *   - `SEQUESTRE` : les fonds détenus par monbail pour le compte des parties ;
+ *   - `LOCATAIRE` / `BAILLEUR` / `ACHETEUR` / `VENDEUR` : les parties ;
+ *   - `COMMISSION_MONBAIL` : le produit de monbail ;
+ *   - `FONDS_GARANTIE` : la réserve d'indemnisation des victimes de fraude.
+ */
+export const LedgerAccount = {
+  PSP: 'PSP',
+  SEQUESTRE: 'SEQUESTRE',
+  LOCATAIRE: 'LOCATAIRE',
+  BAILLEUR: 'BAILLEUR',
+  ACHETEUR: 'ACHETEUR',
+  VENDEUR: 'VENDEUR',
+  COMMISSION_MONBAIL: 'COMMISSION_MONBAIL',
+  FONDS_GARANTIE: 'FONDS_GARANTIE',
+} as const;
+export type LedgerAccount = (typeof LedgerAccount)[keyof typeof LedgerAccount];
+
+export const LedgerDirection = {
+  DEBIT: 'DEBIT',
+  CREDIT: 'CREDIT',
+} as const;
+export type LedgerDirection = (typeof LedgerDirection)[keyof typeof LedgerDirection];
+
+/**
+ * Machine à états du séquestre de **vente** — flux distinct de la location.
+ * Voir `sale-escrow-state-machine.ts`. Les arrhes sécurisent l'engagement ;
+ * la libération des fonds au vendeur est adossée à la signature de l'acte
+ * notarié, constatée par un administrateur.
+ */
+export const SaleEscrowState = {
+  INITIEE: 'INITIEE',
+  ARRHES_EN_ATTENTE: 'ARRHES_EN_ATTENTE',
+  ARRHES_SECURISEES: 'ARRHES_SECURISEES',
+  COMPROMIS_SIGNE: 'COMPROMIS_SIGNE',
+  ACTE_NOTARIE: 'ACTE_NOTARIE',
+  FONDS_LIBERES: 'FONDS_LIBERES',
+  ANNULEE_REMBOURSEMENT: 'ANNULEE_REMBOURSEMENT',
+  LITIGE: 'LITIGE',
+  CLOTUREE: 'CLOTUREE',
+} as const;
+export type SaleEscrowState = (typeof SaleEscrowState)[keyof typeof SaleEscrowState];
 
 export const MobileMoneyOperator = {
   ORANGE: 'ORANGE',

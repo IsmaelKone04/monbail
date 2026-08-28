@@ -2,7 +2,8 @@
 
 > Ce document décrit le modèle de menace, les contrôles en place, la checklist de
 > mise en production et la procédure d'incident. Il est tenu à jour à chaque
-> jalon qui touche à la sécurité. État : **jalon M5 livré** (durcissement).
+> jalon qui touche à la sécurité. État : **jalon M6 livré** (séquestre + flux
+> d'argent : grand livre, machine à états verrouillée, webhooks signés).
 
 ---
 
@@ -22,14 +23,14 @@ ressources d'autrui, manipulation de la machine à états), initié.
 
 ## 2. Modèle de menace (STRIDE, résumé)
 
-| Catégorie                  | Menace concrète                                                  | Contrôle                                                                                                                                                                |
-| -------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **S**poofing               | Vol de session, usurpation                                       | JWT access court + refresh opaque haché à rotation ; refresh en cookie `httpOnly` côté web ; JWT revérifié en base à chaque requête (`isSuspended`)                     |
-| **T**ampering              | Falsification de montant, de transition de séquestre, de webhook | Montants recalculés serveur (M6) ; machine à états serveur + transaction verrouillée (M6) ; `WebhookVerifier` HMAC constant-time                                        |
-| **R**epudiation            | « Je n'ai pas fait cette action »                                | `AuditService` — journal immuable des actions sensibles (auth, KYC, agrément, séquestre) ; `requestId` sur chaque erreur                                                |
-| **I**nfo. disclosure       | Fuite de CNI, de numéros, de traces internes                     | Stockage objet privé + URL signées courtes ; schéma `analytics` sans PII ; filtre d'exception global (aucune stack / message Prisma en réponse) ; Swagger coupé en prod |
-| **D**enial of service      | Bruteforce, flood, gros corps de requête                         | `@nestjs/throttler` (Redis) global + strict sur `/auth/*` ; verrou de compte progressif ; corps limité à 100 ko ; timeout de requête 30 s                               |
-| **E**levation of privilege | Locataire → admin, accès ressource d'autrui (IDOR)               | `RolesGuard` global ; `KycVerifiedGuard` ; `assertOwnedKey` sur le stockage ; contrôles de propriété par ressource                                                      |
+| Catégorie                  | Menace concrète                                                  | Contrôle                                                                                                                                                                           |
+| -------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **S**poofing               | Vol de session, usurpation                                       | JWT access court + refresh opaque haché à rotation ; refresh en cookie `httpOnly` côté web ; JWT revérifié en base à chaque requête (`isSuspended`)                                |
+| **T**ampering              | Falsification de montant, de transition de séquestre, de webhook | Montants recalculés serveur (tolérance 0) ; machine à états serveur + `SELECT … FOR UPDATE` ; `WebhookVerifier` HMAC constant-time + fraîcheur ; grand livre append-only équilibré |
+| **R**epudiation            | « Je n'ai pas fait cette action »                                | `AuditService` — journal immuable des actions sensibles (auth, KYC, agrément, séquestre) ; `requestId` sur chaque erreur                                                           |
+| **I**nfo. disclosure       | Fuite de CNI, de numéros, de traces internes                     | Stockage objet privé + URL signées courtes ; schéma `analytics` sans PII ; filtre d'exception global (aucune stack / message Prisma en réponse) ; Swagger coupé en prod            |
+| **D**enial of service      | Bruteforce, flood, gros corps de requête                         | `@nestjs/throttler` (Redis) global + strict sur `/auth/*` ; verrou de compte progressif ; corps limité à 100 ko ; timeout de requête 30 s                                          |
+| **E**levation of privilege | Locataire → admin, accès ressource d'autrui (IDOR)               | `RolesGuard` global ; `KycVerifiedGuard` ; `assertOwnedKey` sur le stockage ; contrôles de propriété par ressource                                                                 |
 
 ## 3. Contrôles en place (M0 → M5)
 
@@ -108,13 +109,20 @@ ressources d'autrui, manipulation de la machine à états), initié.
   (pas de pnpm au runtime) ; `exec node` pour un arrêt propre sur SIGTERM.
 - Postgres / Redis / MinIO : ports liés à `127.0.0.1` uniquement.
 
-### Garde-fous du flux d'argent (primitives, M5 — câblage M6)
+### Flux d'argent (M6 — voir § 7 pour le détail)
 
 - `WebhookVerifier` : HMAC-SHA256 sur le **corps brut**, comparaison **à temps
-  constant**, fenêtre de fraîcheur optionnelle (anti-rejeu).
+  constant**, fenêtre de fraîcheur (anti-rejeu).
 - `IdempotencyService` (Redis) : exécution **unique par clé** d'une opération
-  sensible (initiation de paiement, traitement de webhook, libération de fonds) ;
-  verrou court `SET NX`, résultat mémorisé et rejoué, 409 si exécution concurrente.
+  sensible ; verrou court `SET NX`, résultat mémorisé et rejoué, 409 si course.
+- Grand livre `LedgerEntry` append-only en partie double, équilibre vérifié avant
+  écriture et par un contrôle d'intégrité.
+- Machine à états de séquestre (location + vente) : transitions serveur seules,
+  chacune sous `SELECT … FOR UPDATE`.
+- Montants recalculés serveur ; le webhook qui annonce un montant divergent met la
+  transaction en revue sans la faire avancer.
+- Route `/webhooks/paiement/:provider` publique : authentifiée uniquement par la
+  signature HMAC (ni JWT ni CSRF).
 
 ### Outillage
 
@@ -170,48 +178,78 @@ et suivi de la version de PostCSS d'ici le **2026-11-28**.
    sont concernées (obligations Côte d'Ivoire).
 7. **Post-mortem** écrit, ajout d'un test de non-régression.
 
-## 7. Spécification du flux d'argent sécurisé (à implémenter en M6)
+## 7. Flux d'argent sécurisé (livré en M6)
 
-Les primitives (`WebhookVerifier`, `IdempotencyService`) sont livrées en M5. M6
-ajoute :
+Les primitives (`WebhookVerifier`, `IdempotencyService`) ont été livrées en M5.
+M6 a ajouté le module `payments/` (séquestre location + vente, grand livre,
+prestataire simulé).
 
-### 7.1 Grand livre `ledger_entry` (append-only, double entrée)
+### 7.1 Grand livre `LedgerEntry` (append-only, double entrée)
 
-- Colonnes : `id`, `transactionId`, `account` (enum : `SEQUESTRE`, `BAILLEUR`,
-  `LOCATAIRE`, `COMMISSION_MONBAIL`, `FONDS_GARANTIE`, `PSP`), `direction`
-  (`DEBIT` / `CREDIT`), `amountXof` (`Int`, jamais de flottant), `currency`,
-  `idempotencyKey` (unique), `createdAt`, `metadata`.
-- **Aucun `UPDATE`, aucun `DELETE`.** Une correction = une écriture inverse.
-- Invariant : pour toute `transactionId`, `Σ DEBIT = Σ CREDIT`. Vérifié par un
-  job quotidien ; tout écart ⇒ alerte + gel de la transaction.
+- Colonnes : `id`, `escrowId` / `saleEscrowId`, `account` (enum : `PSP`,
+  `SEQUESTRE`, `LOCATAIRE`, `BAILLEUR`, `ACHETEUR`, `VENDEUR`,
+  `COMMISSION_MONBAIL`, `FONDS_GARANTIE`), `direction` (`DEBIT` / `CREDIT`),
+  `amountXof` (`Int`, jamais de flottant), `currency`, `reference`,
+  `idempotencyKey` (clé du lot), `metadata`, `createdAt`.
+- **Aucun `UPDATE`, aucun `DELETE`** (`LedgerService` n'expose que `postEntries`).
+  Une correction = une écriture inverse.
+- `assertLivreEquilibre` (dans `@monbail/domain`) refuse tout lot dont Σ DEBIT ≠
+  Σ CREDIT, tout montant ≤ 0 ou fractionnaire, tout lot < 2 écritures — **avant**
+  insertion, dans la transaction qui porte la transition.
+- Invariant vérifié par `GET /admin/escrow/integrite` et un cron quotidien : pour
+  toute transaction, `Σ DEBIT = Σ CREDIT` ; tout écart ⇒ anomalie à geler.
 
-### 7.2 Événements PSP `payment_event`
+### 7.2 Événements PSP `PaymentEvent`
 
 - `providerEventId` **unique** (déduplication persistante), `provider`,
-  `rawPayload`, `signatureValid`, `receivedAt`, `processedAt`, `outcome`.
-- Tout webhook : signature vérifiée (`WebhookVerifier`, `toleranceSeconds > 0`)
-  **avant** tout traitement ; `providerEventId` déjà vu ⇒ 200 sans effet.
+  `eventType`, `rawPayload`, `signatureValid`, `receivedAt`, `processedAt`,
+  `outcome` (`APPLIQUE` / `IGNORE_DOUBLON` / `SIGNATURE_INVALIDE` /
+  `SANS_CORRESPONDANCE` / `MONTANT_INCOHERENT` / …).
+- `PaymentWebhookService.ingest` impose l'ordre : (1) signature HMAC-SHA256 sur le
+  **corps brut** + fraîcheur (`PAYMENT_WEBHOOK_TOLERANCE_S`, anti-rejeu) ; (2)
+  déduplication sur `providerEventId` ; (3) exécution unique (`IdempotencyService`)
+  du traitement ; (4) journalisation systématique. Aucune transition avant (1).
+- Un événement à signature invalide est tracé sous une clé distincte
+  (`rejet:<id>:<ts>`) pour ne pas « réserver » l'identifiant d'un événement
+  légitime.
 
 ### 7.3 Machine à états transactionnelle
 
-- Réutilise `ESCROW_TRANSITIONS` (déjà dans `@monbail/domain`).
+- Location : `ESCROW_TRANSITIONS` ; vente : `SALE_ESCROW_TRANSITIONS` (flux
+  distinct) — les deux dans `@monbail/domain`.
 - Toute transition s'exécute dans `prisma.$transaction` avec
-  `SELECT ... FOR UPDATE` sur la ligne séquestre (pas de double-libération sous
-  course).
-- Transitions déclenchées **uniquement** côté serveur (webhook vérifié, cron de
-  settlement, décision admin) — jamais par un champ du corps client.
+  `SELECT … FOR UPDATE` sur la ligne séquestre (`lockRow`) : pas de
+  double-libération / double-remboursement sous course.
+- Transitions déclenchées **uniquement** côté serveur : webhook vérifié, cron de
+  règlement (`escrow-settlement`), décision admin (arbitrage, acte notarié),
+  action d'une partie authentifiée (confirmation d'entrée). Jamais par un champ
+  du corps client.
 
 ### 7.4 Intégrité des montants
 
 - Le montant d'un paiement est **recalculé serveur** depuis l'annonce + les frais
-  (`ESCROW_COMMISSION_RATE`, `ESCROW_SERVICE_FEE`, `CONTACT_UNLOCK_FEE`,
-  `GUARANTEE_FUND_RATE`) ; le montant rapporté par le PSP doit correspondre
-  exactement (tolérance 0), sinon la transaction part en revue.
-- Autorisations : seul le **payeur** initie ; la **libération** est système /
-  admin ; le **remboursement** ne va qu'au payeur d'origine.
+  (`ESCROW_COMMISSION_RATE`, `ESCROW_SERVICE_FEE`, `GUARANTEE_FUND_RATE`,
+  `SALE_ARRHES_RATE`, `SALE_ESCROW_COMMISSION_RATE`, `SALE_SERVICE_FEE`).
+- Le montant rapporté par le webhook doit correspondre **exactement** (tolérance 0) ; sinon `outcome=MONTANT_INCOHERENT`, le séquestre n'avance pas, alerte +
+  audit.
+- Autorisations : seul le **payeur** initie le dépôt ; la **libération** est
+  système / admin ; le **remboursement** ne va qu'au payeur d'origine (opérateur
+  - numéro repris du `Payment` de dépôt confirmé).
+- Le **fonds de garantie** est prélevé sur la commission monbail, il n'alourdit
+  pas le dépôt du locataire / de l'acheteur.
 
 ### 7.5 Vente (flux distinct)
 
 Le séquestre de **vente** (arrhes + acte notarié) n'est pas une variante de la
-location : montants libres, jalons liés à l'intervention du notaire, pas de
-caution récurrente. Machine à états dédiée en M6.
+location : montants **libres** (pas de plafond loi 2019-576), jalons liés à
+l'intervention du notaire (compromis, acte constaté par un administrateur), pas
+de caution récurrente. Modèles, service (`SaleEscrowService`), machine à états et
+écrans dédiés.
+
+### 7.6 Prestataire simulé
+
+`SimulatorProvider` + `SimulatorSweepService` : après `PAYMENT_SIMULATOR_DELAY_MS`,
+le simulateur **émet un vrai webhook signé** vers l'API (même code path qu'un PSP
+réel). Convention de test : un numéro payeur se terminant par `0000` fait échouer
+l'encaissement. `PAYMENT_WEBHOOK_SECRET` est soumis au garde-fou
+`assertProductionHardening` (≥ 32 car., non par défaut, en production).

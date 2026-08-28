@@ -9,6 +9,7 @@ import type {
   BarometreQuery,
   BudgetAssistantInput,
   BudgetAssistantResult,
+  EscrowDetail,
   KycDossier,
   Listing,
   ListingModerationRow,
@@ -17,6 +18,7 @@ import type {
   NotificationFeed,
   OrganisationSummary,
   OrganisationView,
+  SaleEscrowDetail,
   SavedSearchView,
   SearchListingsInput,
 } from '@monbail/domain';
@@ -106,6 +108,83 @@ export function useNotifications(): UseQueryResult<NotificationFeed> {
     refetchInterval: 60_000,
   });
 }
+
+export function useMyEscrows(): UseQueryResult<EscrowDetail[]> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['escrow', 'mine'],
+    queryFn: () => authFetch<EscrowDetail[]>('/escrow'),
+    enabled: status === 'authenticated',
+    refetchInterval: 8_000,
+  });
+}
+
+export function useEscrow(id: string): UseQueryResult<EscrowDetail> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['escrow', 'detail', id],
+    queryFn: () => authFetch<EscrowDetail>(`/escrow/${id}`),
+    enabled: status === 'authenticated' && Boolean(id),
+    refetchInterval: 5_000,
+  });
+}
+
+export function useMySaleEscrows(): UseQueryResult<SaleEscrowDetail[]> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['sale-escrow', 'mine'],
+    queryFn: () => authFetch<SaleEscrowDetail[]>('/sequestre-vente'),
+    enabled: status === 'authenticated',
+    refetchInterval: 8_000,
+  });
+}
+
+export function useSaleEscrow(id: string): UseQueryResult<SaleEscrowDetail> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['sale-escrow', 'detail', id],
+    queryFn: () => authFetch<SaleEscrowDetail>(`/sequestre-vente/${id}`),
+    enabled: status === 'authenticated' && Boolean(id),
+    refetchInterval: 5_000,
+  });
+}
+
+interface LedgerIntegrity {
+  equilibre: boolean;
+  anomalies: Array<{ escrowId: string | null; saleEscrowId: string | null; ecart: number }>;
+}
+
+export function useAdminEscrows(enabled: boolean): UseQueryResult<EscrowDetail[]> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'escrow', 'list'],
+    queryFn: () => authFetch<EscrowDetail[]>('/admin/escrow'),
+    enabled,
+    refetchInterval: 10_000,
+  });
+}
+
+export function useAdminSaleEscrows(enabled: boolean): UseQueryResult<SaleEscrowDetail[]> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'escrow', 'ventes'],
+    queryFn: () => authFetch<SaleEscrowDetail[]>('/admin/escrow/ventes'),
+    enabled,
+    refetchInterval: 10_000,
+  });
+}
+
+export function useLedgerIntegrity(enabled: boolean): UseQueryResult<LedgerIntegrity> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'escrow', 'integrite'],
+    queryFn: () => authFetch<LedgerIntegrity>('/admin/escrow/integrite'),
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
+export type { LedgerIntegrity };
 
 export function useAdminPendingListings(enabled: boolean): UseQueryResult<ListingModerationRow[]> {
   const { authFetch } = useSession();

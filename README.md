@@ -5,22 +5,26 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M5 — sécurité & durcissement livré**. Limitation de
-> débit (Redis) globale + stricte sur `/auth/*`, verrou anti-bruteforce par compte
-> et par IP, garde-fou de configuration en production, filtre d'exception global
-> (aucune fuite interne, `requestId`), **session web en cookie `httpOnly` + CSRF**,
-> `helmet`/HSTS/corps borné, conteneurs non-root (`no-new-privileges`, `cap_drop`),
-> CI de sécurité (Semgrep, `pnpm audit`, gitleaks, Trivy) et primitives du flux
-> d'argent (`WebhookVerifier`, `IdempotencyService`) prêtes pour M6. Détail :
-> [docs/SECURITE.md](docs/SECURITE.md). Rappel M4 : catalogue **location et vente**
-> (logements, cours communes, terrains, locaux commerciaux), **baromètre du marché**
-> (`/barometre`). Rappel M3 : assistant budget (± 10 %), recherches sauvegardées +
-> alertes, notifications. Rappel M2 : annonces (plafonds loi n°2019-576 pour le bail
-> d'habitation), rattachement souple, photos filigranées, modération. Socle M0/M1
-> (config, Prisma, Redis, auth/KYC, infra Docker) inchangé.
-> Écrans web : `/annonces` (onglets location/vente), `/barometre`, `/assistant-budget`,
-> `/compte/annonces*`, `/compte/recherches*`, `/notifications`.
-> Suite : M6 séquestre + simulateur Mobile Money. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> État d'avancement : **jalon M6 — séquestre + simulateur Mobile Money livré**.
+> **Grand livre append-only en partie double** (Σ débit = Σ crédit vérifié avant
+> écriture et par un contrôle d'intégrité), machine à états de séquestre verrouillée
+> (`SELECT … FOR UPDATE` — pas de double-libération), **webhooks de paiement signés
+> HMAC** sur corps brut + fraîcheur anti-rejeu + déduplication persistante, montants
+> recalculés serveur (tolérance 0). Séquestre de **location** (dépôt → fonds
+> sécurisés → confirmation d'entrée → avance libérée → bail actif ; remboursement si
+> non conforme ; litige → arbitrage admin) **et** de **vente** (arrhes → compromis →
+> acte notarié constaté par un admin → libération au vendeur), traités comme deux
+> flux distincts. Simulateur Mobile Money pleinement fonctionnel (émet un vrai
+> webhook signé, comme un PSP réel). Détail : [docs/SECURITE.md](docs/SECURITE.md) § 7.
+> Rappel M5 : limitation de débit Redis, verrou anti-bruteforce, garde-fou de
+> configuration, filtre d'exception global, session web en cookie `httpOnly` + CSRF,
+> conteneurs non-root, CI de sécurité. Rappel M4 : catalogue **location et vente**,
+> **baromètre du marché** (`/barometre`). Rappel M3 : assistant budget, recherches
+> sauvegardées + alertes, notifications. Rappel M2 : annonces, rattachement souple,
+> photos filigranées, modération. Socle M0/M1 inchangé.
+> Écrans web : `/annonces`, `/barometre`, `/assistant-budget`, `/compte/annonces*`,
+> `/compte/recherches*`, `/compte/sequestres*`, `/admin/sequestres`, `/notifications`.
+> Suite : M7 chat temps réel. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/SECURITE.md](docs/SECURITE.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
@@ -44,10 +48,10 @@ chaque utilisateur.
 
 Trois types de comptes (détail dans le [cahier des charges](docs/CAHIER-DES-CHARGES.md)) :
 
-| Compte | Rôle |
-|---|---|
-| **Locataire** | Recherche, assistant budget, chat sécurisé, paiement via séquestre, paiement du loyer, restitution de caution, monbail Score. |
-| **Propriétaire** (particulier) | Publication de ses biens (vérifiés), gestion locative simple, réception des fonds via séquestre. |
+| Compte                           | Rôle                                                                                                                                                                        |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Locataire**                    | Recherche, assistant budget, chat sécurisé, paiement via séquestre, paiement du loyer, restitution de caution, monbail Score.                                               |
+| **Propriétaire** (particulier)   | Publication de ses biens (vérifiés), gestion locative simple, réception des fonds via séquestre.                                                                            |
 | **Gestionnaire / Agence agréée** | Portefeuille multi-mandats, encaissement et reversement centralisés, comptabilité, multi-agents, API. Onboarding entreprise (RCCM + agrément Ministère de la Construction). |
 
 Marché initial : **Grand Abidjan**, logements résidentiels à louer.
@@ -55,7 +59,7 @@ Marché initial : **Grand Abidjan**, logements résidentiels à louer.
 ## Fonctionnalités cœur
 
 - **Authentification et KYC** — rôles Bailleur / Locataire / Gestionnaire / Admin ;
-  pièce d'identité + selfie *liveness* + preuve Mobile Money ; vérification de
+  pièce d'identité + selfie _liveness_ + preuve Mobile Money ; vérification de
   propriété graduée, avec option **visite terrain** par un agent assermenté.
 - **Séquestre anti-fraude** — machine à états : annonce → paiement en séquestre
   (Mobile Money) → confirmation d'entrée dans les lieux → libération de l'avance au
@@ -89,7 +93,7 @@ utilisateurs au numérique) et des contre-mesures traçables est dans
 - **Vérification de propriété graduée** — badges `Documents vérifiés`,
   `Propriété vérifiée sur place`, `Mandat agence vérifié` ; clé d'unicité d'un bien =
   point GPS + compteur CIE/SODECI (anti double location).
-- **Anti-photos volées** — hachage perceptuel + *reverse image search* + photos de
+- **Anti-photos volées** — hachage perceptuel + _reverse image search_ + photos de
   vérification prises via la caméra in-app + filigrane.
 - **Réseau d'agents vérificateurs salariés** — affectation aléatoire, double contrôle
   sur échantillon, séparation vérificateur/valideur (anti-corruption).
@@ -99,7 +103,7 @@ utilisateurs au numérique) et des contre-mesures traçables est dans
   2 mois de caution (loi n°2019-576).
 - **Fonds de garantie monbail** — rend crédibles les promesses de remboursement ;
   subrogation contre le fraudeur grâce au KYC fort.
-- **Recours internalisé** — arbitrage au barème, *blacklist*, dossier de preuve
+- **Recours internalisé** — arbitrage au barème, _blacklist_, dossier de preuve
   exportable, signalement aux opérateurs Mobile Money.
 
 ### Durcissement technique (M5)
@@ -117,6 +121,23 @@ utilisateurs au numérique) et des contre-mesures traçables est dans
 - **Chaîne de contrôle** — `pnpm security` (audit des dépendances de production
   filtré, Semgrep, gitleaks) + CI GitHub (mêmes contrôles + Trivy sur les images).
   SonarQube CE en profil optionnel (`docker compose -f docker-compose.security.yml up`).
+
+### Flux d'argent (M6)
+
+- **Grand livre en partie double** (`LedgerEntry`) — append-only (aucun `UPDATE`,
+  aucun `DELETE`), Σ débit = Σ crédit refusé avant écriture et surveillé par un
+  contrôle d'intégrité (`GET /admin/escrow/integrite` + cron).
+- **Machine à états de séquestre** — location et vente, transitions serveur
+  uniquement, chacune dans une transaction avec `SELECT … FOR UPDATE` : pas de
+  double-libération ni de double-remboursement sous course.
+- **Webhooks de paiement** — signature HMAC-SHA256 sur le corps brut + fenêtre de
+  fraîcheur (anti-rejeu) + déduplication persistante (`PaymentEvent.providerEventId`)
+  - exécution unique (`IdempotencyService`) ; route publique authentifiée par la
+    seule signature.
+- **Intégrité des montants** — recalculés serveur ; un webhook qui annonce un
+  montant divergent met la transaction en revue sans la faire avancer.
+- **Simulateur Mobile Money** pleinement fonctionnel : émet un vrai webhook signé,
+  même chemin de vérification qu'un PSP réel (CinetPay / Bizao : mêmes contrats).
 
 Modèle de menace, contrôles détaillés, **checklist de mise en production** et
 procédure d'incident : [docs/SECURITE.md](docs/SECURITE.md).
@@ -147,25 +168,25 @@ empiler des sources de valeur dont la sortie de plateforme fait perdre le béné
 
 ## Souveraineté des données & IA
 
-Dès le MVP, la base isole un schéma PostgreSQL **`analytics`** séparé, *append-only* et
+Dès le MVP, la base isole un schéma PostgreSQL **`analytics`** séparé, _append-only_ et
 **sans donnée personnelle** (identifiants hachés et salés), alimenté de façon
 asynchrone. Il constitue le socle d'un futur moteur de prix dynamique, d'appariement
 intelligent et d'anti-fraude prédictif — sans jamais exposer les données nominatives
 au pipeline d'entraînement. Détail :
 [docs/SOUVERAINETE-DONNEES.md](docs/SOUVERAINETE-DONNEES.md).
 
-## Stack technique *(validée — jalon M0)*
+## Stack technique _(validée — jalon M0)_
 
-| Couche | Choix | Justification courte |
-|---|---|---|
-| Backend | **NestJS** (Node.js / TypeScript) | WebSocket de première classe pour le chat + adapter Redis ; modules/DI/guards adaptés à une machine à états financière auditable ; langage unique avec le front. |
-| Base de données | **PostgreSQL** + **Redis** | Relationnel pour comptes/annonces/transactions/baromètre ; Redis pour sessions chat, présence, cache, files BullMQ. |
-| Web | **Next.js** (TypeScript) + Tailwind CSS | Responsive PC/smartphone, rendu serveur pour le référencement. |
-| Mobile natif | **React Native (Expo)** | Partage TS + validation + client d'API avec le web via monorepo ; caméra in-app, push, biométrie, hors-ligne. |
-| Monorepo | **pnpm workspaces + Turborepo** | `apps/` (api, web, mobile, admin) + `packages/` (domain, api-client, ui, config). |
-| Stockage images | **S3-compatible** (MinIO en local) | Filigrane + compression multi-résolutions via worker. |
-| Paiement | Interface `PrestatairePaiement` + **simulateur Mobile Money fonctionnel** | Connecteurs CinetPay / Bizao / opérateurs documentés et branchables sans toucher à la machine à états. |
-| Conteneurisation | **Docker** multi-étapes + `docker-compose` | PostgreSQL, Redis, MinIO, API, Web ; healthchecks DB ; cible de déploiement **VPS unique**. |
+| Couche           | Choix                                                                     | Justification courte                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Backend          | **NestJS** (Node.js / TypeScript)                                         | WebSocket de première classe pour le chat + adapter Redis ; modules/DI/guards adaptés à une machine à états financière auditable ; langage unique avec le front. |
+| Base de données  | **PostgreSQL** + **Redis**                                                | Relationnel pour comptes/annonces/transactions/baromètre ; Redis pour sessions chat, présence, cache, files BullMQ.                                              |
+| Web              | **Next.js** (TypeScript) + Tailwind CSS                                   | Responsive PC/smartphone, rendu serveur pour le référencement.                                                                                                   |
+| Mobile natif     | **React Native (Expo)**                                                   | Partage TS + validation + client d'API avec le web via monorepo ; caméra in-app, push, biométrie, hors-ligne.                                                    |
+| Monorepo         | **pnpm workspaces + Turborepo**                                           | `apps/` (api, web, mobile, admin) + `packages/` (domain, api-client, ui, config).                                                                                |
+| Stockage images  | **S3-compatible** (MinIO en local)                                        | Filigrane + compression multi-résolutions via worker.                                                                                                            |
+| Paiement         | Interface `PrestatairePaiement` + **simulateur Mobile Money fonctionnel** | Connecteurs CinetPay / Bizao / opérateurs documentés et branchables sans toucher à la machine à états.                                                           |
+| Conteneurisation | **Docker** multi-étapes + `docker-compose`                                | PostgreSQL, Redis, MinIO, API, Web ; healthchecks DB ; cible de déploiement **VPS unique**.                                                                      |
 
 ## Installation & lancement local
 
@@ -206,39 +227,45 @@ pnpm dev                                       # api + web en watch (Turborepo)
 
 ### Comptes de démonstration (après `db:seed`)
 
-| Rôle | Téléphone | Mot de passe | KYC |
-|---|---|---|---|
-| Admin | `+2250700000000` | `monbail123` | vérifié |
+| Rôle         | Téléphone        | Mot de passe | KYC     |
+| ------------ | ---------------- | ------------ | ------- |
+| Admin        | `+2250700000000` | `monbail123` | vérifié |
 | Propriétaire | `+2250101010101` | `monbail123` | vérifié |
-| Locataire | `+2250202020202` | `monbail123` | vérifié |
+| Locataire    | `+2250202020202` | `monbail123` | vérifié |
 
-Un nouveau compte créé via `/inscription` démarre au statut KYC *non vérifié* : le
-parcours `Mon compte › Vérifier mon identité` permet de le faire passer *en cours*,
+Un nouveau compte créé via `/inscription` démarre au statut KYC _non vérifié_ : le
+parcours `Mon compte › Vérifier mon identité` permet de le faire passer _en cours_,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés (M1 → M4)
+### Parcours & routes livrés (M1 → M6)
 
-| Domaine | API (`/api/…`) | Web |
-|---|---|---|
-| Auth | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `POST /auth/change-password`, `GET /auth/me`, `GET /auth/csrf` | `/inscription`, `/connexion`, `/compte/mot-de-passe` |
-| Profil | `GET /users/me`, `PATCH /users/me`, `GET /users/:id` | `/compte`, `/compte/profil` |
-| Uploads | `POST /uploads/sign` (URL signée MinIO, upload direct navigateur → stockage) | — |
-| KYC | `GET /kyc/me`, `POST /kyc/submit`, `GET /kyc/pending` *(admin)*, `GET /kyc/:userId` *(admin)*, `POST /kyc/decisions` *(admin)* | `/compte/verification`, `/admin/kyc` |
-| Agences | `POST /organisations/onboarding`, `GET /organisations/mine`, `GET /organisations/pending` *(admin)*, `POST /organisations/:id/decisions` *(admin)* | `/compte/agence`, `/admin/agences` |
-| Annonces (bailleur) | `POST /listings`, `PATCH /listings/:id`, `POST /listings/:id/resoumettre`, `POST /listings/:id/retirer`, `GET /listings/mine`, `GET /listings/mine/:id` | `/compte/annonces`, `/compte/annonces/nouvelle`, `/compte/annonces/:id/modifier` |
-| Annonces (public) | `GET /listings` (filtres `transactionType` / `categorie` / budget ± 10 % / `prixMin`-`prixMax`), `GET /listings/:id`, `POST /listings/:id/signalements` | `/annonces` (onglets location/vente), `/annonces/:id` |
-| Modération | `GET /admin/listings/pending`, `GET /admin/listings/:id`, `POST /admin/listings/:id/moderation` | `/admin/annonces` |
-| Assistant budget | `GET /recherche/assistant-budget` (exact + approchant ± 10 %), `GET /recherche/soutenabilite` (règle du tiers + colocation) | `/assistant-budget` |
-| Baromètre | `GET /barometre` (synthèse commune + détail type, location/vente), `POST /barometre/recalculer` *(admin)* | `/barometre` |
-| Recherches sauvegardées | `GET/POST/PATCH/DELETE /recherche/sauvegardees`, `GET /recherche/sauvegardees/:id/resultats`, `POST /recherche/alertes/executer` *(admin)* | `/compte/recherches`, `/compte/recherches/:id` |
-| Notifications | `GET /notifications`, `POST /notifications/:id/lu`, `POST /notifications/tout-lu` | `/notifications` |
+| Domaine                 | API (`/api/…`)                                                                                                                                                                                    | Web                                                                              |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Auth                    | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `POST /auth/change-password`, `GET /auth/me`, `GET /auth/csrf`                                                             | `/inscription`, `/connexion`, `/compte/mot-de-passe`                             |
+| Profil                  | `GET /users/me`, `PATCH /users/me`, `GET /users/:id`                                                                                                                                              | `/compte`, `/compte/profil`                                                      |
+| Uploads                 | `POST /uploads/sign` (URL signée MinIO, upload direct navigateur → stockage)                                                                                                                      | —                                                                                |
+| KYC                     | `GET /kyc/me`, `POST /kyc/submit`, `GET /kyc/pending` _(admin)_, `GET /kyc/:userId` _(admin)_, `POST /kyc/decisions` _(admin)_                                                                    | `/compte/verification`, `/admin/kyc`                                             |
+| Agences                 | `POST /organisations/onboarding`, `GET /organisations/mine`, `GET /organisations/pending` _(admin)_, `POST /organisations/:id/decisions` _(admin)_                                                | `/compte/agence`, `/admin/agences`                                               |
+| Annonces (bailleur)     | `POST /listings`, `PATCH /listings/:id`, `POST /listings/:id/resoumettre`, `POST /listings/:id/retirer`, `GET /listings/mine`, `GET /listings/mine/:id`                                           | `/compte/annonces`, `/compte/annonces/nouvelle`, `/compte/annonces/:id/modifier` |
+| Annonces (public)       | `GET /listings` (filtres `transactionType` / `categorie` / budget ± 10 % / `prixMin`-`prixMax`), `GET /listings/:id`, `POST /listings/:id/signalements`                                           | `/annonces` (onglets location/vente), `/annonces/:id`                            |
+| Modération              | `GET /admin/listings/pending`, `GET /admin/listings/:id`, `POST /admin/listings/:id/moderation`                                                                                                   | `/admin/annonces`                                                                |
+| Assistant budget        | `GET /recherche/assistant-budget` (exact + approchant ± 10 %), `GET /recherche/soutenabilite` (règle du tiers + colocation)                                                                       | `/assistant-budget`                                                              |
+| Baromètre               | `GET /barometre` (synthèse commune + détail type, location/vente), `POST /barometre/recalculer` _(admin)_                                                                                         | `/barometre`                                                                     |
+| Recherches sauvegardées | `GET/POST/PATCH/DELETE /recherche/sauvegardees`, `GET /recherche/sauvegardees/:id/resultats`, `POST /recherche/alertes/executer` _(admin)_                                                        | `/compte/recherches`, `/compte/recherches/:id`                                   |
+| Notifications           | `GET /notifications`, `POST /notifications/:id/lu`, `POST /notifications/tout-lu`                                                                                                                 | `/notifications`                                                                 |
+| Séquestre location      | `POST /escrow`, `GET /escrow`, `GET /escrow/:id`, `POST /escrow/financer`, `POST /escrow/confirmer-entree`, `POST /escrow/litige`                                                                 | `/compte/sequestres`, `/compte/sequestres/:id`                                   |
+| Séquestre vente         | `POST /sequestre-vente`, `GET /sequestre-vente`, `GET /sequestre-vente/:id`, `POST /sequestre-vente/arrhes`, `/compromis`, `/annuler`                                                             | `/compte/sequestres/vente/:id`                                                   |
+| Séquestre (admin)       | `GET /admin/escrow`, `GET /admin/escrow/ventes`, `GET /admin/escrow/integrite`, `POST /admin/escrow/arbitrer`, `POST /admin/escrow/ventes/acte-notarie`, `POST /admin/escrow/relancer-settlement` | `/admin/sequestres`                                                              |
+| Webhooks paiement       | `POST /webhooks/paiement/:provider` _(public — signature HMAC)_                                                                                                                                   | —                                                                                |
 
 Sécurité : mots de passe **argon2id**, refresh tokens opaques stockés hachés (SHA-256 +
 poivre) avec **rotation** et détection de réutilisation, IP/empreintes **pseudonymisées**
 avant journalisation, pièces KYC **et photos d'annonces originales** servies uniquement
 via URL signées à durée limitée (seule la version filigranée des photos est publique).
 Depuis M5 : session web en cookie `httpOnly` + CSRF, limitation de débit Redis, verrou
-anti-bruteforce, filtre d'exception étanche, conteneurs non-root. Voir
+anti-bruteforce, filtre d'exception étanche, conteneurs non-root. Depuis M6 : grand
+livre append-only équilibré, séquestre verrouillé (`SELECT … FOR UPDATE`), webhooks de
+paiement signés HMAC + anti-rejeu + déduplication, montants recalculés serveur. Voir
 [docs/SECURITE.md](docs/SECURITE.md).
 
 **Analyse de sécurité** : `pnpm security` enchaîne l'audit des dépendances de
@@ -255,7 +282,7 @@ mois) refusés à la publication **pour le bail d'habitation uniquement** — le
 commercial (magasin, local, entrepôt) a des montants libres, seulement déclarés.
 
 **Baromètre du marché** : à la publication d'une annonce, un `MarketSample` est
-enregistré (loyer *ou* prix, ramené au m²). Un `@Cron` quotidien agrège ces points en
+enregistré (loyer _ou_ prix, ramené au m²). Un `@Cron` quotidien agrège ces points en
 `BarometreAgregat` — médiane et moyenne par `(transaction, commune, catégorie, type)`
 au-delà de `BAROMETER_MIN_SAMPLE` observations. `GET /barometre` sert la synthèse ;
 l'agrégat se recalcule aussi à la volée s'il est vide.
