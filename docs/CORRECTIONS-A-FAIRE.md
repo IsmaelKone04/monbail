@@ -71,15 +71,19 @@ accepté comme angle mort — diminishing returns.
 
 - **Ajoutée le** : 2026-09-02
 - **Gravité** : basse (le modèle `Deposit` n'est pas encore câblé)
-- **Statut** : à faire (confirmée par l'audit M12 — seule divergence d'enum restante ;
-  toutes les autres — `EscrowState`, `SaleEscrowState`, `PaymentPurpose`,
-  `PaymentStatus`, `ListingStatus`, `ScoreEventReason`, `DisputeStatus` — sont alignées)
+- **Statut** : **corrigé** (commit `__C3__`)
 
-Le schéma Prisma définit `DepositState = DETENUE | RESTITUEE_LOCATAIRE |
+Le schéma Prisma définissait `DepositState = DETENUE | RESTITUEE_LOCATAIRE |
 VERSEE_PROPRIETAIRE | PARTAGEE | EN_LITIGE` ; `packages/domain/src/enums.ts`
-définit `CONSERVEE | EN_RESTITUTION | RESTITUEE | RETENUE_PARTIELLE | EN_LITIGE`.
-Aucun code ne consomme encore l'enum côté domaine, donc pas d'impact runtime,
-mais à réconcilier avant d'implémenter la restitution de caution (probable M9/M10).
+définissait `CONSERVEE | EN_RESTITUTION | RESTITUEE | RETENUE_PARTIELLE |
+EN_LITIGE`. Aucun code ne consommait l'enum côté domaine (aucun impact runtime).
+
+**Correctif appliqué.** L'enum domaine adopte les valeurs Prisma (plus
+descriptives, parallèles au vocabulaire d'arbitrage `LIBERER_BAILLEUR` /
+`REMBOURSER_LOCATAIRE` / `PARTAGE`). Ajout de `DEPOSIT_STATE_LABEL` dans
+`packages/domain/src/labels.ts` et d'un commentaire de traçabilité côté schéma
+Prisma. Pas de migration (colonne `Deposit.state` encore inutilisée, valeur par
+défaut `DETENUE` inchangée).
 
 ---
 
@@ -154,18 +158,22 @@ générés).
 
 - **Ajoutée le** : 2026-09-07 (audit M12)
 - **Gravité** : basse (maintenabilité)
-- **Statut** : à faire
+- **Statut** : **corrigé** (commit `__C3C6__`)
 
-`apps/web/src/lib/labels.ts` et `apps/mobile/src/lib/labels.ts` redéfinissent les
-mêmes cartes (`ESCROW_STATE_LABEL`, `ESCROW_STATE_TONE`, `SERVICE_*_LABEL`, …) et
-surtout la fonction `notificationTexte` (rendu des notifications in-app). Deux
-copies = dérive assurée dès qu'un `template` de notification évolue côté API.
+`apps/web/src/lib/labels.ts` et `apps/mobile/src/lib/labels.ts` redéfinissaient
+les mêmes cartes (`ESCROW_STATE_LABEL`, `SERVICE_*_LABEL`, …) et surtout la
+fonction `notificationTexte`. Web redéfinissait même des maps déjà exportées par
+le domaine (`BOOST_OFFER_LABEL`, `RECEIPT_TYPE_LABEL`, `SERVICE_*`).
 
-**Correctif envisagé** : extraire la partie **pure** (chaînes FR, `notificationTexte`,
-`montantAnnonce`, `formatXOF`/`formatDate`/`formatChatTime`) dans
-`@monbail/domain` (nouveau module `labels.fr.ts`). Les couleurs/tonalités
-restent propres à chaque client. Les `Record<Enum, string>` y gagnent aussi
-l'exhaustivité vérifiée au build.
+**Correctif appliqué.** Tout ce qui est **pur** vit désormais dans
+`packages/domain/src/labels.ts` (déjà « source unique de vocabulaire ») :
+~25 maps `Record<Enum, string>` (exhaustivité vérifiée au build), les formateurs
+`formatXOF` / `formatDate` / `formatChatTime` / `montantAnnonce`, et
+`notificationTexte`. `apps/web/src/lib/labels.ts` et
+`apps/mobile/src/lib/labels.ts` ne font plus que **ré-exporter** (avec leurs noms
+historiques) et définir les **tonalités de badges** (`*_TONE`), qui restent une
+décision de charte propre à chaque client. Aucun des ~45 fichiers web
+consommateurs n'a eu besoin d'être touché.
 
 ---
 

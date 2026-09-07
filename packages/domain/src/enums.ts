@@ -273,11 +273,18 @@ export const MobileMoneyOperator = {
 } as const;
 export type MobileMoneyOperator = (typeof MobileMoneyOperator)[keyof typeof MobileMoneyOperator];
 
+/**
+ * État de la caution une fois le bail actif. Aligné à l'octet près sur l'enum
+ * Prisma `DepositState` (correction C3) : la caution est **détenue** en
+ * séquestre, puis **restituée au locataire**, **versée au propriétaire**,
+ * **partagée** entre les deux (rétention partielle pour dégâts) ou gelée
+ * **en litige**.
+ */
 export const DepositState = {
-  CONSERVEE: 'CONSERVEE',
-  EN_RESTITUTION: 'EN_RESTITUTION',
-  RESTITUEE: 'RESTITUEE',
-  RETENUE_PARTIELLE: 'RETENUE_PARTIELLE',
+  DETENUE: 'DETENUE',
+  RESTITUEE_LOCATAIRE: 'RESTITUEE_LOCATAIRE',
+  VERSEE_PROPRIETAIRE: 'VERSEE_PROPRIETAIRE',
+  PARTAGEE: 'PARTAGEE',
   EN_LITIGE: 'EN_LITIGE',
 } as const;
 export type DepositState = (typeof DepositState)[keyof typeof DepositState];

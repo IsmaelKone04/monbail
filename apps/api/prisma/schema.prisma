@@ -269,6 +269,7 @@ enum SaleEscrowState {
   @@schema("public")
 }
 
+// Aligné à l'octet près sur `DepositState` de @monbail/domain (correction C3).
 enum DepositState {
   DETENUE
   RESTITUEE_LOCATAIRE
