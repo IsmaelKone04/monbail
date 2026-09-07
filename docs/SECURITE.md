@@ -2,12 +2,23 @@
 
 > Ce document décrit le modèle de menace, les contrôles en place, la checklist de
 > mise en production et la procédure d'incident. Il est tenu à jour à chaque
-> jalon qui touche à la sécurité. État : **jalon M11 livré** (place de marché de
-> services : capture d'intérêt sans aucun flux d'argent ni écriture au grand livre ;
-> dépôt réservé aux usagers non-admin — `NonAdminGuard`, cohérence C1 ; estimation
-> déterministe ; téléphone du prestataire révélé seulement après planification ;
-> note interne admin masquée côté usager — **pas de nouvelle surface d'attaque
-> financière**).
+> jalon qui touche à la sécurité. État : **jalon M12 livré** (application mobile
+> Expo). Points sécurité de l'app : l'access token JWT vit **en mémoire vive
+> uniquement**, jamais persisté ; le refresh token est rangé dans le **trousseau
+> chiffré de l'OS** (`expo-secure-store` → Keychain iOS / Keystore Android),
+> jamais dans `AsyncStorage`. Rotation du refresh token (détection de réutilisation
+> côté API depuis M1) réappliquée à chaque rafraîchissement. Les clients sans
+> cookie (mobile) passent le jeton dans le corps JSON et ne sont **pas** soumis au
+> contrôle anti-CSRF — comportement voulu depuis M5. Le handshake WebSocket `/chat`
+> reste bloqué tant que le JWT n'est pas vérifié. Aucune route API nouvelle,
+> **aucune surface d'attaque supplémentaire**. Nouvel avis transitif `image-size`
+> (chaîne d'outils Expo, strictement _build-time_) couvert par
+> `security/audit-allowlist.json` (justification datée). Audit global de fin de
+> parcours réalisé (voir `docs/CORRECTIONS-A-FAIRE.md`).
+> M11 : place de marché de services — capture d'intérêt sans aucun flux d'argent ;
+> dépôt réservé aux usagers non-admin (`NonAdminGuard`, cohérence C1) ; téléphone
+> du prestataire révélé seulement après planification ; note interne admin masquée
+> côté usager.
 > M10 : prix suggéré — endpoint réservé bailleur/gestion/admin, déterministe, non
 > bloquant.
 > M9 : monétisation — encaissements au grand livre, reçus immuables (§ 10).

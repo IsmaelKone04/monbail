@@ -1037,3 +1037,94 @@ M10 20 au vert.
 
 **Prochaine étape** : jalon M12 — client mobile natif (Expo) + documentation
 finale, puis **audit global** du projet (`docs/CORRECTIONS-A-FAIRE.md`).
+
+---
+
+## 2026-09-07 — Jalon M12 : application mobile (Expo) + audit global
+
+**Contexte** : dernier jalon de construction. Le produit est complet côté web ;
+il manquait le client mobile — or l'essentiel du trafic ivoirien est sur
+smartphone. M12 livre l'app **et** clôt le parcours par un audit de tout le
+projet.
+
+**Livré — `apps/mobile` (nouveau paquet du workspace)** :
+
+- **Stack** : Expo SDK 54 (React Native 0.81, React 19.1, nouvelle
+  architecture), **expo-router 6** (routes typées), `@tanstack/react-query 5`
+  (identique au web), `socket.io-client` pour le namespace `/chat`,
+  **expo-secure-store** pour le refresh token. `@monbail/domain` consommé en
+  workspace (enums, schémas Zod, `estimerService` & co. partagés à l'octet
+  près ; les formulaires connexion/inscription valident côté client avec
+  `loginSchema` / `registerSchema`).
+- **Session mobile** : pas de cookie `httpOnly` — l'access token vit en mémoire,
+  le refresh token dans le trousseau chiffré de l'OS. L'API acceptait déjà
+  (depuis M5) le refresh token dans le corps JSON et n'impose pas de contrôle
+  anti-CSRF aux clients sans cookie ; rotation du refresh token réécrite
+  systématiquement dans le trousseau.
+- **Écrans** (cœur locataire / acheteur) : Rechercher (budget + commune +
+  résultats), détail d'annonce → **Réserver** (`POST /escrow`) / **Contacter le
+  bailleur** (`POST /chat/conversations`), Mes séquestres → détail (financer via
+  Mobile Money, confirmer l'entrée, ouvrir un litige), Messagerie (fil temps
+  réel, envoi, accusés de lecture), Alertes (fil in-app + tout marquer lu),
+  Compte (profil, monbail Score, déconnexion). Les parcours lourds (KYC, dépôt
+  d'annonce, reçus, services) restent sur le web, vers lequel l'app renvoie.
+- **Monorepo** : `metro.config.js` réglé pour pnpm (watchFolders + nodeModulesPaths,
+  conforme au guide Expo). `pnpm.overrides` force un `@types/react` unique
+  (`19.2.18`) pour tout le workspace — sinon web (19.2.x) et Expo (~19.1.x)
+  entrent en conflit et `tsc` du web casse (`TS2742`). `expo.install.exclude`
+  pour `@types/react`, `@types/react-dom`, `typescript` (voir C8).
+
+**Vérification mobile** : `tsc --noEmit` **vert**, `eslint` **vert**,
+**`expo-doctor` 18/18**, **`npx expo export --platform android` réussit**
+(bundle Hermes 3,58 Mo) — la résolution de `@monbail/domain` par Metro et la
+compilation de tous les écrans sont donc prouvées. L'app n'a pas été lancée sur
+simulateur/appareil dans cet environnement (ni émulateur ni Expo Go
+disponibles) : à faire côté Ismaël via `pnpm --filter @monbail/mobile start`.
+
+**Audit global** (résultats détaillés dans `docs/CORRECTIONS-A-FAIRE.md`) :
+
+- Machines à états séquestre (location + vente) : verrouillage `FOR UPDATE` et
+  recalcul serveur des montants intacts ; `NonAdminGuard` couvre bien les routes
+  ajoutées après C1 (M9, M11).
+- Code : zéro `TODO`/placeholder oublié, zéro `any`/`@ts-ignore`,
+  `eslint-disable` tous justifiés. `typecheck` / `lint` / `test` au vert sur les
+  quatre paquets.
+- Enums Prisma ↔ domaine : **seule `C3` (`DepositState`) diverge encore** ;
+  toutes les autres (états séquestre, `PaymentPurpose`, `ListingStatus`,
+  `ScoreEventReason`…) sont alignées.
+- Nouveaux constats : **C5** (`<img>` non optimisé côté web — perf mobile),
+  **C6** (libellés FR + `notificationTexte` dupliqués web/mobile → extraire dans
+  le domaine), **C7** (pas de suite E2E versionnée — la non-régression n'est pas
+  rejouable par la CI), **C8** (versions `@types/react` / `typescript` figées
+  hors des attentes d'Expo, délibéré, à revoir à la prochaine montée).
+- Sécurité : M11 puis M12 n'ajoutent pas de surface financière. Nouvel avis
+  transitif `image-size` (chaîne d'outils Expo, strictement build-time) ajouté à
+  `security/audit-allowlist.json` avec justification datée ; `pnpm security:audit`
+  repasse au vert (7 avis couverts).
+
+**Tests** : 153 domaine + 90 api (inchangés — M12 n'ajoute pas de logique
+métier ; l'app mobile réutilise `@monbail/domain`). CI (`pnpm lint/typecheck/test`
+via Turbo) couvre désormais `apps/mobile` automatiquement.
+
+**Docker non reconstruit** : aucune modification du code exécuté par l'API ou le
+front web (l'`@types/react` override et l'allowlist n'affectent que l'outillage
+de build/typage). Les images `monbail-api` / `monbail-web` de M11 restent
+valides.
+
+**Décisions** :
+
+- **Expo managé, pas de bare workflow.** Pour un MVP mobile, éviter d'entretenir
+  du natif ; les mises à jour OTA restent possibles.
+- **Un seul thème clair.** Le mode sombre système est peu utilisé sur la cible ;
+  un thème unique supprime une classe de bugs de contraste.
+- **L'app cible d'abord le locataire / acheteur.** Les écrans propriétaire /
+  agence / admin ne sont pas repris — le web les couvre déjà et bien.
+- **Quasi-temps-réel par polling + WebSocket pour le chat uniquement.** Pas de
+  notifications push natives dans ce jalon (`expo-notifications` plus tard).
+
+**État du projet** : les douze jalons de construction (M0 → M12) sont livrés.
+Le socle est là — web complet, API durcie, séquestre + grand livre, chat,
+confiance, monétisation, prix suggéré, place de marché de services, app mobile.
+Restent : traiter le registre `docs/CORRECTIONS-A-FAIRE.md` (C3, C5–C8), le
+paiement Mobile Money réel (aujourd'hui simulateur), et les évolutions § 18–21
+du cahier des charges.

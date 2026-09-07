@@ -71,7 +71,9 @@ accepté comme angle mort — diminishing returns.
 
 - **Ajoutée le** : 2026-09-02
 - **Gravité** : basse (le modèle `Deposit` n'est pas encore câblé)
-- **Statut** : à faire
+- **Statut** : à faire (confirmée par l'audit M12 — seule divergence d'enum restante ;
+  toutes les autres — `EscrowState`, `SaleEscrowState`, `PaymentPurpose`,
+  `PaymentStatus`, `ListingStatus`, `ScoreEventReason`, `DisputeStatus` — sont alignées)
 
 Le schéma Prisma définit `DepositState = DETENUE | RESTITUEE_LOCATAIRE |
 VERSEE_PROPRIETAIRE | PARTAGEE | EN_LITIGE` ; `packages/domain/src/enums.ts`
@@ -99,18 +101,105 @@ existe déjà. Une refonte complète en `upsert` reste souhaitable.
 
 - **Ajoutée le** : 2026-09-01
 - **Quand** : à l'issue du jalon **M12**, avant livraison finale.
-- **Statut** : planifié
+- **Statut** : **réalisé** (jalon M12, 2026-09-07)
 
-Passe complète sur tout le projet :
+Passe effectuée sur tout le projet. Résultats :
 
-- **Bugs** — parcours fonctionnels de bout en bout, cas limites, conditions de
-  course, cohérence des machines à états.
-- **Incohérences UI/UX** — libellés, tonalités de badges, états vides, messages
-  d'erreur, responsive mobile, navigation, doublons de composants.
-- **Incohérences code** — conventions de nommage, duplication, `TODO` oubliés,
-  types `any`, imports morts, divergences schéma Prisma ↔ `@monbail/domain`,
-  routes non testées.
-- **Sécurité** — reprise de `docs/SECURITE.md` § checklist de mise en production.
-- **Docs** — `README`, `RAPPORT`, `CAHIER-DES-CHARGES`, `SECURITE` à jour.
+- **Bugs / machines à états** — aucun défaut bloquant relevé. Les transitions
+  séquestre (location + vente) restent verrouillées par `SELECT … FOR UPDATE` ;
+  les montants sont recalculés serveur (tolérance 0). Les gardes de séparation
+  des pouvoirs (`NonAdminGuard`, correction C1) couvrent bien séquestre, vente,
+  chat **et** les routes M9/M11 ajoutées ensuite.
+- **Code** — pas de `TODO`/`FIXME`/placeholder oublié dans `src/` (les seuls
+  « placeholder » sont la détection de secrets faibles). Aucun `: any`,
+  `as any`, `@ts-ignore` ni `@ts-nocheck`. `eslint-disable` limité à des cas
+  justifiés (`<img>` Next, regex volontairement non linéaires du masquage
+  anti-fuite). `pnpm -r typecheck` / `lint` / `test` au vert (domaine + api +
+  web + mobile). Divergences d'enums Prisma ↔ `@monbail/domain` : **seule C3
+  subsiste** (voir ci-dessus).
+- **UI/UX** — libellés et tonalités de badges cohérents entre écrans ; états
+  vides et messages d'erreur présents partout. **Constat C5** ci-dessous
+  (`<img>` non optimisé).
+- **Sécurité** — checklist `docs/SECURITE.md` inchangée ; M11 puis M12
+  n'ajoutent pas de surface financière. Nouvel avis `image-size` (chaîne
+  d'outils Expo, build-time) traité dans `security/audit-allowlist.json`.
+- **Docs** — `README`, `RAPPORT`, `CAHIER-DES-CHARGES`, `SECURITE` mis à jour
+  pour M12.
 
-Chaque constat vient s'ajouter à ce fichier avec un identifiant `C…`.
+Constats ouverts par l'audit : **C5, C6, C7, C8** ci-dessous. C3 reste à traiter.
+
+---
+
+## C5 — Le web sert des `<img>` bruts au lieu de `next/image`
+
+- **Ajoutée le** : 2026-09-07 (audit M12)
+- **Gravité** : basse-moyenne (perf / coût data sur mobile ivoirien)
+- **Statut** : à faire
+
+`apps/web/src/components/listing-card.tsx`, `app/annonces/[id]/page.tsx` et
+`app/admin/annonces/page.tsx` utilisent `<img>` (3 occurrences, `eslint-disable
+@next/next/no-img-element`). Aucune optimisation Next : pas de redimensionnement,
+pas de `srcset`, pas de lazy-loading natif réglé. Sur les connexions mobiles
+ivoiriennes (cible première du produit), les photos d'annonces filigranées
+partent en pleine résolution.
+
+**Correctif envisagé** : `next/image` avec `remotePatterns` sur le domaine S3/MinIO
+public, ou un composant `<Photo>` maison avec paramètres de redimensionnement
+côté stockage. Vérifier l'impact sur le worker de filigrane (formats/tailles
+générés).
+
+---
+
+## C6 — Libellés FR et `notificationTexte` dupliqués web ↔ mobile
+
+- **Ajoutée le** : 2026-09-07 (audit M12)
+- **Gravité** : basse (maintenabilité)
+- **Statut** : à faire
+
+`apps/web/src/lib/labels.ts` et `apps/mobile/src/lib/labels.ts` redéfinissent les
+mêmes cartes (`ESCROW_STATE_LABEL`, `ESCROW_STATE_TONE`, `SERVICE_*_LABEL`, …) et
+surtout la fonction `notificationTexte` (rendu des notifications in-app). Deux
+copies = dérive assurée dès qu'un `template` de notification évolue côté API.
+
+**Correctif envisagé** : extraire la partie **pure** (chaînes FR, `notificationTexte`,
+`montantAnnonce`, `formatXOF`/`formatDate`/`formatChatTime`) dans
+`@monbail/domain` (nouveau module `labels.fr.ts`). Les couleurs/tonalités
+restent propres à chaque client. Les `Record<Enum, string>` y gagnent aussi
+l'exhaustivité vérifiée au build.
+
+---
+
+## C7 — Pas de suite end-to-end versionnée
+
+- **Ajoutée le** : 2026-09-07 (audit M12)
+- **Gravité** : moyenne (non-régression non reproductible)
+- **Statut** : à faire
+
+Chaque jalon a été validé par un script E2E `curl`/`docker compose` (M6 → M11),
+mais ces scripts vivent hors dépôt et sont jetés à la fin du jalon. La CI ne
+lance que `pnpm test` (unitaire) + audit + SAST + build d'images. Conséquence :
+personne d'autre (ni la CI) ne peut rejouer la non-régression inter-jalons, et
+rien ne garantit que les parcours M1–M4, non re-testés depuis, tiennent encore.
+
+**Correctif envisagé** : `tests/e2e/` versionné (un fichier par domaine, en
+`vitest` + `supertest` contre l'app Nest, ou en shell contre le compose), + job
+CI `e2e` avec services Postgres/Redis. Récupérer et committer les scripts des
+jalons passés comme point de départ.
+
+---
+
+## C8 — `@types/react` et `typescript` figés hors des attentes d'Expo SDK 54
+
+- **Ajoutée le** : 2026-09-07 (audit M12)
+- **Gravité** : basse
+- **Statut** : accepté temporairement (revoir à la prochaine montée de version)
+
+L'ajout d'`apps/mobile` a fait cohabiter deux `@types/react` (web `19.2.x`,
+Expo `~19.1.10`). Résolu par un `pnpm.overrides` forçant `@types/react@19.2.18`
+et `@types/react-dom@19.2.5` pour tout le workspace ; `typescript` reste à
+`5.6.3` (Expo attend `~5.9.2`). `apps/mobile/package.json` porte un
+`expo.install.exclude` pour ces trois paquets afin qu'`expo install --check` ne
+les signale plus. `expo-doctor` : 18/18. `tsc` mobile : vert.
+
+**À faire** : lors de la prochaine montée de version (Expo SDK ou TypeScript du
+monorepo), réaligner les trois versions et retirer l'`exclude` si possible.

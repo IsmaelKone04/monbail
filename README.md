@@ -5,18 +5,27 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M11 — place de marché de services livrée** (étape 1 :
-> capture d'intérêt). monbail propose le **déménagement** de vos biens et le
-> **ménage** de votre nouvelle demeure auprès de **prestataires référencés**.
-> Estimation **100 % déterministe** (barème fixe : gabarit du logement × distance /
-> options, arrondi à 5 000, fourchette ± 20 %) via `POST /services/estimation`
-> (public). `POST /services/demandes` fige l'estimation et confie la demande à
-> l'équipe monbail, qui la qualifie, envoie un **devis ferme**, affecte un
-> prestataire et planifie l'intervention ; l'usager note la prestation (1–5),
-> moyenne agrégée par prestataire. **Aucun flux d'argent** à ce stade : le paiement
-> par la plateforme et la mise en concurrence des prestataires viendront en phase 2.
-> Écrans `/services`, `/services/demande`, `/compte/services`, `/admin/services` +
-> relance depuis le séquestre. Flag `SERVICE_MARKETPLACE_ENABLED`.
+> État d'avancement : **jalon M12 — application mobile livrée** (`apps/mobile`,
+> Expo SDK 54 / React Native 0.81 / expo-router 6). L'app couvre le cœur du
+> parcours locataire / acheteur : **recherche avec assistant budget**, détail
+> d'annonce → **réserver** (séquestre) / **contacter le bailleur**, **suivi des
+> séquestres** (financer Mobile Money, confirmer l'entrée, ouvrir un litige),
+> **messagerie temps réel** (WebSocket `/chat`), **fil d'alertes**, **compte**.
+> Session par refresh token dans le trousseau chiffré de l'OS (`expo-secure-store`) ;
+> `@monbail/domain` (enums, schémas Zod, barèmes) partagé avec l'API et le web.
+> Les parcours lourds (dépôt KYC, création d'annonce, reçus, services) restent sur
+> le web, vers lequel l'app renvoie. Bundle Metro vérifié, `expo-doctor` 18/18.
+> Lancer : `pnpm --filter @monbail/mobile start`. Voir
+> [apps/mobile/README.md](apps/mobile/README.md).
+> M12 clôt aussi le parcours par un **audit global** → constats C5–C8 dans
+> [docs/CORRECTIONS-A-FAIRE.md](docs/CORRECTIONS-A-FAIRE.md).
+> Rappel M11 — place de marché de services (étape 1 : capture d'intérêt).
+> Déménagement + ménage auprès de **prestataires référencés** ; estimation
+> **100 % déterministe** (`POST /services/estimation`, public) ; `POST
+> /services/demandes` fige l'estimation, l'équipe qualifie / devise / planifie ;
+> avis usager (1–5) agrégé par prestataire. **Aucun flux d'argent**. Écrans
+> `/services`, `/services/demande`, `/compte/services`, `/admin/services`. Flag
+> `SERVICE_MARKETPLACE_ENABLED`.
 > Rappel M10 — prix suggéré (baromètre v2) : au dépôt d'une annonce, un **loyer /
 > prix conseillé déterministe** (sans IA) — médiane pondérée du prix au m² observé
 > (**quartier exact** si l'échantillon suffit, sinon commune + type de bien) × la
@@ -56,7 +65,12 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > `/compte/score`, `/compte/recus*`, `/admin` (tableau de bord), `/admin/sequestres`,
 > `/admin/support`, `/admin/services`, `/admin/pack-vente`, `/admin/tarifs`,
 > `/admin/recus`, `/notifications`.
-> Suite : M12 client mobile natif (Expo) + docs finales, puis audit global.
+> Application mobile : `apps/mobile` (Expo). Écrans : Rechercher, détail
+> d'annonce, Mes séquestres + détail, Messagerie + fil, Alertes, Compte,
+> connexion / inscription.
+> Suite : traiter `docs/CORRECTIONS-A-FAIRE.md` (C3, C5–C8), brancher le paiement
+> Mobile Money réel (aujourd'hui simulateur), évolutions § 18–21 du cahier des
+> charges.
 > Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/SECURITE.md](docs/SECURITE.md),
@@ -313,6 +327,20 @@ pnpm --filter @monbail/api db:seed
 pnpm dev                                       # api + web en watch (Turborepo)
 ```
 
+### Application mobile (Expo)
+
+L'app mobile n'est pas conteneurisée : le serveur de développement Expo tourne
+sur le poste. API + base doivent être lancées à part (voir ci-dessus).
+
+```bash
+pnpm --filter @monbail/mobile start   # QR code → Expo Go ; touche « a » pour Android
+```
+
+Sur un appareil réel ou un émulateur Android, renseigner l'URL de l'API
+joignable depuis l'appareil : `apps/mobile/.env` → `EXPO_PUBLIC_API_URL=http://<IP-LAN>:3001/api`
+(par défaut, l'app tente de la déduire de l'hôte Metro). Détails :
+[apps/mobile/README.md](apps/mobile/README.md).
+
 ### Comptes de démonstration (après `db:seed`)
 
 | Rôle         | Téléphone        | Mot de passe | KYC     |
@@ -325,7 +353,13 @@ Un nouveau compte créé via `/inscription` démarre au statut KYC _non vérifi�
 parcours `Mon compte › Vérifier mon identité` permet de le faire passer _en cours_,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés (M1 → M11)
+### Parcours & routes livrés (M1 → M12)
+
+Le client **mobile** (`apps/mobile`, M12) consomme les mêmes routes API. Il
+couvre : Auth, Annonces (public), Assistant budget, Séquestre location,
+Messagerie (+ WebSocket), Notifications, Profil — écrans `Rechercher`,
+`annonce/:id`, `Séquestres` + `sequestre/:id`, `Messages` + `conversation/:id`,
+`Alertes`, `Compte`, `connexion` / `inscription`.
 
 | Domaine                 | API (`/api/…`)                                                                                                                                                                                    | Web                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |

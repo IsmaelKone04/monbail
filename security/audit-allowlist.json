@@ -36,6 +36,20 @@
       "reason": "Traversée de chemin via auto-chargement de source-map au build. Même analyse : build-time, CSS interne uniquement.",
       "remediation": "Suivi de la version de PostCSS embarquée par Next.",
       "reviewBy": "2026-11-28"
+    },
+    {
+      "ghsa": "GHSA-w3rx-r6r6-pgpr",
+      "module": "image-size",
+      "reason": "Boucle infinie sur un fichier ICNS forgé. Introduit par la chaîne d'outils Expo (@expo/image-utils) de l'app mobile (M12) : utilisé uniquement au build local pour lire les dimensions des icônes/splash. Ni l'API ni le front web ne dépendent d'image-size ; aucun octet fourni par un utilisateur ne l'atteint. Correctif amont indisponible (corrigé par : <0.0.0).",
+      "remediation": "Suivi des versions d'image-size embarquées par Expo SDK ; retrait dès qu'un correctif est publié.",
+      "reviewBy": "2026-11-28"
+    },
+    {
+      "ghsa": "GHSA-5p2g-fcmc-qvqq",
+      "module": "image-size",
+      "reason": "Boucles infinies sur des fichiers JXL/HEIF forgés. Même chaîne (@expo/image-utils, build mobile local) et même analyse que GHSA-w3rx-r6r6-pgpr : build-time uniquement, hors périmètre exécuté. Correctif amont indisponible.",
+      "remediation": "Suivi des versions d'image-size embarquées par Expo SDK ; retrait dès qu'un correctif est publié.",
+      "reviewBy": "2026-11-28"
     }
   ]
 }
