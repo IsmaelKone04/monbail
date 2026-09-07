@@ -13,6 +13,12 @@ const nextConfig = {
   ...(standalone ? { output: 'standalone', outputFileTracingRoot: repoRoot } : {}),
   reactStrictMode: true,
   transpilePackages: ['@monbail/domain'],
+  images: {
+    // Le stockage objet ne redimensionne pas ; on sert l'original via un loader
+    // maison plutôt que l'optimiseur `/_next/image`. Voir src/lib/image-loader.ts.
+    loader: 'custom',
+    loaderFile: './src/lib/image-loader.ts',
+  },
 };
 
 export default nextConfig;

@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 import type { ListingSummary } from '@monbail/domain';
 import { Badge } from '@/components/ui';
@@ -16,12 +17,12 @@ export function ListingCard({ listing }: { listing: ListingSummary }) {
     >
       <div className="relative aspect-[4/3] bg-slate-100">
         {listing.photoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
+          <Image
             src={listing.photoUrl}
             alt={listing.titre}
-            className="h-full w-full object-cover"
-            loading="lazy"
+            fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 320px"
+            className="object-cover"
           />
         ) : (
           <div className="flex h-full items-center justify-center text-xs text-slate-400">

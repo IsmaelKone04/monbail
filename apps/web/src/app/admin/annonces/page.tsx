@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ListingModerationView } from '@monbail/domain';
@@ -100,8 +101,14 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
         <div className="mt-2 flex flex-wrap gap-2">
           {data.photosOriginales.map((p) => (
             <a key={p.id} href={p.viewUrl} target="_blank" rel="noreferrer" className="block">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.viewUrl} alt="" className="h-24 w-32 rounded border object-cover" />
+              <Image
+                src={p.viewUrl}
+                alt=""
+                width={128}
+                height={96}
+                sizes="128px"
+                className="h-24 w-32 rounded border object-cover"
+              />
             </a>
           ))}
         </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
@@ -35,9 +36,15 @@ function Gallery({ photos }: { photos: { id: string; url: string | null }[] }) {
   }
   return (
     <div>
-      <div className="overflow-hidden rounded-xl bg-slate-100">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={ready[active]?.url ?? ''} alt="" className="aspect-video w-full object-cover" />
+      <div className="relative aspect-video overflow-hidden rounded-xl bg-slate-100">
+        <Image
+          src={ready[active]?.url ?? ''}
+          alt=""
+          fill
+          priority
+          sizes="(max-width: 1024px) 100vw, 640px"
+          className="object-cover"
+        />
       </div>
       {ready.length > 1 && (
         <div className="mt-2 flex gap-2 overflow-x-auto">
@@ -46,12 +53,11 @@ function Gallery({ photos }: { photos: { id: string; url: string | null }[] }) {
               key={p.id}
               type="button"
               onClick={() => setActive(i)}
-              className={`h-16 w-24 flex-shrink-0 overflow-hidden rounded border-2 ${
+              className={`relative h-16 w-24 flex-shrink-0 overflow-hidden rounded border-2 ${
                 i === active ? 'border-brand' : 'border-transparent'
               }`}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.url ?? ''} alt="" className="h-full w-full object-cover" />
+              <Image src={p.url ?? ''} alt="" fill sizes="96px" className="object-cover" />
             </button>
           ))}
         </div>

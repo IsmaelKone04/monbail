@@ -71,7 +71,7 @@ accepté comme angle mort — diminishing returns.
 
 - **Ajoutée le** : 2026-09-02
 - **Gravité** : basse (le modèle `Deposit` n'est pas encore câblé)
-- **Statut** : **corrigé** (commit `__C3__`)
+- **Statut** : **corrigé** (commit `dc2e94c`)
 
 Le schéma Prisma définissait `DepositState = DETENUE | RESTITUEE_LOCATAIRE |
 VERSEE_PROPRIETAIRE | PARTAGEE | EN_LITIGE` ; `packages/domain/src/enums.ts`
@@ -138,19 +138,26 @@ Constats ouverts par l'audit : **C5, C6, C7, C8** ci-dessous. C3 reste à traite
 
 - **Ajoutée le** : 2026-09-07 (audit M12)
 - **Gravité** : basse-moyenne (perf / coût data sur mobile ivoirien)
-- **Statut** : à faire
+- **Statut** : **corrigé partiellement** (commit `__C5__`)
 
 `apps/web/src/components/listing-card.tsx`, `app/annonces/[id]/page.tsx` et
-`app/admin/annonces/page.tsx` utilisent `<img>` (3 occurrences, `eslint-disable
-@next/next/no-img-element`). Aucune optimisation Next : pas de redimensionnement,
-pas de `srcset`, pas de lazy-loading natif réglé. Sur les connexions mobiles
-ivoiriennes (cible première du produit), les photos d'annonces filigranées
-partent en pleine résolution.
+`app/admin/annonces/page.tsx` utilisaient `<img>` (3 occurrences). Aucune
+dimension explicite (décalage de mise en page), pas de `decoding="async"`, pas
+d'indice de priorité.
 
-**Correctif envisagé** : `next/image` avec `remotePatterns` sur le domaine S3/MinIO
-public, ou un composant `<Photo>` maison avec paramètres de redimensionnement
-côté stockage. Vérifier l'impact sur le worker de filigrane (formats/tailles
-générés).
+**Correctif appliqué.** Les trois passent à `next/image`. Un **loader maison**
+(`apps/web/src/lib/image-loader.ts`, câblé dans `next.config.mjs`) renvoie l'URL
+du stockage telle quelle : on ne passe pas par l'optimiseur `/_next/image` (qui,
+en conteneur, ne sait pas joindre l'hôte public MinIO/S3 — l'URL rendue est
+publique, le serveur Next est isolé). Bénéfice immédiat : dimensions explicites
+(zéro CLS), `loading="lazy"` par défaut, `decoding="async"`, `priority` sur la
+photo principale du détail.
+
+**Reste (donc « partiellement »)** : le **redimensionnement** proprement dit.
+MinIO ne redimensionne pas à la volée ; il faudra soit que le worker de
+filigrane (M2) génère des variantes de taille (thumb / medium / full) et que le
+loader choisisse la bonne, soit un service de redimensionnement en amont. Le
+point d'entrée unique (`image-loader.ts`) est prêt pour ça.
 
 ---
 
@@ -158,7 +165,7 @@ générés).
 
 - **Ajoutée le** : 2026-09-07 (audit M12)
 - **Gravité** : basse (maintenabilité)
-- **Statut** : **corrigé** (commit `__C3C6__`)
+- **Statut** : **corrigé** (commit `dc2e94c`)
 
 `apps/web/src/lib/labels.ts` et `apps/mobile/src/lib/labels.ts` redéfinissaient
 les mêmes cartes (`ESCROW_STATE_LABEL`, `SERVICE_*_LABEL`, …) et surtout la
