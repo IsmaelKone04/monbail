@@ -133,6 +133,11 @@ export const envSchema = z.object({
   SMS_PROVIDER: z.enum(['console', 'twilio', 'orange']).default('console'),
   FRAUD_REVIEW_THRESHOLD: z.coerce.number().int().default(70),
   BAROMETER_MIN_SAMPLE: z.coerce.number().int().positive().default(5),
+  // Suggestion déterministe de loyer / prix au dépôt d'annonce (M10). Désactivable.
+  PRICE_SUGGESTION_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
   // Recalcul quotidien de l'agrégat du baromètre (cron à 3 h). Désactivable en test.
   BAROMETER_REFRESH_ENABLED: z
     .enum(['true', 'false'])

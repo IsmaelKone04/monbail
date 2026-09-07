@@ -2,10 +2,12 @@
 
 > Ce document décrit le modèle de menace, les contrôles en place, la checklist de
 > mise en production et la procédure d'incident. Il est tenu à jour à chaque
-> jalon qui touche à la sécurité. État : **jalon M9 livré** (monétisation :
-> encaissements au grand livre, reçus immuables ; voir § 10). M8 : séparation
-> des pouvoirs, monbail Score, médiation (§ 9). M7 : chat temps réel — auth
-> WebSocket, anti-fuite (§ 8). M6 : séquestre + flux d'argent (§ 7).
+> jalon qui touche à la sécurité. État : **jalon M10 livré** (prix suggéré :
+> endpoint réservé aux rôles bailleur/gestion/admin, suggestion déterministe et
+> non bloquante — pas de surface d'attaque nouvelle sur les flux d'argent).
+> M9 : monétisation — encaissements au grand livre, reçus immuables (§ 10).
+> M8 : séparation des pouvoirs, monbail Score, médiation (§ 9). M7 : chat temps
+> réel — auth WebSocket, anti-fuite (§ 8). M6 : séquestre + flux d'argent (§ 7).
 
 ---
 

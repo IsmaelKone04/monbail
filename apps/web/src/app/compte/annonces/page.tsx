@@ -12,6 +12,7 @@ import {
   LISTING_STATUS_LABEL,
   LISTING_STATUS_TONE,
   TRANSACTION_TYPE_LABEL,
+  formatXOF,
   montantAnnonce,
 } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
@@ -59,6 +60,15 @@ function Row({ listing }: { listing: MyListing }) {
 
       {listing.motifModeration && (
         <Alert tone="warning">Modération : {listing.motifModeration}</Alert>
+      )}
+      {listing.prixSuggereEcart != null && Math.abs(listing.prixSuggereEcart) >= 10 && (
+        <p className="text-xs text-slate-500">
+          À la publication, votre {listing.transactionType === 'VENTE' ? 'prix' : 'loyer'} était{' '}
+          {listing.prixSuggereEcart > 0 ? '+' : ''}
+          {listing.prixSuggereEcart} % vs l’estimation monbail
+          {listing.prixSuggere != null && ` (${montantAnnonce(listing)} vs ~${formatXOF(listing.prixSuggere)})`}
+          .
+        </p>
       )}
       {photosPending > 0 && (
         <p className="text-xs text-slate-500">{photosPending} photo(s) en cours de filigranage.</p>

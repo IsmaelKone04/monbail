@@ -10,6 +10,7 @@ import {
   updateListingSchema,
   type MyListing,
 } from '@monbail/domain';
+import { PrixSuggere } from '@/components/prix-suggere';
 import { RequireAuth } from '@/components/require-auth';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
 import { formatXOF } from '@/lib/labels';
@@ -152,6 +153,22 @@ function ModifierInner() {
           <Field label="Repères">
             <Input value={form.reperes} onChange={(e) => upd('reperes', e.target.value)} />
           </Field>
+        </Card>
+
+        <Card className="space-y-3">
+          <PrixSuggere
+            transactionType={listing.transactionType}
+            type={listing.type}
+            commune={listing.commune}
+            quartier={listing.quartier}
+            surfaceM2={listing.surfaceM2}
+            montantSaisi={
+              isLocation ? Number(form.loyerMensuel) || 0 : Number(form.prixVente) || 0
+            }
+            onUse={(montant) =>
+              upd(isLocation ? 'loyerMensuel' : 'prixVente', String(montant))
+            }
+          />
         </Card>
 
         {isLocation ? (

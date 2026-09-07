@@ -5,7 +5,15 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M9 — monétisation livré**. **Publier une annonce et
+> État d'avancement : **jalon M10 — prix suggéré (baromètre v2) livré**. Au dépôt
+> d'une annonce, monbail propose un **loyer / prix conseillé déterministe** (sans
+> IA) : médiane pondérée du prix au m² observé (**quartier exact** si l'échantillon
+> suffit, sinon commune + type de bien), × la surface, arrondie ; fourchette
+> ± 15 % et positionnement en direct du prix saisi. Indicatif, **jamais bloquant**.
+> `GET /barometre/prix-suggere` (bailleur / gestion / admin). L'écart entre
+> l'estimation et le montant demandé est figé sur l'annonce (`prixSuggere`,
+> `prixSuggereEcart`) pour préparer le moteur de prix du § 18.
+> Rappel M9 : **jalon monétisation**. **Publier une annonce et
 > chercher restent gratuits** ; monbail se rémunère sur le séquestre (commission
 > désormais **visible** sur `/tarifs`) et sur des **options facultatives** : **boosts
 > d'annonce** (3 offres, paiement Mobile Money, remontée en tête de recherche +
@@ -38,7 +46,7 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > `/compte/recus*`, `/admin` (tableau de bord), `/admin/sequestres`,
 > `/admin/support`, `/admin/pack-vente`, `/admin/tarifs`, `/admin/recus`,
 > `/notifications`.
-> Suite : M10 prix suggéré (baromètre v2). Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> Suite : M11 place de marché de services (déménagement, ménage). Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/SECURITE.md](docs/SECURITE.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
@@ -88,6 +96,9 @@ Marché initial : **Grand Abidjan**, logements résidentiels à louer.
   loyer soutenable calculé à partir du revenu, suggestion de colocation.
 - **Baromètre du marché** — loyer et prix de vente au m² (médian / moyen) par commune
   et type de bien, agrégat recalculé chaque nuit.
+- **Prix suggéré** — au dépôt d'une annonce, un loyer / prix conseillé **déterministe**
+  tiré du baromètre (quartier exact si l'échantillon suffit), avec fourchette et
+  positionnement du prix saisi. Indicatif, jamais bloquant.
 - **Chat sécurisé** — messagerie temps réel (WebSocket), numéros personnels masqués,
   détection des tentatives de contournement, alertes anti-arnaque contextuelles.
 
@@ -299,7 +310,7 @@ Un nouveau compte créé via `/inscription` démarre au statut KYC _non vérifi�
 parcours `Mon compte › Vérifier mon identité` permet de le faire passer _en cours_,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés (M1 → M9)
+### Parcours & routes livrés (M1 → M10)
 
 | Domaine                 | API (`/api/…`)                                                                                                                                                                                    | Web                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -313,6 +324,7 @@ puis l'admin le valide depuis `Administration › Vérifications KYC`.
 | Modération              | `GET /admin/listings/pending`, `GET /admin/listings/:id`, `POST /admin/listings/:id/moderation`                                                                                                   | `/admin/annonces`                                                                |
 | Assistant budget        | `GET /recherche/assistant-budget` (exact + approchant ± 10 %), `GET /recherche/soutenabilite` (règle du tiers + colocation)                                                                       | `/assistant-budget`                                                              |
 | Baromètre               | `GET /barometre` (synthèse commune + détail type, location/vente), `POST /barometre/recalculer` _(admin)_                                                                                         | `/barometre`                                                                     |
+| Prix suggéré (M10)      | `GET /barometre/prix-suggere` (loyer/prix conseillé déterministe : quartier → commune+type → catégorie → commune) _(bailleur/gestion/admin)_                                                       | panneau « prix du marché » dans `/compte/annonces/nouvelle` et `…/:id/modifier`  |
 | Recherches sauvegardées | `GET/POST/PATCH/DELETE /recherche/sauvegardees`, `GET /recherche/sauvegardees/:id/resultats`, `POST /recherche/alertes/executer` _(admin)_                                                        | `/compte/recherches`, `/compte/recherches/:id`                                   |
 | Notifications           | `GET /notifications`, `POST /notifications/:id/lu`, `POST /notifications/tout-lu`                                                                                                                 | `/notifications`                                                                 |
 | Séquestre location      | `POST /escrow`, `GET /escrow`, `GET /escrow/:id`, `POST /escrow/financer`, `POST /escrow/confirmer-entree`, `POST /escrow/litige`                                                                 | `/compte/sequestres`, `/compte/sequestres/:id`                                   |

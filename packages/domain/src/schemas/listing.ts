@@ -313,6 +313,13 @@ export const myListingSchema = listingSchema.extend({
   referenceFonciere: z.string().nullable(),
   motifModeration: z.string().nullable(),
   modifiable: z.boolean(),
+  /**
+   * Prix suggéré par le baromètre au moment du dépôt (FCFA) — `null` si aucune
+   * estimation n'était disponible. `prixSuggereEcart` = écart en % du montant
+   * demandé par rapport à cette estimation.
+   */
+  prixSuggere: z.number().int().nullable(),
+  prixSuggereEcart: z.number().nullable(),
 });
 export type MyListing = z.infer<typeof myListingSchema>;
 

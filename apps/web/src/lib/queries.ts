@@ -28,6 +28,8 @@ import type {
   SavedSearchView,
   ScoreDetailView,
   SearchListingsInput,
+  SuggestionPrixQuery,
+  SuggestionPrixResponse,
   SupportTicketListItem,
   SupportTicketView,
   Transparence,
@@ -102,6 +104,20 @@ export function useBarometre(params: Partial<BarometreQuery>): UseQueryResult<Ba
   return useQuery({
     queryKey: ['barometre', params],
     queryFn: () => apiGet<Barometre>(`/barometre${queryString(params)}`),
+  });
+}
+
+export function useSuggestionPrix(
+  params: Partial<SuggestionPrixQuery>,
+  enabled: boolean,
+): UseQueryResult<SuggestionPrixResponse> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['barometre', 'prix-suggere', params],
+    queryFn: () =>
+      authFetch<SuggestionPrixResponse>(`/barometre/prix-suggere${queryString(params)}`),
+    enabled,
+    staleTime: 5 * 60_000,
   });
 }
 

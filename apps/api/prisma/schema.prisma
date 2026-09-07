@@ -655,6 +655,11 @@ model Listing {
   // Mise en avant payante active : date de fin. Null = pas de boost en cours.
   boostedUntil DateTime?
 
+  // Prix suggéré par le baromètre au dépôt de l'annonce (M10). Figé à la création
+  // pour historiser l'écart entre l'estimation et le montant réellement demandé.
+  prixSuggere      Int?
+  prixSuggereEcart Float?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

@@ -20,6 +20,7 @@ import {
   categorieDeType,
   haversineMeters,
   plafondsLegauxApplicables,
+  positionnerPrix,
   verifierAvanceCaution,
   type CreateListingInput,
   type Listing,
@@ -34,6 +35,7 @@ import {
 } from '@monbail/domain';
 import type { Listing as PrismaListing, ListingPhoto, Prisma } from '@prisma/client';
 import { AnalyticsService } from '../analytics/analytics.service.js';
+import { PrixSuggereService } from '../barometre/prix-suggere.service.js';
 import { AuditService } from '../common/audit/audit.service.js';
 import { HashingService } from '../common/crypto/hashing.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -65,6 +67,7 @@ export class ListingsService {
     private readonly users: UsersService,
     private readonly photoQueue: PhotoQueue,
     private readonly analytics: AnalyticsService,
+    private readonly prixSuggere: PrixSuggereService,
   ) {}
 
   // ── Création / gestion par le propriétaire ─────────────────────────────────
@@ -96,11 +99,16 @@ export class ListingsService {
 
     const organisationId = await this.resolveAgreedOrganisation(userId);
 
+    const montantDemande = isLocation ? input.loyerMensuel : input.prixVente;
+    const { prixSuggere, prixSuggereEcart } = await this.capterPrixSuggere(input, montantDemande);
+
     const listing = await this.prisma.$transaction(async (tx) => {
       const created = await tx.listing.create({
         data: {
           ownerId: userId,
           organisationId,
+          prixSuggere,
+          prixSuggereEcart,
           titre: input.titre,
           description: input.description,
           transactionType: input.transactionType,
@@ -675,6 +683,35 @@ export class ListingsService {
     return listing;
   }
 
+  /**
+   * Calcule le prix suggéré par le baromètre au moment du dépôt et l'écart (%) du
+   * montant demandé par le bailleur. Best-effort : ne bloque jamais la création
+   * d'annonce si le baromètre est indisponible.
+   */
+  private async capterPrixSuggere(
+    input: CreateListingInput,
+    montantDemande: number | undefined,
+  ): Promise<{ prixSuggere: number | null; prixSuggereEcart: number | null }> {
+    try {
+      const res = await this.prixSuggere.suggerer({
+        transactionType: input.transactionType,
+        type: input.type,
+        commune: input.commune,
+        quartier: input.quartier,
+        surfaceM2: input.surfaceM2,
+      });
+      if (!res.disponible || !res.suggestion) return { prixSuggere: null, prixSuggereEcart: null };
+      const ecart =
+        montantDemande && montantDemande > 0
+          ? positionnerPrix(montantDemande, res.suggestion).ecartPct
+          : null;
+      return { prixSuggere: res.suggestion.montantSuggere, prixSuggereEcart: ecart };
+    } catch (e) {
+      this.logger.warn(`Prix suggéré non calculé : ${(e as Error).message}`);
+      return { prixSuggere: null, prixSuggereEcart: null };
+    }
+  }
+
   private async resolveAgreedOrganisation(userId: string): Promise<string | null> {
     const membership = await this.prisma.organisationMember.findFirst({
       where: { userId, organisation: { status: 'AGREEE' } },
@@ -875,6 +912,8 @@ export class ListingsService {
       referenceFonciere: l.referenceFonciere,
       motifModeration: l.moderationMotif,
       modifiable: EDITABLE.includes(l.status as ListingStatus),
+      prixSuggere: l.prixSuggere,
+      prixSuggereEcart: l.prixSuggereEcart,
     };
   }
 }

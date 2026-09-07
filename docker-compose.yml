@@ -128,6 +128,8 @@ services:
       BOOST_URGENT_30J_PRICE: ${BOOST_URGENT_30J_PRICE:-12000}
       SALE_PACK_PRICE: ${SALE_PACK_PRICE:-75000}
       TVA_RATE: ${TVA_RATE:-0}
+      # Prix suggéré (M10)
+      PRICE_SUGGESTION_ENABLED: ${PRICE_SUGGESTION_ENABLED:-true}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       # Documentation OpenAPI : à passer à `false` en production.
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}

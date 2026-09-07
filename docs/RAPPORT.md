@@ -901,3 +901,63 @@ après un parcours complet, expiration du boost (drapeau `enAvant` retombe).
 
 **Prochaine étape** : jalon M10 — prix suggéré (baromètre v2, suggestion
 déterministe de loyer/prix au dépôt d'annonce, sans ML).
+
+---
+
+## 2026-09-04 — Jalon M10 : prix suggéré (baromètre v2)
+
+Suggestion **déterministe** de loyer (location) ou de prix (vente) au moment du
+dépôt d'une annonce, à partir des données du baromètre. Aucun apprentissage
+automatique : c'est une médiane pondérée du prix au m² observé, multipliée par la
+surface et arrondie à un palier commercial. Préfigure le *Dynamic Pricing Engine*
+du § 18 du cahier des charges, qui remplacera cette heuristique par un modèle une
+fois le volume suffisant.
+
+- **Domaine** (`prix-suggere.ts`) — fonctions pures : `medianePonderee`,
+  `arrondiCommercial` (paliers 5 k / 25 k / 100 k / 1 M / 5 M selon la magnitude),
+  `construireSuggestion` (choix de la base la plus précise : quartier → commune+type
+  → commune+catégorie → commune, sinon `null`), `positionnerPrix` (verdict
+  `SOUS_MARCHE` / `COHERENT` / `AU_DESSUS` / `TRES_AU_DESSUS` d'après la fourchette
+  ± 15 %). Libellés co-localisés.
+- **API** — `PrixSuggereService` (module baromètre) : affine au **quartier exact**
+  quand `MarketSample` y compte au moins `BAROMETER_MIN_SAMPLE` points (médiane
+  calculée à la volée), sinon consomme `BarometreAgregat` de la commune. Endpoint
+  `GET /barometre/prix-suggere` réservé aux rôles bailleur / gestionnaire / admin ;
+  réponse `{ disponible, motif, seuilEchantillon, suggestion }` — `disponible:false`
+  n'est **pas une erreur** (échantillon insuffisant). Flag `PRICE_SUGGESTION_ENABLED`.
+- **Capture à la création** — `Listing.prixSuggere` et `Listing.prixSuggereEcart`
+  (%) sont figés au dépôt de l'annonce (best-effort, ne bloque jamais la création).
+  Ils historisent l'écart entre l'estimation et le montant réellement demandé —
+  matière première du futur moteur de prix et de l'analyse de vacance.
+- **Web** — composant `PrixSuggere` (panneau « prix du marché ») intégré au dépôt
+  et à la modification d'annonce : montant conseillé, fourchette, prix au m²,
+  fiabilité, nombre de comparables, bouton « Utiliser ce montant », et
+  positionnement en direct du prix saisi. Rappel de l'écart figé sur `/compte/annonces`.
+- **Schéma** — `Listing.prixSuggere Int?`, `Listing.prixSuggereEcart Float?`.
+  Migration `20260904090000_m10_prix_suggere`.
+
+**Choix notables** :
+
+- **100 % déterministe, jamais bloquant.** La suggestion est indicative ; le
+  bailleur reste libre de son prix. Aucune règle ne refuse une annonce sur cette base.
+- **Le quartier prime quand les données existent** — c'est le niveau de finesse
+  qui a de la valeur pour éviter la vacance, mais on n'y descend que si
+  l'échantillon local est suffisant, sinon on remonte proprement.
+- **Arrondi commercial** — un « loyer conseillé » à 247 350 FCFA n'inspire pas
+  confiance ; on présente 250 000.
+- **Écart figé en base** — capturé une fois à la création, pas recalculé, pour
+  refléter la décision du bailleur à l'instant T.
+
+**Tests** : **141 domaine** (+20 : `prix-suggere` — arrondi commercial, médiane
+pondérée, chaîne de repli, verdicts de positionnement) + **81 api** (+5 :
+`PrixSuggereService` — base commune+type, priorité quartier au-dessus du seuil,
+quartier ignoré sous le seuil, indisponibilité, flag désactivé). E2E
+`docker compose` M10 : insertion de points de marché synthétiques + recalcul de
+l'agrégat, accès refusé au locataire (403), suggestion `COMMUNE_TYPE` (montant =
+médiane × surface), affinage `QUARTIER_TYPE` au-dessus du seuil, repli
+`COMMUNE_CATEGORIE`, indisponibilité sur commune sans donnée, capture
+`prixSuggere` / `prixSuggereEcart` (+50 %) au dépôt d'une annonce. Régression
+M6 / M7 / M8 / M9 au vert.
+
+**Prochaine étape** : jalon M11 — place de marché de services (déménagement,
+ménage), en commençant par une capture d'intérêt à la réservation.

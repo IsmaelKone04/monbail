@@ -19,6 +19,7 @@ import {
   typesDeCategorie,
   type MyListing,
 } from '@monbail/domain';
+import { PrixSuggere } from '@/components/prix-suggere';
 import { RequireAuth } from '@/components/require-auth';
 import { Alert, Button, Card, Field, Input, Select } from '@/components/ui';
 import {
@@ -289,6 +290,16 @@ function NouvelleAnnonceInner() {
               </label>
             )}
           </div>
+
+          <PrixSuggere
+            transactionType={f.transactionType}
+            type={f.type}
+            commune={f.commune}
+            quartier={f.quartier}
+            surfaceM2={Number(f.surfaceM2) || 0}
+            montantSaisi={isLocation ? Number(f.loyerMensuel) || 0 : Number(f.prixVente) || 0}
+            onUse={(montant) => set(isLocation ? 'loyerMensuel' : 'prixVente', String(montant))}
+          />
 
           {isLocation ? (
             <div className="grid gap-3 sm:grid-cols-3">
