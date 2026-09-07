@@ -1128,3 +1128,39 @@ confiance, monétisation, prix suggéré, place de marché de services, app mobi
 Restent : traiter le registre `docs/CORRECTIONS-A-FAIRE.md` (C3, C5–C8), le
 paiement Mobile Money réel (aujourd'hui simulateur), et les évolutions § 18–21
 du cahier des charges.
+
+---
+
+## 2026-09-07 — Registre de corrections : C3, C5, C6, C7
+
+Première passe sur le registre ouvert par l'audit M12.
+
+- **C3 — `DepositState` réconcilié** (commit `dc2e94c`). L'enum de
+  `@monbail/domain` adopte les valeurs Prisma (`DETENUE` /
+  `RESTITUEE_LOCATAIRE` / `VERSEE_PROPRIETAIRE` / `PARTAGEE` / `EN_LITIGE`),
+  plus parlantes. Personne ne consommait l'ancienne → pas de migration. Plus
+  aucune divergence d'enum Prisma ↔ domaine.
+- **C6 — libellés FR centralisés** (commit `dc2e94c`). ~25 maps
+  `Record<Enum, string>`, les formateurs (`formatXOF`/`formatDate`/
+  `formatChatTime`/`montantAnnonce`) et `notificationTexte` quittent
+  `apps/{web,mobile}/src/lib/labels.ts` pour `packages/domain/src/labels.ts`.
+  Les deux fichiers clients ne font plus que ré-exporter + porter les tonalités
+  de badges `*_TONE` (charte propre à chaque client). Zéro fichier consommateur
+  touché.
+- **C5 — `next/image`** (commit `b2c35bb`, **partiel**). Les 3 `<img>` bruts du
+  web passent à `next/image` via un loader maison (`src/lib/image-loader.ts`)
+  qui sert l'URL du stockage telle quelle — l'optimiseur `/_next/image` est
+  inutilisable en conteneur (URL publique MinIO non joignable depuis le serveur
+  Next). Gain : zéro décalage de mise en page, `lazy` / `async` / `priority`.
+  Le redimensionnement serveur (variantes de taille au filigranage) reste à
+  faire.
+- **C7 — suite E2E versionnée** (commit `__C7__`, **partiel**). Les 10 scripts
+  E2E des jalons M2 → M11, jusqu'ici jetés après chaque jalon, sont récupérés
+  dans `tests/e2e/` avec un runner (`run.sh`, ré-ensemence + purge Redis entre
+  scripts), un README et un **job CI `e2e`** (monte `docker compose`, ensemence,
+  lance la suite). `m5` → `m11` passent (25 + 50 + 33 + 35 + 29 + 20 + 28
+  assertions). `m2` / `m3` / `m4a` sont désynchronisés depuis l'élargissement du
+  schéma d'annonce (M4) — dans le dépôt, hors du run par défaut, à remettre à
+  jour.
+
+`C8` reste en veille (versions figées, à revoir à la prochaine montée Expo/TS).

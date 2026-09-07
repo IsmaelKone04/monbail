@@ -407,6 +407,11 @@ anti-fuite résistant au leetspeak. Depuis M9 : encaissements de monétisation p
 webhook signé + grand livre, reçus numérotés immuables, barème borné.
 Voir [docs/SECURITE.md](docs/SECURITE.md).
 
+**Tests** : `pnpm test` lance les tests unitaires (`vitest`) du domaine et de
+l'API. Les **tests end-to-end** vivent dans [tests/e2e/](tests/e2e/) (un script
+par jalon, en boîte noire contre `docker compose`) : `tests/e2e/run.sh` avec la
+stack démarrée et ensemencée. La CI rejoue les deux (`quality` + `e2e`).
+
 **Analyse de sécurité** : `pnpm security` enchaîne l'audit des dépendances de
 production (filtré par `security/audit-allowlist.json`), gitleaks et Semgrep. La CI
 GitHub (`.github/workflows/ci.yml`) rejoue ces contrôles et scanne les images avec

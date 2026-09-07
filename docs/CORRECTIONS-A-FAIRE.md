@@ -138,7 +138,7 @@ Constats ouverts par l'audit : **C5, C6, C7, C8** ci-dessous. C3 reste à traite
 
 - **Ajoutée le** : 2026-09-07 (audit M12)
 - **Gravité** : basse-moyenne (perf / coût data sur mobile ivoirien)
-- **Statut** : **corrigé partiellement** (commit `__C5__`)
+- **Statut** : **corrigé partiellement** (commit `b2c35bb`)
 
 `apps/web/src/components/listing-card.tsx`, `app/annonces/[id]/page.tsx` et
 `app/admin/annonces/page.tsx` utilisaient `<img>` (3 occurrences). Aucune
@@ -188,18 +188,29 @@ consommateurs n'a eu besoin d'être touché.
 
 - **Ajoutée le** : 2026-09-07 (audit M12)
 - **Gravité** : moyenne (non-régression non reproductible)
-- **Statut** : à faire
+- **Statut** : **corrigé partiellement** (commit `__C7__`)
 
-Chaque jalon a été validé par un script E2E `curl`/`docker compose` (M6 → M11),
-mais ces scripts vivent hors dépôt et sont jetés à la fin du jalon. La CI ne
-lance que `pnpm test` (unitaire) + audit + SAST + build d'images. Conséquence :
-personne d'autre (ni la CI) ne peut rejouer la non-régression inter-jalons, et
-rien ne garantit que les parcours M1–M4, non re-testés depuis, tiennent encore.
+Chaque jalon avait été validé par un script E2E `curl`/`docker compose` (M2 →
+M11), mais ces scripts vivaient hors dépôt et étaient jetés à la fin du jalon.
+La CI ne lançait que `pnpm test` (unitaire) + audit + SAST + build d'images.
 
-**Correctif envisagé** : `tests/e2e/` versionné (un fichier par domaine, en
-`vitest` + `supertest` contre l'app Nest, ou en shell contre le compose), + job
-CI `e2e` avec services Postgres/Redis. Récupérer et committer les scripts des
-jalons passés comme point de départ.
+**Correctif appliqué.** Les 10 scripts sont récupérés et versionnés dans
+`tests/e2e/` (un par jalon), avec un runner `tests/e2e/run.sh` (ré-ensemence la
+base entre chaque script pour éviter la contamination des agrégats), un
+`tests/e2e/README.md`, et un **job CI `e2e`** qui monte `docker compose`, attend
+la santé de l'API, ensemence et lance la suite.
+
+**Reste (donc « partiellement »)** :
+
+- **`m2`, `m3`, `m4a` sont désynchronisés** depuis l'élargissement du schéma
+  d'annonce au jalon M4 (`transactionType` / `category` requis, `superRefine`).
+  Ils sont dans le dépôt mais hors du run par défaut (`run.sh --all` les
+  inclut) — à remettre à jour. `m5` → `m11` passent (25 + 50 + 33 + 35 + 29 +
+  20 + 28 assertions).
+- Réécriture en `vitest` + `supertest` contre l'app Nest en process (sans
+  Docker) : rendrait la suite jouable partout et plus rapide. Souhaitable, non
+  bloquant.
+- Extraction des helpers `chk` / `has` / `j` dans un `lib.sh` commun.
 
 ---
 
