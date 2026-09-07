@@ -1154,7 +1154,7 @@ Première passe sur le registre ouvert par l'audit M12.
   Next). Gain : zéro décalage de mise en page, `lazy` / `async` / `priority`.
   Le redimensionnement serveur (variantes de taille au filigranage) reste à
   faire.
-- **C7 — suite E2E versionnée** (commit `__C7__`, **partiel**). Les 10 scripts
+- **C7 — suite E2E versionnée** (commit `e45b463`, **partiel**). Les 10 scripts
   E2E des jalons M2 → M11, jusqu'ici jetés après chaque jalon, sont récupérés
   dans `tests/e2e/` avec un runner (`run.sh`, ré-ensemence + purge Redis entre
   scripts), un README et un **job CI `e2e`** (monte `docker compose`, ensemence,

@@ -188,7 +188,7 @@ consommateurs n'a eu besoin d'être touché.
 
 - **Ajoutée le** : 2026-09-07 (audit M12)
 - **Gravité** : moyenne (non-régression non reproductible)
-- **Statut** : **corrigé partiellement** (commit `__C7__`)
+- **Statut** : **corrigé partiellement** (commit `e45b463`)
 
 Chaque jalon avait été validé par un script E2E `curl`/`docker compose` (M2 →
 M11), mais ces scripts vivaient hors dépôt et étaient jetés à la fin du jalon.
