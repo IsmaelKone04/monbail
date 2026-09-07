@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import {
   LedgerAccount,
   ListingStatus,
+  ReceiptType,
   SaleEscrowEvenement,
   SaleEscrowState,
   TransactionType,
@@ -30,6 +31,7 @@ import {
 import { AuditService } from '../common/audit/audit.service.js';
 import { AppConfigService } from '../config/config.module.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { ReceiptService } from '../billing/receipt.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerService } from './ledger.service.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
@@ -54,6 +56,7 @@ export class SaleEscrowService {
     private readonly config: AppConfigService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly receipts: ReceiptService,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
   ) {}
 
@@ -482,6 +485,18 @@ export class SaleEscrowService {
     });
     await this.notifications.push(sale.vendeurId, 'VENTE_FONDS_LIBERES', { saleEscrowId: sale.id });
     await this.notifications.push(sale.acheteurId, 'VENTE_ACTE_NOTARIE', { saleEscrowId: sale.id });
+    await this.receipts
+      .emit({
+        userId: sale.vendeurId,
+        type: ReceiptType.COMMISSION_SEQUESTRE_VENTE,
+        montantTTC: b.commission + b.fraisService,
+        escrowId: sale.id,
+        lignes: [
+          { libelle: 'Commission de séquestre (vente)', montantHT: b.commission },
+          { libelle: 'Frais de service', montantHT: b.fraisService },
+        ],
+      })
+      .catch((e) => this.logger.warn(`Reçu commission vente non émis : ${(e as Error).message}`));
     if (!mm) {
       this.logger.warn(
         `Vente ${sale.id} : vendeur sans compte Mobile Money — versement à régulariser`,

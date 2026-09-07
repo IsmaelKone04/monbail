@@ -219,6 +219,8 @@ enum PaymentPurpose {
   RESTITUTION_CAUTION
   DEPOT_ARRHES
   LIBERATION_VENDEUR
+  BOOST_ANNONCE
+  PACK_VENTE_SECURISEE
 
   @@schema("public")
 }
@@ -374,6 +376,52 @@ enum SupportTicketPriority {
   @@schema("public")
 }
 
+// ── Monétisation (M9) ────────────────────────────────────────────────────────
+
+enum BoostOffer {
+  REMONTEE_7J
+  MISE_EN_AVANT_14J
+  URGENT_30J
+
+  @@schema("public")
+}
+
+enum BoostStatus {
+  EN_ATTENTE_PAIEMENT
+  ACTIF
+  EXPIRE
+  ANNULE
+
+  @@schema("public")
+}
+
+enum SalePackStatus {
+  EN_ATTENTE_PAIEMENT
+  ACTIF
+  TERMINE
+  ANNULE
+
+  @@schema("public")
+}
+
+enum SalePackTaskStatus {
+  A_FAIRE
+  EN_COURS
+  FAIT
+  NON_APPLICABLE
+
+  @@schema("public")
+}
+
+enum ReceiptType {
+  COMMISSION_SEQUESTRE_LOCATION
+  COMMISSION_SEQUESTRE_VENTE
+  BOOST_ANNONCE
+  PACK_VENTE_SECURISEE
+
+  @@schema("public")
+}
+
 // Motif d'un mouvement de monbail Score. Chaque valeur porte un poids fixe
 // (voir packages/domain/src/reputation.ts) — le score est 100 % déterministe.
 enum ScoreEventReason {
@@ -449,6 +497,10 @@ model User {
   supportTicketsAssigned      SupportTicket[]         @relation("SupportAssignee")
   supportMessages             SupportMessage[]        @relation("SupportAuthor")
   scoreEvents                 ScoreEvent[]
+  listingBoosts               ListingBoost[]
+  salePackOrders              SalePackOrder[]
+  receipts                    Receipt[]
+  pricingUpdates              PricingConfig[]
 
   @@index([role])
   @@index([kycStatus])
@@ -597,9 +649,11 @@ model Listing {
   verificationLevel VerificationLevel @default(NON_VERIFIE)
   moderationMotif   String?
 
-  publishedAt DateTime?
-  rentedAt    DateTime?
-  releasedAt  DateTime?
+  publishedAt  DateTime?
+  rentedAt     DateTime?
+  releasedAt   DateTime?
+  // Mise en avant payante active : date de fin. Null = pas de boost en cours.
+  boostedUntil DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -614,6 +668,8 @@ model Listing {
   saleEscrows     SaleEscrowTransaction[]
   lifecycleEvents ListingLifecycleEvent[]
   savedSearchHits SavedSearchHit[]
+  boosts          ListingBoost[]
+  salePackOrders  SalePackOrder[]
 
   @@index([status, commune])
   @@index([commune, propertyType])
@@ -882,6 +938,9 @@ model Payment {
 
   contactUnlock ContactUnlock?
   events        PaymentEvent[]
+  listingBoost  ListingBoost?
+  salePackOrder SalePackOrder?
+  receipt       Receipt?
 
   @@index([escrowId])
   @@index([saleEscrowId])
@@ -1237,6 +1296,107 @@ model ScoreEvent {
 
   @@unique([userId, factKey])
   @@index([userId, createdAt])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Monétisation (M9)
+// ──────────────────────────────────────────────────────────────────────────────
+
+// Barème unique de la plateforme. Une seule ligne (singleton), éditable par un
+// admin : surcharge les valeurs d'environnement sans redéploiement.
+model PricingConfig {
+  id                       String   @id @default("singleton")
+  // Commission séquestre en fraction du montant avancé / du prix de vente.
+  escrowCommissionRate     Float    @default(0.05)
+  escrowServiceFee         Int      @default(2000)
+  saleCommissionRate       Float    @default(0.01)
+  saleServiceFee           Int      @default(50000)
+  // Prix des boosts (FCFA).
+  boostRemontee7jPrice     Int      @default(2000)
+  boostMiseEnAvant14jPrice Int      @default(6000)
+  boostUrgent30jPrice      Int      @default(12000)
+  // Pack « vente sécurisée » (FCFA).
+  salePackPrice            Int      @default(75000)
+  // Taux de TVA appliqué sur les reçus. 0 tant que monbail n'est pas assujetti.
+  tvaRate                  Float    @default(0)
+  updatedById              String?  @db.Uuid
+  updatedBy                User?    @relation(fields: [updatedById], references: [id])
+  updatedAt                DateTime @updatedAt
+
+  @@schema("public")
+}
+
+model ListingBoost {
+  id         String         @id @default(uuid()) @db.Uuid
+  listingId  String         @db.Uuid
+  listing    Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  ownerId    String         @db.Uuid
+  owner      User           @relation(fields: [ownerId], references: [id])
+  offer      BoostOffer
+  montant    Int
+  status     BoostStatus    @default(EN_ATTENTE_PAIEMENT)
+  startsAt   DateTime?
+  expiresAt  DateTime?
+  paymentId  String?        @unique @db.Uuid
+  payment    Payment?       @relation(fields: [paymentId], references: [id])
+  // Rattachement optionnel : un boost inclus dans un pack vente sécurisée.
+  salePackId String?        @db.Uuid
+  salePack   SalePackOrder? @relation(fields: [salePackId], references: [id])
+  createdAt  DateTime       @default(now())
+
+  @@index([listingId])
+  @@index([status, expiresAt])
+  @@schema("public")
+}
+
+model SalePackOrder {
+  id                  String             @id @default(uuid()) @db.Uuid
+  listingId           String             @db.Uuid
+  listing             Listing            @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  ownerId             String             @db.Uuid
+  owner               User               @relation(fields: [ownerId], references: [id])
+  montant             Int
+  status              SalePackStatus     @default(EN_ATTENTE_PAIEMENT)
+  paymentId           String?            @unique @db.Uuid
+  payment             Payment?           @relation(fields: [paymentId], references: [id])
+  // Sous-tâches suivies par un admin.
+  verifFonciereStatus SalePackTaskStatus @default(A_FAIRE)
+  verifFonciereNote   String?
+  photosProStatus     SalePackTaskStatus @default(A_FAIRE)
+  photosProNote       String?
+  boosts              ListingBoost[]
+  paidAt              DateTime?
+  completedAt         DateTime?
+  createdAt           DateTime           @default(now())
+
+  @@index([status])
+  @@index([listingId])
+  @@schema("public")
+}
+
+// Reçu émis à la confirmation d'un paiement de service (commission séquestre,
+// boost, pack). Numéro séquentiel, immuable.
+model Receipt {
+  id         String      @id @default(uuid()) @db.Uuid
+  sequence   Int         @unique @default(autoincrement())
+  numero     String      @unique // "REC-2026-00001"
+  userId     String      @db.Uuid
+  user       User        @relation(fields: [userId], references: [id])
+  type       ReceiptType
+  // Lignes du reçu : [{ libelle, montantHT }]
+  lignes     Json
+  montantHT  Int
+  montantTVA Int
+  montantTTC Int
+  tvaRate    Float
+  currency   String      @default("XOF")
+  paymentId  String?     @unique @db.Uuid
+  payment    Payment?    @relation(fields: [paymentId], references: [id])
+  escrowId   String?     @db.Uuid
+  emisLe     DateTime    @default(now())
+
+  @@index([userId, emisLe])
   @@schema("public")
 }
 

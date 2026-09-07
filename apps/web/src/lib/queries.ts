@@ -31,6 +31,11 @@ import type {
   SupportTicketListItem,
   SupportTicketView,
   Transparence,
+  Tarifs,
+  BoostView,
+  SalePackView,
+  ReceiptListItem,
+  ReceiptView,
 } from '@monbail/domain';
 import { apiGet } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -376,6 +381,74 @@ export function useModerationDashboard(enabled: boolean): UseQueryResult<Moderat
   return useQuery({
     queryKey: ['admin', 'dashboard'],
     queryFn: () => authFetch<ModerationDashboard>('/admin/tableau-de-bord'),
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
+// ── Monétisation (M9) ──────────────────────────────────────────────────────
+
+export function useTarifs(): UseQueryResult<Tarifs> {
+  return useQuery({
+    queryKey: ['tarifs'],
+    queryFn: () => apiGet<Tarifs>('/tarifs'),
+    staleTime: 300_000,
+  });
+}
+
+export function useMyBoosts(): UseQueryResult<BoostView[]> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['boosts', 'mine'],
+    queryFn: () => authFetch<BoostView[]>('/compte/boosts'),
+    enabled: status === 'authenticated',
+    refetchInterval: 10_000,
+  });
+}
+
+export function useSalePack(listingId: string): UseQueryResult<SalePackView | null> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['pack-vente', listingId],
+    queryFn: () => authFetch<SalePackView | null>(`/listings/${listingId}/pack-vente`),
+    enabled: status === 'authenticated' && Boolean(listingId),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useMyReceipts(): UseQueryResult<ReceiptListItem[]> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['recus', 'mine'],
+    queryFn: () => authFetch<ReceiptListItem[]>('/compte/recus'),
+    enabled: status === 'authenticated',
+  });
+}
+
+export function useReceipt(id: string): UseQueryResult<ReceiptView> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['recus', id],
+    queryFn: () => authFetch<ReceiptView>(`/compte/recus/${id}`),
+    enabled: status === 'authenticated' && Boolean(id),
+  });
+}
+
+export function useAdminReceipts(enabled: boolean): UseQueryResult<ReceiptListItem[]> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'recus'],
+    queryFn: () => authFetch<ReceiptListItem[]>('/admin/recus'),
+    enabled,
+  });
+}
+
+export function useAdminPacks(enabled: boolean, statusFilter?: string): UseQueryResult<SalePackView[]> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'pack-vente', statusFilter ?? 'tous'],
+    queryFn: () =>
+      authFetch<SalePackView[]>(`/admin/pack-vente${statusFilter ? `?status=${statusFilter}` : ''}`),
     enabled,
     refetchInterval: 30_000,
   });

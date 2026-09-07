@@ -5,18 +5,20 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M8 — confiance & support livré**. **Centre d'aide**
-> (articles Markdown), **tickets de support** (fil usager ↔ agent, notes internes,
-> liens WhatsApp / téléphone), **médiation** adossée au séquestre (les parties et un
-> médiateur monbail échangent avant l'arbitrage, coordonnées masquées), **monbail
-> Score** — réputation portable **100 % déterministe** (journal append-only et
-> idempotent, badges *Très fiable / Fiable / À surveiller*), **page transparence**
-> publique (agrégats arrondis : transactions sécurisées, montant séquestré, délai
-> médian de résolution, fraudes bloquées…), **tableau de bord de modération**.
-> Corrections embarquées : un compte **admin ne peut plus transiger** (séparation
-> des pouvoirs — `NonAdminGuard`), et le **masquage anti-fuite** résiste au leetspeak
-> et aux lettres parasites (`o7 o8 o9`, `05p4j55p`). Détail :
-> [docs/SECURITE.md](docs/SECURITE.md) § 9.
+> État d'avancement : **jalon M9 — monétisation livré**. **Publier une annonce et
+> chercher restent gratuits** ; monbail se rémunère sur le séquestre (commission
+> désormais **visible** sur `/tarifs`) et sur des **options facultatives** : **boosts
+> d'annonce** (3 offres, paiement Mobile Money, remontée en tête de recherche +
+> badge « ★ En avant », expiration automatique) et **pack vente sécurisée**
+> (vérification du titre foncier + photos pro en workflow admin + mise en avant
+> incluse). **Reçus** numérotés (`REC-2026-00001`), HT / TVA / TTC, imprimables,
+> émis pour chaque commission de séquestre, boost et pack. Barème `PricingConfig`
+> **éditable par un admin sans redéploiement**. Encaissements tracés au grand livre
+> (`PSP → COMMISSION_MONBAIL`). `NonAdminGuard` étendu aux achats. Détail :
+> [docs/SECURITE.md](docs/SECURITE.md) § 10.
+> Rappel M8 : centre d'aide, tickets de support, médiation des litiges, **monbail
+> Score** déterministe, page transparence, tableau de bord modération, séparation
+> des pouvoirs ([docs/SECURITE.md](docs/SECURITE.md) § 9).
 > Rappel M7 : messagerie temps réel **Socket.IO** (namespace `/chat`, adapter Redis),
 > auth au handshake JWT, anti-fuite numéros + e-mails, émission par destinataire
 > ([docs/SECURITE.md](docs/SECURITE.md) § 8).
@@ -30,11 +32,13 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > du marché** (`/barometre`). Rappel M3 : assistant budget, recherches sauvegardées +
 > alertes, notifications. Rappel M2 : annonces, rattachement souple, photos
 > filigranées, modération. Socle M0/M1 inchangé.
-> Écrans web : `/annonces`, `/barometre`, `/assistant-budget`, `/aide`,
-> `/transparence`, `/compte/annonces*`, `/compte/recherches*`, `/compte/sequestres*`,
-> `/compte/messages*`, `/compte/support*`, `/compte/score`, `/admin` (tableau de
-> bord), `/admin/sequestres`, `/admin/support`, `/notifications`.
-> Suite : M9 monétisation. Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> Écrans web : `/annonces`, `/barometre`, `/assistant-budget`, `/aide`, `/tarifs`,
+> `/transparence`, `/compte/annonces*` (dont promotion), `/compte/recherches*`,
+> `/compte/sequestres*`, `/compte/messages*`, `/compte/support*`, `/compte/score`,
+> `/compte/recus*`, `/admin` (tableau de bord), `/admin/sequestres`,
+> `/admin/support`, `/admin/pack-vente`, `/admin/tarifs`, `/admin/recus`,
+> `/notifications`.
+> Suite : M10 prix suggéré (baromètre v2). Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/SECURITE.md](docs/SECURITE.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
@@ -182,6 +186,21 @@ utilisateurs au numérique) et des contre-mesures traçables est dans
 - **Tableau de bord modération** — `/admin` : KYC, agréments, annonces,
   signalements, litiges, tickets, transactions en revue, intégrité du grand livre.
 
+### Monétisation (M9)
+
+- **Publier et chercher = gratuits.** Revenus = commission de séquestre (visible
+  sur `/tarifs`) + options facultatives.
+- **Boosts d'annonce** — 3 offres, paiement Mobile Money à l'avance, remontée en
+  tête de recherche + badge « ★ En avant », expiration automatique (`@Interval`).
+- **Pack vente sécurisée** — vérif du titre foncier + photos pro (workflow admin)
+  + mise en avant 14 j incluse.
+- **Reçus** — numérotés (`REC-2026-00001`), HT / TVA / TTC, imprimables ; émis
+  pour chaque commission de séquestre, boost et pack. `emit` idempotent.
+- **Barème `PricingConfig`** — éditable par un admin sans redéploiement
+  (`PATCH /admin/tarifs`).
+- Les encaissements passent par le **même webhook signé** que le séquestre et
+  s'écrivent au **grand livre** (`PSP → COMMISSION_MONBAIL`).
+
 Modèle de menace, contrôles détaillés, **checklist de mise en production** et
 procédure d'incident : [docs/SECURITE.md](docs/SECURITE.md).
 
@@ -280,7 +299,7 @@ Un nouveau compte créé via `/inscription` démarre au statut KYC _non vérifi�
 parcours `Mon compte › Vérifier mon identité` permet de le faire passer _en cours_,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés (M1 → M8)
+### Parcours & routes livrés (M1 → M9)
 
 | Domaine                 | API (`/api/…`)                                                                                                                                                                                    | Web                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -306,6 +325,10 @@ puis l'admin le valide depuis `Administration › Vérifications KYC`.
 | Médiation des litiges   | `GET/POST /escrow/:id/mediation`, `GET/POST /admin/escrow/litiges/:id/mediation`                                                                                                                                                                                             | panneau dans `/compte/sequestres/:id` et `/admin/sequestres`                     |
 | monbail Score           | `GET /compte/score`, `GET /admin/score/:userId`, `POST /admin/score/:userId/ajustement`                                                                                                                                                                                      | `/compte/score`                                                                  |
 | Confiance (public/admin)| `GET /transparence` _(public)_, `GET /admin/tableau-de-bord`                                                                                                                                                                                                                 | `/transparence`, `/admin`                                                        |
+| Tarifs                  | `GET /tarifs` _(public)_, `GET/PATCH /admin/tarifs`                                                                                                                                                                                                                           | `/tarifs`, `/admin/tarifs`                                                        |
+| Boosts d'annonce        | `GET /boosts/offres` _(public)_, `POST /listings/:id/boost`, `GET /compte/boosts`, `GET /admin/boosts`                                                                                                                                                                         | `/compte/annonces/:id`                                                            |
+| Pack vente sécurisée    | `POST /listings/:id/pack-vente`, `GET /listings/:id/pack-vente`, `GET /admin/pack-vente`, `POST /admin/pack-vente/:id/taches`                                                                                                                                                   | `/compte/annonces/:id`, `/admin/pack-vente`                                       |
+| Reçus                   | `GET /compte/recus`, `GET /compte/recus/:id`, `GET /admin/recus`                                                                                                                                                                                                              | `/compte/recus`, `/compte/recus/:id`, `/admin/recus`                              |
 
 Sécurité : mots de passe **argon2id**, refresh tokens opaques stockés hachés (SHA-256 +
 poivre) avec **rotation** et détection de réutilisation, IP/empreintes **pseudonymisées**
@@ -318,7 +341,9 @@ paiement signés HMAC + anti-rejeu + déduplication, montants recalculés serveu
 M7 : chat authentifié au handshake WebSocket, masquage des numéros et e-mails à
 l'écriture, émission temps réel par destinataire. Depuis M8 : `NonAdminGuard`
 (l'admin ne peut pas transiger), monbail Score append-only et idempotent, masquage
-anti-fuite résistant au leetspeak. Voir [docs/SECURITE.md](docs/SECURITE.md).
+anti-fuite résistant au leetspeak. Depuis M9 : encaissements de monétisation par
+webhook signé + grand livre, reçus numérotés immuables, barème borné.
+Voir [docs/SECURITE.md](docs/SECURITE.md).
 
 **Analyse de sécurité** : `pnpm security` enchaîne l'audit des dépendances de
 production (filtré par `security/audit-allowlist.json`), gitleaks et Semgrep. La CI

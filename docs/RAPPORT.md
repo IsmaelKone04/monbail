@@ -819,3 +819,85 @@ message, réponse médiateur, coordonnées masquées, arbitrage → `LITIGE_PERD
 
 **Prochaine étape** : jalon M9 — monétisation (commission séquestre configurable,
 boosts d'annonce, pack « vente sécurisée », reçus ; location gratuite à publier).
+
+---
+
+## 2026-09-03 — Jalon M9 : monétisation
+
+**Contexte** : mettre en place le moteur de revenus, sans casser la liquidité du
+marché. Question d'Ismaël (vente payante ?) tranchée : la **publication reste
+gratuite**, la valeur payante est la **vente accélérée et rassurée** (pack). La
+commission de séquestre, elle, devient **visible et assumée** (page tarifs).
+
+**Livré** :
+
+- **Barème `PricingConfig`** — une ligne unique (créée depuis l'environnement),
+  **éditable par un admin** (`PATCH /admin/tarifs`) sans redéploiement.
+  `PricingService` est la source de tous les tarifs. `GET /tarifs` public.
+- **Boosts d'annonce** — `ListingBoost` (offres `REMONTEE_7J`,
+  `MISE_EN_AVANT_14J`, `URGENT_30J`). `POST /listings/:id/boost` (propriétaire,
+  KYC, `NonAdminGuard`) → `Payment` `BOOST_ANNONCE` → webhook simulateur signé →
+  boost `ACTIF`, `Listing.boostedUntil` posé, écriture au grand livre
+  (`PSP → COMMISSION_MONBAIL`), reçu émis. La recherche classe les annonces
+  `boostedUntil` en tête (`nulls: last`) puis le tri demandé ; badge « ★ En
+  avant ». `@Interval` de 60 s expire les boosts échus et recalcule
+  `boostedUntil`.
+- **Pack « vente sécurisée »** — `SalePackOrder` pour une annonce `VENTE`.
+  `POST /listings/:id/pack-vente` → `Payment` `PACK_VENTE_SECURISEE` → webhook →
+  order `ACTIF` + **mise en avant 14 j incluse** (boost sans paiement séparé) +
+  reçu. Deux sous-tâches suivies par un admin (`POST /admin/pack-vente/:id/taches`) :
+  vérification foncière (→ passe l'annonce en `DOCUMENTS_VERIFIES` + bonus de
+  score) et photos pro. Les deux faites → order `TERMINE`.
+- **Reçus** — `Receipt` numéroté séquentiel (`REC-2026-00001`, `sequence`
+  `autoincrement`), émis à la confirmation d'un paiement de service **et** à la
+  libération d'une commission de séquestre (location + vente, à destination du
+  bailleur / vendeur). Découpage HT / TVA / TTC (`decouperTVA`), `tvaRate`
+  configurable **à 0** (monbail non assujetti — placeholder fiscal documenté).
+  `emit` idempotent sur `paymentId` ou `(escrowId, type)`. Page HTML imprimable
+  (`window.print()`). `GET /compte/recus[/:id]`, `GET /admin/recus` (avec total
+  encaissé).
+- **Webhook** — `PaymentPurpose` gagne `BOOST_ANNONCE`, `PACK_VENTE_SECURISEE` ;
+  `dispatch` route vers `MonetizationService.onPaid`.
+- **Architecture** — nouveau `BillingModule` (`PricingService`, `ReceiptService`)
+  sans dépendance vers les paiements ; `MonetizationModule` (boosts, pack). La
+  dépendance mutuelle `PaymentsModule ↔ MonetizationModule` (le webhook route
+  vers la monétisation, qui a besoin du `PAYMENT_PROVIDER` et de `LedgerService`)
+  est gérée par `forwardRef`.
+- **Web** — `/tarifs` (public), `/compte/annonces/[id]` (promouvoir : boost +
+  pack), `/compte/recus[/:id]` (imprimable), `/admin/tarifs`, `/admin/recus`,
+  `/admin/pack-vente` (workflow), badge « En avant » sur les cartes d'annonce,
+  liens de nav (`Tarifs`, `Mes reçus`).
+- **Schéma** — enums `BoostOffer`, `BoostStatus`, `SalePackStatus`,
+  `SalePackTaskStatus`, `ReceiptType` ; modèles `PricingConfig`, `ListingBoost`,
+  `SalePackOrder`, `Receipt` ; `Listing.boostedUntil`. Migration
+  `20260903090000_m9_monetisation`.
+
+**Choix notables** :
+
+- **Publication et recherche gratuites, toujours.** Monétisation = commission de
+  séquestre (rendue visible) + options **opt-in**. Jamais de péage de dépôt.
+- **Vente payante = le pack, pas la publication** — rendre la simple publication
+  de vente payante tuerait le volume et la liquidité.
+- **Boost = achat sec**, encaissé direct en `COMMISSION_MONBAIL` (pas de
+  séquestre). Le grand livre reste équilibré (paire PSP↔COMMISSION).
+- **Reçus HT/TVA/TTC dès maintenant**, `tvaRate` à 0 — la structure est prête le
+  jour où monbail devient assujetti.
+- **Barème en base, éditable admin** — ajuster les prix ne doit pas demander un
+  déploiement.
+- **Vérif foncière + photos pro = workflow admin** (pas d'intégration cadastre /
+  prestataire photo réelle en M9).
+- **Pas de migration NestJS 11** (décision M5 maintenue).
+
+**Tests** : 121 domaine (+4 : `pricing` — découpage TVA, numérotation, durée de
+boost) + **76 api** (+4 : `ReceiptService` — numérotation séquentielle,
+découpage TVA, idempotence sur `paymentId` et sur `(escrowId, type)`). E2E
+`docker compose` M9 : tarifs public + ajustement admin, **C1** (admin → 403 sur
+boost), achat de boost (webhook → `ACTIF`, `boostedUntil`, grand livre équilibré,
+2000 en commission), recherche qui remonte l'annonce boostée + drapeau `enAvant`,
+reçu du boost (numéro, HT=TTC, accès refusé à un tiers), pack vente (webhook →
+`ACTIF`, mise en avant incluse, reçu ; admin termine les tâches → `TERMINE`,
+annonce `DOCUMENTS_VERIFIES`, bonus de score), reçu de commission de séquestre
+après un parcours complet, expiration du boost (drapeau `enAvant` retombe).
+
+**Prochaine étape** : jalon M10 — prix suggéré (baromètre v2, suggestion
+déterministe de loyer/prix au dépôt d'annonce, sans ML).

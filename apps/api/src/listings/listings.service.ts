@@ -338,12 +338,19 @@ export class ListingsService {
 
     const champPrix: 'prixVente' | 'loyerMensuel' =
       input.transactionType === TransactionType.VENTE ? 'prixVente' : 'loyerMensuel';
-    const orderBy: Prisma.ListingOrderByWithRelationInput =
+    const triSecondaire: Prisma.ListingOrderByWithRelationInput =
       input.tri === 'PRIX_ASC'
         ? { [champPrix]: 'asc' }
         : input.tri === 'PRIX_DESC'
           ? { [champPrix]: 'desc' }
           : { publishedAt: 'desc' };
+    // Les annonces mises en avant (M9) remontent en tête. `boostedUntil` est nul
+    // dès qu'un boost expire (balayage `BoostService`), donc un boost échu ne
+    // fausse pas le classement.
+    const orderBy: Prisma.ListingOrderByWithRelationInput[] = [
+      { boostedUntil: { sort: 'desc', nulls: 'last' } },
+      triSecondaire,
+    ];
 
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.listing.count({ where }),
@@ -822,6 +829,7 @@ export class ListingsService {
       zoneNonDesservie: l.zoneNonDesservie,
       photoUrl: this.photoUrl(l.photos[0]),
       publieLe: l.publishedAt?.toISOString() ?? null,
+      enAvant: l.boostedUntil != null && l.boostedUntil.getTime() > Date.now(),
     };
   }
 

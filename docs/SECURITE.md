@@ -2,10 +2,10 @@
 
 > Ce document décrit le modèle de menace, les contrôles en place, la checklist de
 > mise en production et la procédure d'incident. Il est tenu à jour à chaque
-> jalon qui touche à la sécurité. État : **jalon M8 livré** (séparation des
-> pouvoirs, monbail Score, médiation ; voir § 9). M7 : chat temps réel — auth
-> WebSocket, anti-fuite de coordonnées (§ 8). M6 : séquestre + flux d'argent
-> (grand livre, machine à états verrouillée, webhooks signés ; § 7).
+> jalon qui touche à la sécurité. État : **jalon M9 livré** (monétisation :
+> encaissements au grand livre, reçus immuables ; voir § 10). M8 : séparation
+> des pouvoirs, monbail Score, médiation (§ 9). M7 : chat temps réel — auth
+> WebSocket, anti-fuite (§ 8). M6 : séquestre + flux d'argent (§ 7).
 
 ---
 
@@ -322,8 +322,9 @@ sa faveur).
 `NonAdminGuard` (`common/guards/non-admin.guard.ts`) renvoie **403** pour un
 `ADMIN` sur `POST /escrow`, `/escrow/financer`, `/sequestre-vente`,
 `/sequestre-vente/arrhes`, `/chat/conversations`,
-`/chat/conversations/:id/messages`. Un administrateur qui veut aussi utiliser le
-marché se crée un compte usager distinct.
+`/chat/conversations/:id/messages`, `/listings/:id/boost`,
+`/listings/:id/pack-vente`. Un administrateur qui veut aussi utiliser le marché
+se crée un compte usager distinct.
 
 ### 9.2 Renforcement du masquage anti-fuite (correction C2)
 
@@ -371,3 +372,34 @@ voie de règlement, inchangé depuis M6.
 - **Centre d'aide** : le corps des articles est du Markdown rendu par un
   convertisseur maison **sans `dangerouslySetInnerHTML`** — pas d'injection
   possible même si un article contenait du HTML.
+
+---
+
+## 10. Monétisation (livré en M9)
+
+### 10.1 Encaissements et grand livre
+
+Un achat de boost ou de pack passe par le **même chemin webhook signé** que le
+séquestre : `initiate` → `Payment` `EN_ATTENTE` → webhook PSP vérifié (signature
+HMAC sur corps brut, fraîcheur, déduplication, idempotence) → confirmation. La
+confirmation écrit une **paire équilibrée au grand livre** (`PSP → COMMISSION_MONBAIL`,
+clé d'idempotence `boost-encaisse:<id>` / `pack-encaisse:<id>`). Le contrôle
+d'intégrité (`GET /admin/escrow/integrite`) couvre donc aussi ces mouvements.
+
+Le montant est **recalculé serveur** depuis `PricingConfig` — jamais lu dans le
+corps de la requête.
+
+### 10.2 Reçus immuables
+
+`Receipt` : numéro **séquentiel** (`sequence` `autoincrement` Postgres,
+`REC-<année>-<compteur>`), aucune méthode d'`UPDATE` métier après émission.
+`emit` est **idempotent** (`paymentId` unique, ou `(escrowId, type)` pour une
+commission) : un même fait ne produit jamais deux reçus. Un reçu n'est visible
+que de son bénéficiaire (ou d'un admin).
+
+### 10.3 Barème éditable
+
+`PATCH /admin/tarifs` (rôle `ADMIN`) écrit dans le singleton `PricingConfig` et
+trace `updatedById`. Les taux sont bornés (`0 ≤ commission ≤ 1`,
+`0 ≤ tvaRate ≤ 1`) côté schéma Zod. Changer le barème n'affecte que les
+transactions **futures**.

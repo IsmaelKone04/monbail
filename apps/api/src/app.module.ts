@@ -31,6 +31,8 @@ import { ReputationModule } from './reputation/reputation.module.js';
 import { HelpModule } from './help/help.module.js';
 import { SupportModule } from './support/support.module.js';
 import { TrustModule } from './trust/trust.module.js';
+import { BillingModule } from './billing/billing.module.js';
+import { MonetizationModule } from './monetization/monetization.module.js';
 
 @Module({
   imports: [
@@ -77,7 +79,9 @@ import { TrustModule } from './trust/trust.module.js';
     SearchModule,
     BarometreModule,
     ReputationModule,
+    BillingModule,
     PaymentsModule,
+    MonetizationModule,
     ChatModule,
     HelpModule,
     SupportModule,

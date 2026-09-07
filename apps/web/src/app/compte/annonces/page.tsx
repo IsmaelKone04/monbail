@@ -76,6 +76,14 @@ function Row({ listing }: { listing: MyListing }) {
             Modifier
           </Link>
         )}
+        {listing.status === 'PUBLIEE' && (
+          <Link
+            href={`/compte/annonces/${listing.id}`}
+            className="text-sm font-medium text-brand hover:underline"
+          >
+            ★ Promouvoir
+          </Link>
+        )}
         {(listing.status === 'REJETEE' || listing.status === 'SUSPENDUE') && (
           <button
             type="button"

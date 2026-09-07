@@ -3,9 +3,14 @@ import {
   PROPERTY_CATEGORY_LABEL,
   PROPERTY_TYPE_LABEL,
   TRANSACTION_TYPE_LABEL,
+  type BoostOffer,
+  type BoostStatus,
   type DisputeStatus,
   type EscrowState,
   type HelpArticleCategory,
+  type ReceiptType,
+  type SalePackStatus,
+  type SalePackTaskStatus,
   type KycStatus,
   type ListingReportMotif,
   type ListingStatus,
@@ -305,6 +310,40 @@ export const SCORE_BADGE_LABEL: Record<string, string> = {
   A_SURVEILLER: 'À surveiller',
   IDENTITE_VERIFIEE: 'Identité vérifiée',
   AGENCE_AGREEE: 'Agence agréée',
+};
+
+export const BOOST_OFFER_LABEL: Record<BoostOffer, string> = {
+  REMONTEE_7J: 'Remontée en tête · 7 jours',
+  MISE_EN_AVANT_14J: 'Mise en avant · 14 jours',
+  URGENT_30J: 'Badge Urgent · 30 jours',
+};
+
+export const BOOST_STATUS_LABEL: Record<BoostStatus, string> = {
+  EN_ATTENTE_PAIEMENT: 'En attente de paiement',
+  ACTIF: 'Actif',
+  EXPIRE: 'Expiré',
+  ANNULE: 'Annulé',
+};
+
+export const RECEIPT_TYPE_LABEL: Record<ReceiptType, string> = {
+  COMMISSION_SEQUESTRE_LOCATION: 'Commission de séquestre (location)',
+  COMMISSION_SEQUESTRE_VENTE: 'Commission de séquestre (vente)',
+  BOOST_ANNONCE: 'Mise en avant d’annonce',
+  PACK_VENTE_SECURISEE: 'Pack vente sécurisée',
+};
+
+export const SALE_PACK_STATUS_LABEL: Record<SalePackStatus, string> = {
+  EN_ATTENTE_PAIEMENT: 'En attente de paiement',
+  ACTIF: 'En cours de traitement',
+  TERMINE: 'Terminé',
+  ANNULE: 'Annulé',
+};
+
+export const SALE_PACK_TASK_LABEL: Record<SalePackTaskStatus, string> = {
+  A_FAIRE: 'À faire',
+  EN_COURS: 'En cours',
+  FAIT: 'Fait',
+  NON_APPLICABLE: 'Non applicable',
 };
 
 /** Horodatage court pour la messagerie : « 14:32 » aujourd'hui, « 3 sept. » sinon. */

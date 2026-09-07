@@ -16,6 +16,7 @@ import {
   EscrowState,
   LedgerAccount,
   ListingStatus,
+  ReceiptType,
   ScoreEventReason,
   TransitionEscrowInvalide,
   TransactionType,
@@ -33,6 +34,7 @@ import { AuditService } from '../common/audit/audit.service.js';
 import { HashingService } from '../common/crypto/hashing.service.js';
 import { AppConfigService } from '../config/config.module.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
+import { ReceiptService } from '../billing/receipt.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ScoreService } from '../reputation/score.service.js';
 import { LedgerService } from './ledger.service.js';
@@ -63,6 +65,7 @@ export class EscrowService {
     private readonly hashing: HashingService,
     private readonly notifications: NotificationsService,
     private readonly score: ScoreService,
+    private readonly receipts: ReceiptService,
     @Inject(PAYMENT_PROVIDER) private readonly provider: PaymentProvider,
   ) {}
 
@@ -480,6 +483,19 @@ export class EscrowService {
       await this.notifications.push(escrow.proprietaireId, 'ESCROW_AVANCE_LIBEREE', {
         escrowId: escrow.id,
       });
+      // Reçu de la commission prélevée par monbail (à destination du bailleur).
+      await this.receipts
+        .emit({
+          userId: escrow.proprietaireId,
+          type: ReceiptType.COMMISSION_SEQUESTRE_LOCATION,
+          montantTTC: b.commission + b.fraisService,
+          escrowId: escrow.id,
+          lignes: [
+            { libelle: 'Commission de séquestre', montantHT: b.commission },
+            { libelle: 'Frais de service', montantHT: b.fraisService },
+          ],
+        })
+        .catch((e) => this.logger.warn(`Reçu commission non émis : ${(e as Error).message}`));
       if (!beneficiaire) {
         this.logger.warn(
           `Séquestre ${escrow.id} : bailleur sans compte Mobile Money vérifié — versement à régulariser`,

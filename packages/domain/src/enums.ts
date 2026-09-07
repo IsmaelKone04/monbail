@@ -214,6 +214,8 @@ export const PaymentPurpose = {
   RESTITUTION_CAUTION: 'RESTITUTION_CAUTION',
   DEPOT_ARRHES: 'DEPOT_ARRHES',
   LIBERATION_VENDEUR: 'LIBERATION_VENDEUR',
+  BOOST_ANNONCE: 'BOOST_ANNONCE',
+  PACK_VENTE_SECURISEE: 'PACK_VENTE_SECURISEE',
 } as const;
 export type PaymentPurpose = (typeof PaymentPurpose)[keyof typeof PaymentPurpose];
 
@@ -332,6 +334,48 @@ export const SupportTicketPriority = {
 } as const;
 export type SupportTicketPriority =
   (typeof SupportTicketPriority)[keyof typeof SupportTicketPriority];
+
+// ── Monétisation (M9) ────────────────────────────────────────────────────────
+
+export const BoostOffer = {
+  REMONTEE_7J: 'REMONTEE_7J',
+  MISE_EN_AVANT_14J: 'MISE_EN_AVANT_14J',
+  URGENT_30J: 'URGENT_30J',
+} as const;
+export type BoostOffer = (typeof BoostOffer)[keyof typeof BoostOffer];
+
+export const BoostStatus = {
+  EN_ATTENTE_PAIEMENT: 'EN_ATTENTE_PAIEMENT',
+  ACTIF: 'ACTIF',
+  EXPIRE: 'EXPIRE',
+  ANNULE: 'ANNULE',
+} as const;
+export type BoostStatus = (typeof BoostStatus)[keyof typeof BoostStatus];
+
+export const SalePackStatus = {
+  EN_ATTENTE_PAIEMENT: 'EN_ATTENTE_PAIEMENT',
+  ACTIF: 'ACTIF',
+  TERMINE: 'TERMINE',
+  ANNULE: 'ANNULE',
+} as const;
+export type SalePackStatus = (typeof SalePackStatus)[keyof typeof SalePackStatus];
+
+export const SalePackTaskStatus = {
+  A_FAIRE: 'A_FAIRE',
+  EN_COURS: 'EN_COURS',
+  FAIT: 'FAIT',
+  NON_APPLICABLE: 'NON_APPLICABLE',
+} as const;
+export type SalePackTaskStatus =
+  (typeof SalePackTaskStatus)[keyof typeof SalePackTaskStatus];
+
+export const ReceiptType = {
+  COMMISSION_SEQUESTRE_LOCATION: 'COMMISSION_SEQUESTRE_LOCATION',
+  COMMISSION_SEQUESTRE_VENTE: 'COMMISSION_SEQUESTRE_VENTE',
+  BOOST_ANNONCE: 'BOOST_ANNONCE',
+  PACK_VENTE_SECURISEE: 'PACK_VENTE_SECURISEE',
+} as const;
+export type ReceiptType = (typeof ReceiptType)[keyof typeof ReceiptType];
 
 export const ScoreEventReason = {
   KYC_VERIFIE: 'KYC_VERIFIE',

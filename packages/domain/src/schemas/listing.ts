@@ -283,6 +283,8 @@ export const listingSummarySchema = z.object({
   zoneNonDesservie: z.boolean(),
   photoUrl: z.string().url().nullable(),
   publieLe: z.string().nullable(),
+  /** Mise en avant payante active (M9) — remonte en tête de recherche. */
+  enAvant: z.boolean(),
 });
 export type ListingSummary = z.infer<typeof listingSummarySchema>;
 

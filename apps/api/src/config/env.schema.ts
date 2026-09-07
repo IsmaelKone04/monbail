@@ -121,6 +121,15 @@ export const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
 
+  // Monétisation (M9) — valeurs initiales du barème `PricingConfig` (ensuite
+  // éditable par un admin sans redéploiement). Prix en FCFA.
+  BOOST_REMONTEE_7J_PRICE: z.coerce.number().int().nonnegative().default(2000),
+  BOOST_MISE_EN_AVANT_14J_PRICE: z.coerce.number().int().nonnegative().default(6000),
+  BOOST_URGENT_30J_PRICE: z.coerce.number().int().nonnegative().default(12000),
+  SALE_PACK_PRICE: z.coerce.number().int().nonnegative().default(75000),
+  // Taux de TVA sur les reçus. 0 tant que monbail n'est pas assujetti.
+  TVA_RATE: z.coerce.number().min(0).max(1).default(0),
+
   SMS_PROVIDER: z.enum(['console', 'twilio', 'orange']).default('console'),
   FRAUD_REVIEW_THRESHOLD: z.coerce.number().int().default(70),
   BAROMETER_MIN_SAMPLE: z.coerce.number().int().positive().default(5),

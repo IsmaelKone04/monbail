@@ -11,6 +11,9 @@ const TABS = [
   { href: '/admin/annonces', label: 'Modération des annonces' },
   { href: '/admin/sequestres', label: 'Séquestres & litiges' },
   { href: '/admin/support', label: 'Support' },
+  { href: '/admin/pack-vente', label: 'Packs vente' },
+  { href: '/admin/tarifs', label: 'Tarifs' },
+  { href: '/admin/recus', label: 'Reçus' },
 ];
 
 export function AdminNav() {

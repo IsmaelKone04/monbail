@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+  forwardRef,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Payment } from '@prisma/client';
 import { paymentWebhookSchema, type PaymentWebhookInput } from '@monbail/domain';
@@ -6,6 +13,7 @@ import { AuditService } from '../common/audit/audit.service.js';
 import { IdempotencyService } from '../common/idempotency/idempotency.service.js';
 import { WebhookVerifier } from '../common/webhooks/webhook-verifier.js';
 import { AppConfigService } from '../config/config.module.js';
+import { MonetizationService } from '../monetization/monetization.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { EscrowService } from './escrow.service.js';
 import { SaleEscrowService } from './sale-escrow.service.js';
@@ -42,6 +50,8 @@ export class PaymentWebhookService {
     private readonly audit: AuditService,
     private readonly escrow: EscrowService,
     private readonly saleEscrow: SaleEscrowService,
+    @Inject(forwardRef(() => MonetizationService))
+    private readonly monetization: MonetizationService,
   ) {}
 
   async ingest(input: WebhookIngestInput): Promise<WebhookIngestResult> {
@@ -177,6 +187,9 @@ export class PaymentWebhookService {
         return payment.saleEscrowId
           ? this.saleEscrow.onPayoutConfirmed(payment.id, 'refund')
           : this.escrow.onPayoutConfirmed(payment.id, 'refund');
+      case 'BOOST_ANNONCE':
+      case 'PACK_VENTE_SECURISEE':
+        return this.monetization.onPaid(payment.id, echec);
       default:
         this.logger.warn(`Webhook pour un purpose non géré : ${payment.purpose}`);
     }

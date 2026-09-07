@@ -98,6 +98,9 @@ function AccountView() {
           <Link href="/compte/support">
             <Button variant="ghost">Mes demandes de support</Button>
           </Link>
+          <Link href="/compte/recus">
+            <Button variant="ghost">Mes reçus</Button>
+          </Link>
           <Link href="/aide">
             <Button variant="ghost">Centre d’aide</Button>
           </Link>

@@ -40,6 +40,11 @@ export function ListingCard({ listing }: { listing: ListingSummary }) {
             Zone non desservie
           </span>
         )}
+        {listing.enAvant && (
+          <span className="absolute bottom-2 left-2 rounded bg-brand px-1.5 py-0.5 text-[11px] font-semibold text-white">
+            ★ En avant
+          </span>
+        )}
       </div>
       <div className="space-y-1 p-3">
         <p className="line-clamp-1 font-semibold text-slate-800 group-hover:text-brand">
