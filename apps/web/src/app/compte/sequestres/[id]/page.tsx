@@ -275,6 +275,20 @@ function EscrowDetailContent() {
         </Card>
       )}
 
+      {e.role === 'LOCATAIRE' &&
+        ['FONDS_SECURISES', 'AVANCE_LIBEREE', 'BAIL_ACTIF'].includes(e.state) && (
+          <Card>
+            <h2 className="text-sm font-semibold text-slate-700">Préparer votre emménagement</h2>
+            <p className="mt-1 text-xs text-slate-500">
+              Besoin d’aide pour transporter vos biens ou remettre le logement en état ? Estimez un
+              déménagement ou un ménage auprès de prestataires référencés.
+            </p>
+            <Link href={`/services/demande?escrowId=${e.id}`} className="mt-3 inline-block">
+              <Button variant="secondary">Déménagement & ménage</Button>
+            </Link>
+          </Card>
+        )}
+
       {LITIGE_STATES.includes(e.state) && (
         <Card>
           <button

@@ -2,9 +2,14 @@
 
 > Ce document décrit le modèle de menace, les contrôles en place, la checklist de
 > mise en production et la procédure d'incident. Il est tenu à jour à chaque
-> jalon qui touche à la sécurité. État : **jalon M10 livré** (prix suggéré :
-> endpoint réservé aux rôles bailleur/gestion/admin, suggestion déterministe et
-> non bloquante — pas de surface d'attaque nouvelle sur les flux d'argent).
+> jalon qui touche à la sécurité. État : **jalon M11 livré** (place de marché de
+> services : capture d'intérêt sans aucun flux d'argent ni écriture au grand livre ;
+> dépôt réservé aux usagers non-admin — `NonAdminGuard`, cohérence C1 ; estimation
+> déterministe ; téléphone du prestataire révélé seulement après planification ;
+> note interne admin masquée côté usager — **pas de nouvelle surface d'attaque
+> financière**).
+> M10 : prix suggéré — endpoint réservé bailleur/gestion/admin, déterministe, non
+> bloquant.
 > M9 : monétisation — encaissements au grand livre, reçus immuables (§ 10).
 > M8 : séparation des pouvoirs, monbail Score, médiation (§ 9). M7 : chat temps
 > réel — auth WebSocket, anti-fuite (§ 8). M6 : séquestre + flux d'argent (§ 7).

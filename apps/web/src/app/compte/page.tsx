@@ -108,6 +108,22 @@ function AccountView() {
       </Card>
 
       <Card>
+        <h2 className="text-sm font-semibold text-slate-700">Déménagement & ménage</h2>
+        <p className="mt-1 text-sm text-slate-600">
+          Estimez et réservez un déménagement ou un ménage auprès de prestataires référencés pour
+          votre emménagement.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href="/compte/services">
+            <Button variant="secondary">Mes demandes de service</Button>
+          </Link>
+          <Link href="/services">
+            <Button variant="ghost">Estimer une prestation</Button>
+          </Link>
+        </div>
+      </Card>
+
+      <Card>
         <h2 className="text-sm font-semibold text-slate-700">Mes recherches & alertes</h2>
         <p className="mt-1 text-sm text-slate-600">
           Sauvegardez une recherche depuis l’assistant budget : monbail vous alerte dès qu’une

@@ -33,6 +33,7 @@ import { SupportModule } from './support/support.module.js';
 import { TrustModule } from './trust/trust.module.js';
 import { BillingModule } from './billing/billing.module.js';
 import { MonetizationModule } from './monetization/monetization.module.js';
+import { ServicesModule } from './services/services.module.js';
 
 @Module({
   imports: [
@@ -86,6 +87,7 @@ import { MonetizationModule } from './monetization/monetization.module.js';
     HelpModule,
     SupportModule,
     TrustModule,
+    ServicesModule,
   ],
   controllers: [AppController],
   providers: [

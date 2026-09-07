@@ -11,6 +11,9 @@ import {
   type ReceiptType,
   type SalePackStatus,
   type SalePackTaskStatus,
+  type ServiceDistance,
+  type ServiceRequestStatus,
+  type ServiceType,
   type KycStatus,
   type ListingReportMotif,
   type ListingStatus,
@@ -153,6 +156,30 @@ export function notificationTexte(
         texte: `${String(payload.nombre ?? 'De nouvelles')} annonce(s) correspondent à « ${String(
           payload.recherche ?? 'votre recherche',
         )} ».`,
+      };
+    case 'SERVICE_DEMANDE_RECUE':
+      return {
+        titre: 'Nouvelle demande de service',
+        texte: `${String(payload.reference ?? '')} — ${String(payload.type ?? 'service')} à traiter.`,
+      };
+    case 'SERVICE_DEMANDE_ANNULEE':
+      return {
+        titre: 'Demande de service annulée',
+        texte: `L’usager a annulé la demande ${String(payload.reference ?? '')}.`,
+      };
+    case 'SERVICE_STATUT': {
+      const st = typeof payload.status === 'string' ? payload.status : null;
+      return {
+        titre: 'Suivi de votre demande de service',
+        texte: `${String(payload.reference ?? 'Votre demande')} : ${
+          (st && SERVICE_REQUEST_STATUS_LABEL[st as ServiceRequestStatus]) ?? 'mise à jour'
+        }.`,
+      };
+    }
+    case 'SERVICE_MESSAGE':
+      return {
+        titre: 'Message de l’équipe services',
+        texte: `Un message a été ajouté à votre demande ${String(payload.reference ?? '')}.`,
       };
     default:
       return { titre: template, texte: motif ?? '' };
@@ -344,6 +371,40 @@ export const SALE_PACK_TASK_LABEL: Record<SalePackTaskStatus, string> = {
   EN_COURS: 'En cours',
   FAIT: 'Fait',
   NON_APPLICABLE: 'Non applicable',
+};
+
+// ── Place de marché de services (M11) ──────────────────────────────────────
+
+export const SERVICE_TYPE_LABEL: Record<ServiceType, string> = {
+  DEMENAGEMENT: 'Déménagement',
+  MENAGE: 'Ménage',
+};
+
+export const SERVICE_REQUEST_STATUS_LABEL: Record<ServiceRequestStatus, string> = {
+  NOUVELLE: 'Demande reçue',
+  EN_QUALIFICATION: 'En cours de qualification',
+  DEVIS_ENVOYE: 'Devis envoyé',
+  PLANIFIEE: 'Intervention planifiée',
+  REALISEE: 'Prestation réalisée',
+  ANNULEE: 'Annulée',
+};
+
+export const SERVICE_REQUEST_STATUS_TONE: Record<
+  ServiceRequestStatus,
+  'neutral' | 'success' | 'warning' | 'danger' | 'brand'
+> = {
+  NOUVELLE: 'warning',
+  EN_QUALIFICATION: 'brand',
+  DEVIS_ENVOYE: 'brand',
+  PLANIFIEE: 'success',
+  REALISEE: 'success',
+  ANNULEE: 'neutral',
+};
+
+export const SERVICE_DISTANCE_LABEL: Record<ServiceDistance, string> = {
+  MEME_COMMUNE: 'Dans la même commune',
+  GRAND_ABIDJAN: 'Ailleurs dans le Grand Abidjan',
+  INTERIEUR_PAYS: 'Vers l’intérieur du pays',
 };
 
 /** Horodatage court pour la messagerie : « 14:32 » aujourd'hui, « 3 sept. » sinon. */

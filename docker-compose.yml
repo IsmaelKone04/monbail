@@ -130,6 +130,8 @@ services:
       TVA_RATE: ${TVA_RATE:-0}
       # Prix suggéré (M10)
       PRICE_SUGGESTION_ENABLED: ${PRICE_SUGGESTION_ENABLED:-true}
+      # Place de marché de services (M11)
+      SERVICE_MARKETPLACE_ENABLED: ${SERVICE_MARKETPLACE_ENABLED:-true}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       # Documentation OpenAPI : à passer à `false` en production.
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}

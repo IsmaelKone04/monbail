@@ -36,6 +36,9 @@ export function SiteHeader() {
           <Link href="/barometre" className="font-medium text-slate-600 hover:text-brand">
             Baromètre
           </Link>
+          <Link href="/services" className="font-medium text-slate-600 hover:text-brand">
+            Services
+          </Link>
           <Link href="/tarifs" className="font-medium text-slate-600 hover:text-brand">
             Tarifs
           </Link>

@@ -961,3 +961,79 @@ M6 / M7 / M8 / M9 au vert.
 
 **Prochaine étape** : jalon M11 — place de marché de services (déménagement,
 ménage), en commençant par une capture d'intérêt à la réservation.
+
+---
+
+## 2026-09-05 — Jalon M11 : place de marché de services (déménagement & ménage)
+
+Deux services additionnels à l'emménagement (note `question.txt`) : le
+**déménagement** des biens vers le nouveau logement et le **ménage** de la
+nouvelle demeure. Conformément à la feuille de route, cette première étape se
+limite à une **capture d'intérêt** — pas encore de paiement par la plateforme ni
+de mise en concurrence des prestataires (phase 2, § 21 du cahier des charges).
+
+- **Domaine** (`services.ts`) — barème **entièrement déterministe**, versionné en
+  clair comme les poids du monbail Score. `tailleLogement(surface, pièces)` retient
+  le critère le plus contraignant (PETIT / MOYEN / GRAND / TRES_GRAND).
+  `estimerService` : base par gabarit (ménage 20 k → 80 k ; déménagement 45 k →
+  250 k), × facteur de distance (même commune / Grand Abidjan ×1,25 / intérieur
+  ×1,8), + surcoût d'étages sans ascenseur (8 k / niveau, plafond 8), × options
+  (emballage +20 %, ménage approfondi +40 %, vitres +5 k). `arrondiService` cale
+  au multiple de 5 000, plancher 10 000 ; fourchette ± 20 %. La liste des
+  hypothèses retenues est renvoyée pour affichage.
+- **API** (`services/`) — `POST /services/estimation` **public** (calcul pur, sans
+  persistance ; utile aussi au futur mobile). `POST /services/demandes` (usager
+  **non-admin** — `NonAdminGuard`) fige l'estimation dans `ServiceRequest`
+  (référence `SRV-XXXXX`), notifie les admins. `GET /services/demandes[/:id]`,
+  `POST …/annuler` (tant que non réalisée), `POST …/avis` (note 1–5 une seule
+  fois, après réalisation → recalcul de `noteMoyenne` / `nbAvis` du prestataire).
+  Côté admin : `GET/POST /admin/services/demandes[/:id]` (statut, devis ferme,
+  date, affectation d'un prestataire, message usager, **note interne** masquée
+  côté usager), `GET/POST /admin/services/prestataires[/:id]` (annuaire vérifié
+  hors plateforme, pas d'auto-inscription). Garde-fous : devis obligatoire avant
+  `DEVIS_ENVOYE`, date avant `PLANIFIEE` ; le téléphone du prestataire n'est
+  communiqué qu'une fois l'intervention planifiée. Flag
+  `SERVICE_MARKETPLACE_ENABLED` (l'estimation reste calculable même désactivé).
+- **Web** — `/services` (landing publique : deux offres, estimateur en direct via
+  la fonction domaine — instantané, sans réseau —, annuaire des prestataires),
+  `/services/demande` (formulaire complet + aperçu d'estimation, dépôt),
+  `/compte/services[/:id]` (suivi par étapes, devis, annulation, notation),
+  `/admin/services` (onglets Demandes / Prestataires). Relance « préparer votre
+  emménagement » sur `/compte/sequestres/:id` dès les fonds sécurisés. Entrées de
+  nav (`Services`, carte `/compte`, onglet admin).
+- **Schéma** — enums `ServiceType`, `ServiceRequestStatus`, `LogementTaille`,
+  `ServiceDistance` ; modèles `ServiceProvider` (dont `communes Commune[]`,
+  `noteMoyenne`, `nbAvis`) et `ServiceRequest` (contexte logement + options +
+  estimation figée + suivi + avis). Migration `20260905090000_m11_services`.
+  4 prestataires de démonstration ajoutés au seed.
+
+**Choix notables** :
+
+- **Barème déterministe, pas de devis « boîte noire ».** L'usager voit le montant
+  **et** les hypothèses qui le composent. Reproductible : le web calcule l'aperçu
+  côté client avec la même fonction que le serveur fige au dépôt.
+- **Capture d'intérêt d'abord.** Aucun encaissement, aucune écriture au grand
+  livre : le risque et la surface d'attaque financière sont nuls. Le paiement
+  plateforme suivra quand le flux prestataires sera rodé.
+- **Prestataires référencés, pas de marketplace ouverte.** L'équipe monbail
+  qualifie chaque demande et choisit le prestataire — cohérent avec la promesse
+  anti-fraude ; la mise en concurrence viendra plus tard.
+- **`NonAdminGuard` sur le dépôt** (cohérence C1 : un admin ne se comporte jamais
+  en usager du marché).
+- **Pas de migration NestJS 11** (décision M5 maintenue).
+
+**Tests** : **153 domaine** (+12 : `services` — gabarit, arrondi, bornage des
+étages, barème ménage / déménagement, déterminisme) + **90 api** (+9 :
+`ServicesService` — délégation au barème, estimation figée + référence + notif,
+place de marché désactivée, annulation impossible après réalisation, notation
+conditionnée + recalcul de la moyenne prestataire, devis obligatoire avant envoi,
+notification au changement de statut). E2E `docker compose` M11 **28/28** :
+contenu public, estimation déterministe (ménage approfondi, déménagement multi-
+options), dépôt refusé à l'admin (403), estimation figée au dépôt, note interne
+masquée, chaîne qualification → devis (garde-fou) → affectation → planification
+(garde-fou) → réalisation, téléphone prestataire révélé après planification,
+avis unique + recalcul de la moyenne. Régression M6 50 / M7 33 / M8 35 / M9 29 /
+M10 20 au vert.
+
+**Prochaine étape** : jalon M12 — client mobile natif (Expo) + documentation
+finale, puis **audit global** du projet (`docs/CORRECTIONS-A-FAIRE.md`).

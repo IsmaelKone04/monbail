@@ -144,6 +144,12 @@ export const envSchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
 
+  // Place de marché de services (M11) — dépôt de demandes de déménagement / ménage.
+  SERVICE_MARKETPLACE_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
   // Alertes des recherches sauvegardées : balayage périodique toutes les 5 min.
   SAVED_SEARCH_ALERTS_ENABLED: z
     .enum(['true', 'false'])

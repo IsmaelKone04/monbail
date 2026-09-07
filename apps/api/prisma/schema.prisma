@@ -422,6 +422,44 @@ enum ReceiptType {
   @@schema("public")
 }
 
+// ── Place de marché de services (M11) ────────────────────────────────────────
+
+enum ServiceType {
+  DEMENAGEMENT
+  MENAGE
+
+  @@schema("public")
+}
+
+enum ServiceRequestStatus {
+  NOUVELLE
+  EN_QUALIFICATION
+  DEVIS_ENVOYE
+  PLANIFIEE
+  REALISEE
+  ANNULEE
+
+  @@schema("public")
+}
+
+// Gabarit du logement, dérivé de la surface et du nombre de pièces au dépôt.
+enum LogementTaille {
+  PETIT
+  MOYEN
+  GRAND
+  TRES_GRAND
+
+  @@schema("public")
+}
+
+enum ServiceDistance {
+  MEME_COMMUNE
+  GRAND_ABIDJAN
+  INTERIEUR_PAYS
+
+  @@schema("public")
+}
+
 // Motif d'un mouvement de monbail Score. Chaque valeur porte un poids fixe
 // (voir packages/domain/src/reputation.ts) — le score est 100 % déterministe.
 enum ScoreEventReason {
@@ -501,6 +539,7 @@ model User {
   salePackOrders              SalePackOrder[]
   receipts                    Receipt[]
   pricingUpdates              PricingConfig[]
+  serviceRequests             ServiceRequest[]
 
   @@index([role])
   @@index([kycStatus])
@@ -1402,6 +1441,94 @@ model Receipt {
   emisLe     DateTime    @default(now())
 
   @@index([userId, emisLe])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Place de marché de services (M11) — déménagement & ménage
+// ──────────────────────────────────────────────────────────────────────────────
+
+// Prestataire référencé par monbail (vérifié hors plateforme). Pas d'auto-
+// inscription au MVP : l'équipe qualifie chaque demande et confie l'intervention.
+model ServiceProvider {
+  id          String           @id @default(uuid()) @db.Uuid
+  nom         String
+  type        ServiceType
+  communes    Commune[]
+  telephone   String
+  email       String?
+  actif       Boolean          @default(true)
+  // Agrégat des avis laissés par les usagers après intervention.
+  noteMoyenne Float?
+  nbAvis      Int              @default(0)
+  requests    ServiceRequest[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([type, actif])
+  @@schema("public")
+}
+
+// Demande de service déposée par un usager. Étape 1 : capture d'intérêt +
+// estimation déterministe figée. Le devis ferme et la planification sont saisis
+// par l'équipe monbail.
+model ServiceRequest {
+  id           String               @id @default(uuid()) @db.Uuid
+  reference    String               @unique // "SRV-XXXXX"
+  requesterId  String               @db.Uuid
+  requester    User                 @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  type         ServiceType
+  status       ServiceRequestStatus @default(NOUVELLE)
+
+  // Contexte du logement
+  taille       LogementTaille
+  commune      Commune
+  quartier     String?
+  adresse      String?
+  surfaceM2    Int
+  nombrePieces Int
+
+  // Déménagement
+  communeDepart       Commune?
+  distance            ServiceDistance?
+  etagesSansAscenseur Int?
+  emballage           Boolean          @default(false)
+
+  // Ménage
+  menageApprofondi Boolean @default(false)
+  vitres           Boolean @default(false)
+
+  dateSouhaitee DateTime?
+  notes         String?
+
+  // Estimation figée au dépôt (barème packages/domain/src/services.ts)
+  montantEstime   Int
+  fourchetteBasse Int
+  fourchetteHaute Int
+  hypotheses      Json
+
+  // Suivi par l'équipe monbail
+  prestataireId      String?          @db.Uuid
+  prestataire        ServiceProvider? @relation(fields: [prestataireId], references: [id])
+  montantDevis       Int?
+  dateProgrammee     DateTime?
+  messagePrestataire String?
+  noteInterne        String?
+
+  // Rattachement optionnel à un séquestre (emménagement en cours)
+  escrowId String? @db.Uuid
+
+  // Avis après réalisation
+  note        Int?
+  commentaire String?
+  evalueeLe   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([requesterId, createdAt])
+  @@index([status, createdAt])
+  @@index([prestataireId])
   @@schema("public")
 }
 

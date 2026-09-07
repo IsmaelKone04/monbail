@@ -5,14 +5,24 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M10 — prix suggéré (baromètre v2) livré**. Au dépôt
-> d'une annonce, monbail propose un **loyer / prix conseillé déterministe** (sans
-> IA) : médiane pondérée du prix au m² observé (**quartier exact** si l'échantillon
-> suffit, sinon commune + type de bien), × la surface, arrondie ; fourchette
-> ± 15 % et positionnement en direct du prix saisi. Indicatif, **jamais bloquant**.
-> `GET /barometre/prix-suggere` (bailleur / gestion / admin). L'écart entre
-> l'estimation et le montant demandé est figé sur l'annonce (`prixSuggere`,
-> `prixSuggereEcart`) pour préparer le moteur de prix du § 18.
+> État d'avancement : **jalon M11 — place de marché de services livrée** (étape 1 :
+> capture d'intérêt). monbail propose le **déménagement** de vos biens et le
+> **ménage** de votre nouvelle demeure auprès de **prestataires référencés**.
+> Estimation **100 % déterministe** (barème fixe : gabarit du logement × distance /
+> options, arrondi à 5 000, fourchette ± 20 %) via `POST /services/estimation`
+> (public). `POST /services/demandes` fige l'estimation et confie la demande à
+> l'équipe monbail, qui la qualifie, envoie un **devis ferme**, affecte un
+> prestataire et planifie l'intervention ; l'usager note la prestation (1–5),
+> moyenne agrégée par prestataire. **Aucun flux d'argent** à ce stade : le paiement
+> par la plateforme et la mise en concurrence des prestataires viendront en phase 2.
+> Écrans `/services`, `/services/demande`, `/compte/services`, `/admin/services` +
+> relance depuis le séquestre. Flag `SERVICE_MARKETPLACE_ENABLED`.
+> Rappel M10 — prix suggéré (baromètre v2) : au dépôt d'une annonce, un **loyer /
+> prix conseillé déterministe** (sans IA) — médiane pondérée du prix au m² observé
+> (**quartier exact** si l'échantillon suffit, sinon commune + type de bien) × la
+> surface, arrondie ; fourchette ± 15 %, positionnement en direct du prix saisi ;
+> indicatif, **jamais bloquant** ; `GET /barometre/prix-suggere`. Écart figé sur
+> l'annonce (`prixSuggere`, `prixSuggereEcart`).
 > Rappel M9 : **jalon monétisation**. **Publier une annonce et
 > chercher restent gratuits** ; monbail se rémunère sur le séquestre (commission
 > désormais **visible** sur `/tarifs`) et sur des **options facultatives** : **boosts
@@ -40,13 +50,14 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > du marché** (`/barometre`). Rappel M3 : assistant budget, recherches sauvegardées +
 > alertes, notifications. Rappel M2 : annonces, rattachement souple, photos
 > filigranées, modération. Socle M0/M1 inchangé.
-> Écrans web : `/annonces`, `/barometre`, `/assistant-budget`, `/aide`, `/tarifs`,
-> `/transparence`, `/compte/annonces*` (dont promotion), `/compte/recherches*`,
-> `/compte/sequestres*`, `/compte/messages*`, `/compte/support*`, `/compte/score`,
-> `/compte/recus*`, `/admin` (tableau de bord), `/admin/sequestres`,
-> `/admin/support`, `/admin/pack-vente`, `/admin/tarifs`, `/admin/recus`,
-> `/notifications`.
-> Suite : M11 place de marché de services (déménagement, ménage). Voir [docs/RAPPORT.md](docs/RAPPORT.md),
+> Écrans web : `/annonces`, `/barometre`, `/services`, `/assistant-budget`, `/aide`,
+> `/tarifs`, `/transparence`, `/compte/annonces*` (dont promotion), `/compte/recherches*`,
+> `/compte/sequestres*`, `/compte/messages*`, `/compte/services*`, `/compte/support*`,
+> `/compte/score`, `/compte/recus*`, `/admin` (tableau de bord), `/admin/sequestres`,
+> `/admin/support`, `/admin/services`, `/admin/pack-vente`, `/admin/tarifs`,
+> `/admin/recus`, `/notifications`.
+> Suite : M12 client mobile natif (Expo) + docs finales, puis audit global.
+> Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/SECURITE.md](docs/SECURITE.md),
 > [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
@@ -101,6 +112,10 @@ Marché initial : **Grand Abidjan**, logements résidentiels à louer.
   positionnement du prix saisi. Indicatif, jamais bloquant.
 - **Chat sécurisé** — messagerie temps réel (WebSocket), numéros personnels masqués,
   détection des tentatives de contournement, alertes anti-arnaque contextuelles.
+- **Services à l'emménagement** — déménagement et ménage auprès de prestataires
+  référencés ; estimation **déterministe** (barème fixe selon le gabarit du logement),
+  demande qualifiée par l'équipe monbail avec devis ferme, planification et avis.
+  Étape 1 : capture d'intérêt, sans paiement plateforme.
 
 ## Sécurité & lutte contre la fraude
 
@@ -310,7 +325,7 @@ Un nouveau compte créé via `/inscription` démarre au statut KYC _non vérifi�
 parcours `Mon compte › Vérifier mon identité` permet de le faire passer _en cours_,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés (M1 → M10)
+### Parcours & routes livrés (M1 → M11)
 
 | Domaine                 | API (`/api/…`)                                                                                                                                                                                    | Web                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -341,6 +356,7 @@ puis l'admin le valide depuis `Administration › Vérifications KYC`.
 | Boosts d'annonce        | `GET /boosts/offres` _(public)_, `POST /listings/:id/boost`, `GET /compte/boosts`, `GET /admin/boosts`                                                                                                                                                                         | `/compte/annonces/:id`                                                            |
 | Pack vente sécurisée    | `POST /listings/:id/pack-vente`, `GET /listings/:id/pack-vente`, `GET /admin/pack-vente`, `POST /admin/pack-vente/:id/taches`                                                                                                                                                   | `/compte/annonces/:id`, `/admin/pack-vente`                                       |
 | Reçus                   | `GET /compte/recus`, `GET /compte/recus/:id`, `GET /admin/recus`                                                                                                                                                                                                              | `/compte/recus`, `/compte/recus/:id`, `/admin/recus`                              |
+| Services (M11)          | `GET /services/offres`, `GET /services/prestataires`, `POST /services/estimation` _(public)_ ; `POST/GET /services/demandes`, `GET /services/demandes/:id`, `POST /services/demandes/:id/annuler`, `POST /services/demandes/:id/avis` ; `GET/POST /admin/services/demandes[/:id]`, `GET/POST /admin/services/prestataires[/:id]` | `/services`, `/services/demande`, `/compte/services`, `/compte/services/:id`, `/admin/services` |
 
 Sécurité : mots de passe **argon2id**, refresh tokens opaques stockés hachés (SHA-256 +
 poivre) avec **rotation** et détection de réutilisation, IP/empreintes **pseudonymisées**

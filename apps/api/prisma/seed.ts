@@ -500,6 +500,43 @@ async function main(): Promise<void> {
   await prisma.helpArticle.deleteMany({});
   await prisma.helpArticle.createMany({ data: articles });
 
+  // ── Prestataires de services référencés (M11) ──────────────────────────────
+  await prisma.serviceProvider.deleteMany({});
+  await prisma.serviceProvider.createMany({
+    data: [
+      {
+        nom: 'Abidjan Déménagements Express',
+        type: 'DEMENAGEMENT',
+        communes: ['COCODY', 'MARCORY', 'PLATEAU', 'TREICHVILLE', 'YOPOUGON'],
+        telephone: '+2250707010101',
+        email: 'contact@ade-ci.example',
+        actif: true,
+      },
+      {
+        nom: 'TransLagune Manutention',
+        type: 'DEMENAGEMENT',
+        communes: ['YOPOUGON', 'ABOBO', 'ADJAME', 'ATTECOUBE', 'ANYAMA'],
+        telephone: '+2250505020202',
+        actif: true,
+      },
+      {
+        nom: 'Net’Maison Services',
+        type: 'MENAGE',
+        communes: ['COCODY', 'MARCORY', 'PLATEAU', 'KOUMASSI', 'PORT_BOUET'],
+        telephone: '+2250101030303',
+        email: 'hello@netmaison.example',
+        actif: true,
+      },
+      {
+        nom: 'Éclat Ménage Abidjan',
+        type: 'MENAGE',
+        communes: ['YOPOUGON', 'ABOBO', 'BINGERVILLE', 'SONGON'],
+        telephone: '+2250747040404',
+        actif: true,
+      },
+    ],
+  });
+
   console.log('Seed terminé :');
   console.table([
     { role: 'ADMIN', phone: admin.phone, mdp: MDP_DEMO },

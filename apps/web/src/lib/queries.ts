@@ -38,6 +38,11 @@ import type {
   SalePackView,
   ReceiptListItem,
   ReceiptView,
+  ServiceOffre,
+  ServiceProviderPublic,
+  ServiceProviderView,
+  ServiceRequestListItem,
+  ServiceRequestView,
 } from '@monbail/domain';
 import { apiGet } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -467,6 +472,83 @@ export function useAdminPacks(enabled: boolean, statusFilter?: string): UseQuery
       authFetch<SalePackView[]>(`/admin/pack-vente${statusFilter ? `?status=${statusFilter}` : ''}`),
     enabled,
     refetchInterval: 30_000,
+  });
+}
+
+// ── Place de marché de services (M11) ──────────────────────────────────────
+
+export function useServiceOffres(): UseQueryResult<ServiceOffre[]> {
+  return useQuery({
+    queryKey: ['services', 'offres'],
+    queryFn: () => apiGet<ServiceOffre[]>('/services/offres'),
+    staleTime: 3_600_000,
+  });
+}
+
+export function useServiceProviders(type?: string): UseQueryResult<ServiceProviderPublic[]> {
+  return useQuery({
+    queryKey: ['services', 'prestataires', type ?? 'tous'],
+    queryFn: () =>
+      apiGet<ServiceProviderPublic[]>(`/services/prestataires${type ? `?type=${type}` : ''}`),
+    staleTime: 300_000,
+  });
+}
+
+export function useMyServiceRequests(): UseQueryResult<ServiceRequestListItem[]> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['services', 'mine'],
+    queryFn: () => authFetch<ServiceRequestListItem[]>('/services/demandes'),
+    enabled: status === 'authenticated',
+    refetchInterval: 30_000,
+  });
+}
+
+export function useServiceRequest(id: string): UseQueryResult<ServiceRequestView> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['services', 'demande', id],
+    queryFn: () => authFetch<ServiceRequestView>(`/services/demandes/${id}`),
+    enabled: status === 'authenticated' && Boolean(id),
+    refetchInterval: 20_000,
+  });
+}
+
+export function useAdminServiceRequests(
+  enabled: boolean,
+  statusFilter?: string,
+  typeFilter?: string,
+): UseQueryResult<ServiceRequestListItem[]> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'services', 'demandes', statusFilter ?? 'tous', typeFilter ?? 'tous'],
+    queryFn: () =>
+      authFetch<ServiceRequestListItem[]>(
+        `/admin/services/demandes${searchQueryString({ status: statusFilter, type: typeFilter })}`,
+      ),
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useAdminServiceRequest(
+  id: string,
+  enabled: boolean,
+): UseQueryResult<ServiceRequestView> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'services', 'demande', id],
+    queryFn: () => authFetch<ServiceRequestView>(`/admin/services/demandes/${id}`),
+    enabled: enabled && Boolean(id),
+  });
+}
+
+export function useAdminServiceProviders(enabled: boolean): UseQueryResult<ServiceProviderView[]> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'services', 'prestataires'],
+    queryFn: () => authFetch<ServiceProviderView[]>('/admin/services/prestataires'),
+    enabled,
   });
 }
 
