@@ -1339,7 +1339,7 @@ position hors pays, rejet 422, authentification) ; suite complète sans régress
 **Reste du lot** : B (meublé courte durée, 4 sous-lots), D (formulaire adaptatif),
 E (refonte UI/UX). Voir `question.txt`.
 
-## 2026-09-08 — Lot B : location meublée courte durée (jalon `m15`) — `__HASH_M15__`
+## 2026-09-08 — Lot B : location meublée courte durée (jalon `m15`) — `9fba2af`
 
 **Contexte** : demande d'Ismaël (lot produit, point 1 de `question.txt`) —
 résidences meublées / courte durée, loyer au jour, règlement intérieur, heures
