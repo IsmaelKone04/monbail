@@ -22,6 +22,7 @@ import {
   plafondsLegauxApplicables,
   positionnerPrix,
   verifierAvanceCaution,
+  type CourteDureeTermsInput,
   type CreateListingInput,
   type Listing,
   type ListingModerationInput,
@@ -189,6 +190,7 @@ export class ListingsService {
       avanceDemandee?: number;
       cautionDemandee?: number;
       prixVente?: number;
+      courteDuree?: CourteDureeTermsInput;
     },
     ctx: Ctx,
   ): Promise<MyListing> {
@@ -197,25 +199,55 @@ export class ListingsService {
       throw new ConflictException('Cette annonce ne peut plus être modifiée dans son état actuel');
     }
 
+    const { courteDuree, ...champs } = input;
     const isLocation = listing.transactionType === TransactionType.LOCATION;
-    if (!isLocation && (input.loyerMensuel !== undefined || input.avanceDemandee !== undefined || input.cautionDemandee !== undefined)) {
+    const isCourteDuree = listing.transactionType === TransactionType.COURTE_DUREE;
+
+    if (!isLocation && (champs.loyerMensuel !== undefined || champs.avanceDemandee !== undefined || champs.cautionDemandee !== undefined)) {
       throw new BadRequestException('Une annonce de vente ne comporte pas de loyer, d’avance ni de caution.');
     }
-    if (isLocation && input.prixVente !== undefined) {
-      throw new BadRequestException('Une annonce de location ne comporte pas de prix de vente.');
+    if (listing.transactionType !== TransactionType.VENTE && champs.prixVente !== undefined) {
+      throw new BadRequestException('Cette annonce ne comporte pas de prix de vente.');
+    }
+    if (courteDuree && !isCourteDuree) {
+      throw new BadRequestException(
+        'Les conditions de séjour ne concernent que les annonces meublées courte durée.',
+      );
     }
 
     if (isLocation && plafondsLegauxApplicables(TransactionType.LOCATION, listing.propertyType)) {
-      const loyer = input.loyerMensuel ?? listing.loyerMensuel ?? 0;
-      const avance = input.avanceDemandee ?? listing.avanceDemandee ?? 0;
-      const caution = input.cautionDemandee ?? listing.cautionDemandee ?? 0;
+      const loyer = champs.loyerMensuel ?? listing.loyerMensuel ?? 0;
+      const avance = champs.avanceDemandee ?? listing.avanceDemandee ?? 0;
+      const caution = champs.cautionDemandee ?? listing.cautionDemandee ?? 0;
       const legal = verifierAvanceCaution({ loyerMensuel: loyer, avance, caution });
       if (!legal.conforme) throw new BadRequestException(legal.violations.join(' '));
     }
 
+    const data: Prisma.ListingUpdateInput = { ...champs };
+    if (courteDuree) {
+      Object.assign(data, {
+        tarifJournee: courteDuree.tarifJournee,
+        tarifDemiJournee: courteDuree.tarifDemiJournee ?? null,
+        sejourProlongeSeuilNuits: courteDuree.sejourProlongeSeuilNuits ?? null,
+        sejourProlongeRemisePct: courteDuree.sejourProlongeRemisePct ?? null,
+        sejourMinNuits: courteDuree.sejourMinNuits,
+        sejourMaxNuits: courteDuree.sejourMaxNuits ?? null,
+        capaciteVoyageurs: courteDuree.capaciteVoyageurs,
+        heureArriveeDebut: courteDuree.heureArriveeDebut,
+        heureArriveeFin: courteDuree.heureArriveeFin,
+        heureDepart: courteDuree.heureDepart,
+        animauxAutorises: courteDuree.animauxAutorises,
+        fumeurAutorise: courteDuree.fumeurAutorise,
+        mineursAutorises: courteDuree.mineursAutorises,
+        fetesAutorisees: courteDuree.fetesAutorisees,
+        reglesComplementaires: courteDuree.reglesComplementaires ?? null,
+        politiqueAnnulation: courteDuree.politiqueAnnulation,
+      });
+    }
+
     const updated = await this.prisma.listing.update({
       where: { id },
-      data: input,
+      data,
       include: { photos: { orderBy: { ordre: 'asc' } } },
     });
     await this.audit.record({
@@ -225,7 +257,7 @@ export class ListingsService {
       entityId: id,
       ip: ctx.ip,
       userAgent: ctx.userAgent,
-      metadata: { champs: Object.keys(input) },
+      metadata: { champs: Object.keys(data) },
     });
     return this.toMyListing(updated);
   }

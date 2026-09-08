@@ -1414,3 +1414,64 @@ simulé) → fonds sécurisés, confirmation d'arrivée, libération à l'hôte 
 
 **Reste du lot** : D (formulaire de dépôt adaptatif, s'appuie sur `nouvelle/page.tsx`),
 E (refonte UI/UX transversale). Voir `question.txt`.
+
+## 2026-09-08 — Lot D : formulaire de dépôt d'annonce adaptatif (jalon `m16`) — `__HASH_M16__`
+
+**Contexte** : demande d'Ismaël (lot produit, point 3 de `question.txt`) — « le
+formulaire de dépôt doit s'adapter au type de bien (maison meublée, location,
+vente, terrain…) ». Le formulaire existant adaptait déjà (conditions `isX ?`
+imbriquées) mais était devenu un long scroll de ~620 lignes après le Lot B.
+Arbitrages tranchés avec Ismaël : **assistant multi-étapes** (plutôt qu'une page
+unique restructurée) et **inclure l'édition des conditions courte durée** dans la
+page de modification (manque du Lot B).
+
+**Livré** :
+
+- **Domaine** — `formulaire-annonce.ts` : `plandeSaisieAnnonce(transaction, type)`
+  renvoie les étapes ordonnées (nature → bien → localisation → conditions →
+  rattachement → photos) et les drapeaux dérivés (pièces requises, meublé
+  autorisé / forcé, plafonds loi 2019-576, référence foncière obligatoire,
+  bornes et libellé de surface). `NATURES_DE_BIEN` (matrice transaction ×
+  catégorie proposée — la courte durée uniquement pour un logement),
+  `natureBienAutorisee`, `champAnnonceActif`. Fonctions pures, réutilisées par
+  la création **et** la modification. `updateListingSchema` accepte désormais un
+  bloc `courteDuree`.
+- **API** — `ListingsService.update` extrait `courteDuree` du payload, le refuse
+  hors annonce `COURTE_DUREE`, et l'aplati dans les colonnes du `Listing`.
+  Correction au passage : le contrôle « pas de prix de vente » ne visait que la
+  location, il vise maintenant tout ce qui n'est pas une vente.
+- **Web** — `components/annonce/formulaire-annonce.tsx` : assistant 6 étapes,
+  barre de progression cliquable (retour en arrière), validation par étape (pas
+  d'avance tant qu'une étape est invalide), récapitulatif avant envoi. Étape 1
+  « Nature du bien » = un choix pivot (Louer / Vendre / Courte durée × Logement /
+  Terrain / Local, combinaisons invalides désactivées) qui reconfigure la suite.
+  `nouvelle/page.tsx` réduit à un wrapper. `[id]/modifier/page.tsx` : 3 branches
+  (location / vente / courte durée) au lieu de 2 — corrige l'affichage d'un champ
+  « prix de vente » sur une annonce courte durée — et ajoute le bloc d'édition
+  complet des conditions de séjour (tarif, règlement, horaires, politique).
+- **E2E** — nouvelle suite `m16-formulaire-annonce` : `POST /listings` de bout en
+  bout (upload signé MinIO + création) pour les 5 archétypes (location logement,
+  courte durée, vente logement, vente terrain, bail commercial) ; rejets attendus
+  (terrain en vente sans référence foncière, avance > 2 mois, courte durée sur
+  terrain, courte durée avec loyer) ; `PATCH` des conditions courte durée +
+  refus du bloc sur une location classique. **Aucune suite verte ne créait
+  d'annonce via l'API jusqu'ici** (m2/m3/m4a périmées depuis M4).
+
+**Choix** :
+
+- **Descripteur déclaratif dans le domaine** plutôt que la logique
+  d'affichage éparpillée dans le composant : une seule source de vérité pour
+  « qu'est-ce qui s'applique à ce type de bien », testable, partagée
+  création / modification.
+- **Assistant, pas page unique** : mobile-first (priorité projet), guide le
+  bailleur, réduit les erreurs de saisie. L'état reste local (pas de routage
+  entre étapes → pas de perte de saisie).
+- **Édition courte durée dans la modification** : le bailleur peut changer le
+  tarif à la nuitée, le règlement et la politique après publication — comble un
+  manque du Lot B, sans nouvelle migration (les colonnes existent).
+
+**Vérification** : domaine **221 tests** (+13 `formulaire-annonce`), api 123 ;
+`turbo run typecheck lint test` 11/11 ; build web OK (`nouvelle` 10,4 kB).
+Nouvelle suite E2E `m16-formulaire-annonce` ; suite complète sans régression.
+
+**Reste du lot** : E (refonte UI/UX transversale). Voir `question.txt`.

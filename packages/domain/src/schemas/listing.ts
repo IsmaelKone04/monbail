@@ -261,6 +261,8 @@ export const updateListingSchema = z
     avanceDemandee: z.number().int().nonnegative().optional(),
     cautionDemandee: z.number().int().nonnegative().optional(),
     prixVente: z.number().int().min(SALE_PRICE_MIN).max(SALE_PRICE_MAX).optional(),
+    /** Conditions du séjour — accepté seulement sur une annonce `COURTE_DUREE`. */
+    courteDuree: courteDureeTermsSchema.optional(),
   })
   .refine((v) => Object.values(v).some((x) => x !== undefined), {
     message: 'Aucune modification fournie',

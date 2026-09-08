@@ -65,6 +65,12 @@ export class UpdateListingDto {
   @ApiPropertyOptional() avanceDemandee?: number;
   @ApiPropertyOptional() cautionDemandee?: number;
   @ApiPropertyOptional() prixVente?: number;
+  @ApiPropertyOptional({
+    description: 'Annonce courte durée : conditions du séjour (tarif, règlement, horaires, politique).',
+    type: 'object',
+    additionalProperties: true,
+  })
+  courteDuree?: Record<string, unknown>;
 }
 
 export class ListingModerationDto {

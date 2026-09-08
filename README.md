@@ -135,6 +135,11 @@ Marché initial : **Grand Abidjan**, logements résidentiels à louer.
   départ, **sans caution**. Calendrier de disponibilité, demande → acceptation
   de l'hôte → séquestre dédié ; fonds versés à l'hôte 24 h après l'arrivée
   confirmée. Trois politiques d'annulation au choix de l'hôte.
+- **Dépôt d'annonce guidé** — assistant multi-étapes qui s'adapte à la nature du
+  bien : le choix « louer / vendre / courte durée × logement / terrain / local »
+  reconfigure les champs, les règles (plafonds loi 2019-576, référence foncière,
+  meublé) et le récapitulatif. Piloté par un descripteur du domaine, partagé avec
+  le formulaire de modification.
 - **Assistant budget intelligent** — correspondances exactes ou approchantes (± 10 %),
   loyer soutenable calculé à partir du revenu, suggestion de colocation.
 - **Baromètre du marché** — loyer et prix de vente au m² (médian / moyen) par commune

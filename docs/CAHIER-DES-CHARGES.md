@@ -417,7 +417,11 @@ au fil des retours terrain et du volume de données collecté.
 > sans caution, libération à l'arrivée + 24 h, 3 politiques d'annulation au choix
 > de l'hôte ; E2E `m15-courte-duree` — voir `docs/RAPPORT.md`) ;
 > **D** formulaire de dépôt d'annonce **adaptatif** selon la nature du bien
-> (meublé courte durée, location, vente, terrain…) ;
+> (meublé courte durée, location, vente, terrain…) — **livré** (jalon `m16`,
+> assistant multi-étapes web piloté par `plandeSaisieAnnonce` du domaine ; la
+> modification d'annonce édite désormais aussi les conditions courte durée ; E2E
+> `m16-formulaire-annonce` couvre `POST /listings` de bout en bout — voir
+> `docs/RAPPORT.md`) ;
 > **E** refonte UI/UX transversale (voir point 3 ci-dessous).
 
 1. **Entraînement des modèles IA** (§ 18) — moteur de prix dynamique, appariement
