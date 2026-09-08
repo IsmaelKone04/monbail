@@ -1540,7 +1540,7 @@ passent au nouveau langage en M18/M19.
 **Suite** : M18 — parcours publics web (annonces, fiche, auth, assistant budget,
 baromètre, dépôt, services, tarifs, aide).
 
-## 2026-09-08 — Lot E, jalon M18 : parcours publics web à la charte « Silent Luxury » — `__HASH_M18__`
+## 2026-09-08 — Lot E, jalon M18 : parcours publics web à la charte « Silent Luxury » — `949eba5`
 
 **Contexte** : 2ᵉ des 4 jalons du Lot E. Après les fondations (M17), on applique
 la charte à toutes les pages accessibles sans compte — celles qui portent la
