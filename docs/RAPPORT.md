@@ -1478,7 +1478,7 @@ Nouvelle suite E2E `m16-formulaire-annonce` ; suite complète sans régression.
 
 ---
 
-## 2026-09-08 — Lot E, jalon M17 : fondations « Silent Luxury » + coquille web — `__HASH_M17__`
+## 2026-09-08 — Lot E, jalon M17 : fondations « Silent Luxury » + coquille web — `57729b5`
 
 **Contexte** : dernier point du lot produit d'Ismaël (`question.txt`, E) — « refonte
 UI/UX transversale, style moderne épuré, agir en expert UI/UX ». Arbitrages
