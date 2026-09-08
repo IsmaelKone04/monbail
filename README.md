@@ -115,6 +115,8 @@ Marché initial : **Grand Abidjan**, logements résidentiels à louer.
 - **Authentification et KYC** — rôles Bailleur / Locataire / Gestionnaire / Admin ;
   pièce d'identité + selfie _liveness_ + preuve Mobile Money ; vérification de
   propriété graduée, avec option **visite terrain** par un agent assermenté.
+  **Mot de passe oublié** : code OTP par SMS ou lien par e-mail, jeton à usage
+  unique, toutes les sessions coupées après réinitialisation.
 - **Séquestre anti-fraude** — machine à états : annonce → paiement en séquestre
   (Mobile Money) → confirmation d'entrée dans les lieux → libération de l'avance au
   bailleur **ou** remboursement du locataire.
@@ -172,6 +174,9 @@ utilisateurs au numérique) et des contre-mesures traçables est dans
 - **Authentification** — argon2id, refresh tokens opaques hachés à rotation +
   détection de réutilisation, verrou anti-bruteforce par compte **et** par IP,
   session web en cookie `httpOnly` + `SameSite=Strict` + CSRF en double soumission.
+  Réinitialisation de mot de passe anti-énumération (OTP SMS / lien e-mail, secrets
+  hachés, un seul jeton actif, rotation de toutes les sessions au succès —
+  voir `docs/SECURITE.md` § 12).
 - **Limitation de débit** — `@nestjs/throttler` sur Redis (cohérent multi-instance),
   strict sur `/auth/*` ; corps de requête borné, timeout, `helmet` + HSTS.
 - **Étanchéité** — filtre d'exception global (aucune trace de pile ni de SQL en
@@ -366,11 +371,11 @@ Le client **mobile** (`apps/mobile`, M12) consomme les mêmes routes API. Il
 couvre : Auth, Annonces (public), Assistant budget, Séquestre location,
 Messagerie (+ WebSocket), Notifications, Profil — écrans `Rechercher`,
 `annonce/:id`, `Séquestres` + `sequestre/:id`, `Messages` + `conversation/:id`,
-`Alertes`, `Compte`, `connexion` / `inscription`.
+`Alertes`, `Compte`, `connexion` / `inscription` / `mot-de-passe-oublie`.
 
 | Domaine                 | API (`/api/…`)                                                                                                                                                                                    | Web                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Auth                    | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `POST /auth/change-password`, `GET /auth/me`, `GET /auth/csrf`                                                             | `/inscription`, `/connexion`, `/compte/mot-de-passe`                             |
+| Auth                    | `POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `POST /auth/change-password`, `GET /auth/me`, `GET /auth/csrf`, `POST /auth/mot-de-passe/{oublie,otp,reinitialiser}`       | `/inscription`, `/connexion`, `/compte/mot-de-passe`, `/mot-de-passe-oublie`     |
 | Profil                  | `GET /users/me`, `PATCH /users/me`, `GET /users/:id`                                                                                                                                              | `/compte`, `/compte/profil`                                                      |
 | Uploads                 | `POST /uploads/sign` (URL signée MinIO, upload direct navigateur → stockage)                                                                                                                      | —                                                                                |
 | KYC                     | `GET /kyc/me`, `POST /kyc/submit`, `GET /kyc/pending` _(admin)_, `GET /kyc/:userId` _(admin)_, `POST /kyc/decisions` _(admin)_                                                                    | `/compte/verification`, `/admin/kyc`                                             |

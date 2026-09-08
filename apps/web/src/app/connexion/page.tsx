@@ -68,6 +68,14 @@ function LoginForm() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </Field>
+          <div className="text-right">
+            <Link
+              href="/mot-de-passe-oublie"
+              className="text-xs font-medium text-brand hover:underline"
+            >
+              Mot de passe oublié ?
+            </Link>
+          </div>
           <Button type="submit" loading={loading} className="w-full">
             Se connecter
           </Button>

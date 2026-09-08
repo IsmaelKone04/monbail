@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { changePasswordSchema, loginSchema, refreshSchema, registerSchema } from './auth.js';
+import {
+  changePasswordSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  refreshSchema,
+  registerSchema,
+  resetPasswordSchema,
+  verifyResetOtpSchema,
+} from './auth.js';
 import { kycSubmitSchema } from './user.js';
 import { uploadSignSchema } from './upload.js';
 
@@ -80,6 +88,61 @@ describe('changePasswordSchema', () => {
       newPassword: 'motdepasse1',
     });
     expect(r.success).toBe(false);
+  });
+});
+
+describe('forgotPasswordSchema', () => {
+  it('normalise le numéro et applique le canal SMS par défaut', () => {
+    const parsed = forgotPasswordSchema.parse({ identifiant: '07 01 02 03 04' });
+    expect(parsed).toEqual({ identifiant: '+2250701020304', canal: 'SMS' });
+  });
+
+  it('accepte le canal EMAIL explicite', () => {
+    expect(forgotPasswordSchema.parse({ identifiant: '0701020304', canal: 'EMAIL' }).canal).toBe(
+      'EMAIL',
+    );
+  });
+
+  it('refuse un canal inconnu', () => {
+    expect(
+      forgotPasswordSchema.safeParse({ identifiant: '0701020304', canal: 'PIGEON' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('verifyResetOtpSchema', () => {
+  it('accepte un code à 6 chiffres, espaces tolérés', () => {
+    expect(verifyResetOtpSchema.parse({ identifiant: '0701020304', code: '12 34 56' }).code).toBe(
+      '123456',
+    );
+  });
+
+  it('rejette un code trop court ou non numérique', () => {
+    expect(verifyResetOtpSchema.safeParse({ identifiant: '0701020304', code: '123' }).success).toBe(
+      false,
+    );
+    expect(
+      verifyResetOtpSchema.safeParse({ identifiant: '0701020304', code: 'abcdef' }).success,
+    ).toBe(false);
+  });
+});
+
+describe('resetPasswordSchema', () => {
+  it('exige un jeton et un mot de passe valide', () => {
+    const r = resetPasswordSchema.safeParse({ resetToken: 'x'.repeat(24), password: 'motdepasse1' });
+    expect(r.success).toBe(true);
+  });
+
+  it('rejette un mot de passe faible', () => {
+    expect(
+      resetPasswordSchema.safeParse({ resetToken: 'x'.repeat(24), password: 'court' }).success,
+    ).toBe(false);
+  });
+
+  it('rejette un jeton manifestement trop court', () => {
+    expect(resetPasswordSchema.safeParse({ resetToken: 'court', password: 'motdepasse1' }).success).toBe(
+      false,
+    );
   });
 });
 

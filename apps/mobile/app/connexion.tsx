@@ -73,6 +73,11 @@ export default function ConnexionScreen() {
 
         <Button title="Se connecter" onPress={soumettre} loading={busy} />
         <Button
+          title="Mot de passe oublié ?"
+          variant="ghost"
+          onPress={() => router.push('/mot-de-passe-oublie')}
+        />
+        <Button
           title="Créer un compte"
           variant="ghost"
           onPress={() => router.replace('/inscription')}

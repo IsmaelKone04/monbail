@@ -82,6 +82,7 @@ ressources d'autrui, manipulation de la machine à états), initié.
   plus `/auth/refresh` et `/auth/logout` quand la requête utilise le cookie. Les
   clients mobile / API (jeton dans le corps, en-tête `Authorization`) ne sont pas
   concernés.
+- **Réinitialisation de mot de passe** (« mot de passe oublié ») — voir § 12.
 
 ### Limitation de débit
 
@@ -460,3 +461,57 @@ que de son bénéficiaire (ou d'un admin).
 trace `updatedById`. Les taux sont bornés (`0 ≤ commission ≤ 1`,
 `0 ≤ tvaRate ≤ 1`) côté schéma Zod. Changer le barème n'affecte que les
 transactions **futures**.
+
+## 11. Envois sortants — SMS & e-mail
+
+Un module `messaging/` isole les canaux sortants derrière deux interfaces,
+`SmsProvider` et `MailProvider`. Le fournisseur concret est choisi au démarrage
+(`SMS_PROVIDER`, `MAIL_PROVIDER`).
+
+- **`console`** (défaut hors production) : n'émet rien, journalise le message et
+  le dépose dans Redis (`messaging:last:<canal>:<destinataire>`, TTL 600 s) pour
+  l'outillage de test. **Aucune route HTTP ne renvoie jamais ce contenu.**
+  `assertProductionHardening` **refuse le boot** si `SMS_PROVIDER=console` en
+  production (le SMS est le canal par défaut de la réinitialisation de mot de
+  passe).
+- **`twilio` / `orange`** (SMS), **`smtp`** (e-mail) : implémentations réelles
+  (API REST Twilio, Orange SMS API + OAuth2, nodemailer). **Non validées contre
+  un compte prestataire réel** dans l'environnement de développement. Inertes
+  tant que leurs identifiants ne sont pas renseignés : `send` lève alors une
+  `NotImplementedException` explicite plutôt que d'échouer en silence. Le
+  durcissement production exige ces identifiants selon le fournisseur choisi.
+
+## 12. Réinitialisation de mot de passe (« mot de passe oublié »)
+
+Modèle `PasswordResetToken` (migration `20260908090000_m13_reinit_mot_de_passe`).
+
+- **Anti-énumération** : `POST /auth/mot-de-passe/oublie` renvoie toujours `202`
+  avec le **même corps**, que le compte existe ou non — aucun code d'erreur, aucun
+  délai différenciant. Idem si le canal e-mail est demandé mais qu'aucune adresse
+  n'est connue : rien n'est envoyé, sans le dire.
+- **Deux canaux** :
+  - **SMS + OTP** (défaut, le téléphone étant toujours présent) : code à
+    **6 chiffres**, TTL `PASSWORD_RESET_OTP_TTL_S` (600 s), **≤
+    `PASSWORD_RESET_MAX_ATTEMPTS` (5) essais** puis le jeton est brûlé. `POST
+    /auth/mot-de-passe/otp` échange l'OTP contre un **jeton opaque** de
+    réinitialisation à usage unique.
+  - **E-mail + lien signé** : jeton opaque (48 octets) placé dans l'URL
+    `${WEB_APP_URL}/mot-de-passe-oublie/reinitialiser?token=…`, TTL
+    `PASSWORD_RESET_LINK_TTL_S` (1800 s).
+- **Secrets hachés** : ni l'OTP ni le jeton du lien ne sont stockés en clair
+  (`SHA-256 + HASH_PEPPER`, comparaison à temps constant).
+- **Un seul jeton actif** par utilisateur : toute nouvelle demande invalide les
+  précédents (`consumedAt`).
+- **Plafond horaire par numéro** : `PASSWORD_RESET_REQUESTS_PER_HOUR` (5)
+  demandes / heure (compteur Redis), en plus du `@Throttle` par IP (5 / 15 min
+  sur `oublie`, 10 / 15 min sur `otp` et `reinitialiser`).
+- **Rotation complète après succès** : `POST /auth/mot-de-passe/reinitialiser`
+  change le `passwordHash` **et révoque tous les refresh tokens** de
+  l'utilisateur (déconnecte une session éventuellement volée). Le nouveau mot de
+  passe doit différer de l'ancien. Un compte suspendu ne peut pas réinitialiser.
+- **Journal d'audit** : `AUTH_PASSWORD_RESET_REQUESTED` / `_OTP_FAILED` /
+  `_COMPLETED` / `_THROTTLED` / `_SEND_FAILED`. Une notification in-app
+  (`MOT_DE_PASSE_REINITIALISE`) avertit l'utilisateur du changement.
+- L'échec d'envoi (SMS/e-mail) est **journalisé sans être propagé** au client
+  (sinon il trahirait l'existence du compte) — d'où l'interdiction du fournisseur
+  `console` en production.

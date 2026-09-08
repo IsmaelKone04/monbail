@@ -1222,3 +1222,67 @@ init + arrondi + notify_url, x-token invalide, ACCEPTED/REFUSED/PENDING via
 existants de `PaymentWebhookService` (réécrits pour le nouveau contrat). E2E
 `docker compose` : m6 (séquestre) et m9 (monétisation) rejoués — le chemin
 webhook simulateur refactoré passe toujours.
+
+---
+
+## 2026-09-08 — Lot A : réinitialisation de mot de passe (« mot de passe oublié »)
+
+**Contexte** : après le registre de corrections et l'adaptateur CinetPay, Ismaël a
+transmis un lot de 5 demandes produit (résidences meublées courte durée, saisie de
+localisation par carte / lien Google Maps, formulaire d'annonce adaptatif, refonte
+UI/UX, réinitialisation de mot de passe). Plan présenté et séquencé A → C → B → D →
+E. **Lot A** livré en premier : autonome, sécurité, à forte valeur.
+
+**Livré** :
+
+- **Module `messaging/`** — envois sortants derrière deux interfaces
+  (`SmsProvider`, `MailProvider`). Fournisseur choisi au démarrage (`SMS_PROVIDER`,
+  `MAIL_PROVIDER`).
+  - `console` (défaut hors prod) : rien n'est envoyé, le message est journalisé et
+    déposé dans Redis (`messaging:last:*`, TTL 600 s) pour l'outillage de test —
+    **aucune route ne l'expose**.
+  - `twilio` / `orange` (SMS), `smtp` / nodemailer (e-mail) : implémentations
+    réelles d'après les docs officielles, **non validées contre un compte
+    prestataire réel** ici ; inertes (erreur explicite) tant que leurs
+    identifiants ne sont pas renseignés — même posture que l'adaptateur CinetPay.
+- **`PasswordResetService` + `PasswordResetController`** (`/auth/mot-de-passe/*`) :
+  - **anti-énumération** : `oublie` renvoie toujours `202`, même corps, compte
+    connu ou non ;
+  - **canal SMS + OTP** (défaut) : code 6 chiffres, TTL 10 min, ≤ 5 essais, échangé
+    contre un jeton opaque à usage unique ;
+  - **canal e-mail + lien signé** : jeton opaque dans l'URL
+    `${WEB_APP_URL}/mot-de-passe-oublie/reinitialiser?token=…`, TTL 30 min ;
+  - secrets **hachés** (SHA-256 + pepper), **un seul jeton actif** par compte,
+    **plafond horaire par numéro** (5/h, Redis) en plus du `@Throttle` par IP ;
+  - **rotation complète après succès** : mot de passe changé **+ tous les refresh
+    tokens révoqués** ; nouveau mot de passe ≠ ancien ; compte suspendu exclu ;
+  - audit (`AUTH_PASSWORD_RESET_*`) + notification in-app `MOT_DE_PASSE_REINITIALISE`.
+- **Modèle Prisma `PasswordResetToken`** + migration
+  `20260908090000_m13_reinit_mot_de_passe`.
+- **Durcissement production** : `SMS_PROVIDER=console` refusé (le SMS est le canal
+  par défaut) ; identifiants Twilio/Orange exigés selon le fournisseur ;
+  `MAIL_SMTP_HOST` exigé si `MAIL_PROVIDER=smtp` ; `WEB_APP_URL` HTTPS public.
+- **Web** : `/mot-de-passe-oublie` (assistant demande → OTP → nouveau mot de passe
+  ou « e-mail envoyé »), `/mot-de-passe-oublie/reinitialiser` (page du lien
+  e-mail), lien « Mot de passe oublié ? » sur `/connexion`.
+- **Mobile** : écran `mot-de-passe-oublie` (canal SMS), lien depuis `connexion`.
+- **Domaine** : `forgotPasswordSchema`, `verifyResetOtpSchema`,
+  `resetPasswordSchema`, `PASSWORD_RESET_CHANNEL_LABEL`, cas `notificationTexte`.
+
+**Choix** :
+
+- **SMS par défaut** : le téléphone est toujours présent, l'e-mail est optionnel.
+  Canal e-mail proposé mais silencieux si aucune adresse n'est connue (anti-fuite).
+- **`console` interdit en production** plutôt que « best-effort » : un envoi
+  silencieusement raté casserait la récupération de compte sans alerte.
+- **Adaptateurs réels mais non testés** livrés quand même (pas de placeholder),
+  posture identique à CinetPay — à valider en sandbox avec de vraies clés.
+
+**Vérification** : domaine 161 tests (+8) ; api 116 tests (+15 :
+`PasswordResetService` 10, `env.schema` 5). `typecheck` / `lint` verts sur les 4
+paquets. E2E `docker compose` : nouvelle suite **`m13-mot-de-passe` 19/19**
+(OTP, jeton consommé, ancien mot de passe rejeté, sessions coupées, lien e-mail,
+anti-énumération, plafond horaire) ; suite complète rejouée sans régression.
+
+**Reste du lot** : C (localisation carte/URL), B (meublé courte durée, 4 sous-lots),
+D (formulaire adaptatif), E (refonte UI/UX). Voir `question.txt`.

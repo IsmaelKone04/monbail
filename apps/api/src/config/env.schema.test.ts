@@ -25,6 +25,11 @@ const prodBase = {
   CINETPAY_API_KEY: 'cp-prod-api-key-123456',
   CINETPAY_SITE_ID: '5885221',
   CINETPAY_SECRET_KEY: 'cp-prod-secret-key-abcdef',
+  WEB_APP_URL: 'https://monbail.ci',
+  SMS_PROVIDER: 'orange',
+  ORANGE_SMS_CLIENT_ID: 'orange-client-id',
+  ORANGE_SMS_CLIENT_SECRET: 'orange-client-secret',
+  ORANGE_SMS_SENDER: '+2250700000000',
 };
 
 describe('validateEnv', () => {
@@ -162,6 +167,38 @@ describe('assertProductionHardening', () => {
   it('refuse une API_PUBLIC_URL non HTTPS / localhost', () => {
     expect(() => validateEnv({ ...prodBase, API_PUBLIC_URL: 'http://api.monbail.ci' })).toThrow(
       /API_PUBLIC_URL/,
+    );
+  });
+
+  it('refuse le fournisseur SMS « console » en production', () => {
+    expect(() => validateEnv({ ...prodBase, SMS_PROVIDER: 'console' })).toThrow(/SMS_PROVIDER=console/);
+  });
+
+  it('refuse orange sans identifiants', () => {
+    expect(() => validateEnv({ ...prodBase, ORANGE_SMS_CLIENT_ID: '' })).toThrow(
+      /ORANGE_SMS_CLIENT_ID/,
+    );
+  });
+
+  it('refuse twilio sans identifiants', () => {
+    expect(() =>
+      validateEnv({
+        ...prodBase,
+        SMS_PROVIDER: 'twilio',
+        ORANGE_SMS_CLIENT_ID: '',
+        ORANGE_SMS_CLIENT_SECRET: '',
+        ORANGE_SMS_SENDER: '',
+      }),
+    ).toThrow(/TWILIO_ACCOUNT_SID/);
+  });
+
+  it('refuse MAIL_PROVIDER=smtp sans hôte', () => {
+    expect(() => validateEnv({ ...prodBase, MAIL_PROVIDER: 'smtp' })).toThrow(/MAIL_SMTP_HOST/);
+  });
+
+  it('refuse une WEB_APP_URL non HTTPS / localhost', () => {
+    expect(() => validateEnv({ ...prodBase, WEB_APP_URL: 'http://localhost:3000' })).toThrow(
+      /WEB_APP_URL/,
     );
   });
 

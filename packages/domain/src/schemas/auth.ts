@@ -71,6 +71,50 @@ export const changePasswordSchema = z
   });
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 
+// ── Réinitialisation de mot de passe (mot de passe oublié) ────────────────────
+
+/**
+ * Canal par lequel l'utilisateur récupère l'accès :
+ *   - `SMS`  : code à 6 chiffres envoyé au numéro du compte, saisi sur monbail ;
+ *   - `EMAIL`: lien signé envoyé à l'adresse du compte (si elle est renseignée).
+ * Le téléphone étant toujours présent, `SMS` est le défaut.
+ */
+export const passwordResetChannel = z.enum(['SMS', 'EMAIL']);
+export type PasswordResetChannel = z.infer<typeof passwordResetChannel>;
+
+/** Étape 1 — demande de réinitialisation. Réponse volontairement identique que le compte existe ou non. */
+export const forgotPasswordSchema = z.object({
+  identifiant: phoneCI,
+  canal: passwordResetChannel.default('SMS'),
+});
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+/** Le code OTP est composé de 6 chiffres. */
+export const resetOtp = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s.-]/g, ''))
+  .pipe(z.string().regex(/^\d{6}$/, 'Code à 6 chiffres'));
+
+/** Étape 2 (canal SMS uniquement) — vérification de l'OTP, renvoie un jeton court de réinitialisation. */
+export const verifyResetOtpSchema = z.object({
+  identifiant: phoneCI,
+  code: resetOtp,
+});
+export type VerifyResetOtpInput = z.infer<typeof verifyResetOtpSchema>;
+
+export const resetTokenSchema = z.object({
+  resetToken: z.string().min(20),
+});
+export type ResetTokenResult = z.infer<typeof resetTokenSchema>;
+
+/** Étape finale — définition du nouveau mot de passe à partir du jeton (issu du lien e-mail ou de l'OTP vérifié). */
+export const resetPasswordSchema = z.object({
+  resetToken: z.string().min(20),
+  password,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
 export interface JwtPayload {
   sub: string;
   role: UserRole;

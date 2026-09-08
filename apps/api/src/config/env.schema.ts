@@ -143,7 +143,39 @@ export const envSchema = z.object({
   // Taux de TVA sur les reçus. 0 tant que monbail n'est pas assujetti.
   TVA_RATE: z.coerce.number().min(0).max(1).default(0),
 
+  // ── Envois sortants (SMS / e-mail) ─────────────────────────────────────────
+  // `console` = mode dev : rien n'est envoyé, le message est journalisé et
+  // déposé dans Redis pour l'outillage de test. Interdit en production.
   SMS_PROVIDER: z.enum(['console', 'twilio', 'orange']).default('console'),
+  MAIL_PROVIDER: z.enum(['console', 'smtp']).default('console'),
+  MAIL_FROM: z.string().default('monbail <no-reply@monbail.ci>'),
+  MAIL_SMTP_HOST: z.string().default(''),
+  MAIL_SMTP_PORT: z.coerce.number().int().positive().default(587),
+  MAIL_SMTP_USER: z.string().default(''),
+  MAIL_SMTP_PASSWORD: z.string().default(''),
+  MAIL_SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  // Twilio (SMS_PROVIDER=twilio) — vides = adaptateur inerte.
+  TWILIO_ACCOUNT_SID: z.string().default(''),
+  TWILIO_AUTH_TOKEN: z.string().default(''),
+  TWILIO_FROM: z.string().default(''),
+  // Orange SMS API (SMS_PROVIDER=orange) — vides = adaptateur inerte.
+  ORANGE_SMS_BASE_URL: z.string().url().default('https://api.orange.com'),
+  ORANGE_SMS_CLIENT_ID: z.string().default(''),
+  ORANGE_SMS_CLIENT_SECRET: z.string().default(''),
+  ORANGE_SMS_SENDER: z.string().default(''),
+
+  // URL publique du front web — sert à construire le lien de réinitialisation de
+  // mot de passe envoyé par e-mail. HTTPS public obligatoire en production.
+  WEB_APP_URL: z.string().url().default('http://localhost:3000'),
+  // Réinitialisation de mot de passe (« mot de passe oublié »).
+  PASSWORD_RESET_OTP_TTL_S: z.coerce.number().int().positive().default(600),
+  PASSWORD_RESET_LINK_TTL_S: z.coerce.number().int().positive().default(1800),
+  PASSWORD_RESET_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  PASSWORD_RESET_REQUESTS_PER_HOUR: z.coerce.number().int().positive().default(5),
+
   FRAUD_REVIEW_THRESHOLD: z.coerce.number().int().default(70),
   BAROMETER_MIN_SAMPLE: z.coerce.number().int().positive().default(5),
   // Suggestion déterministe de loyer / prix au dépôt d'annonce (M10). Désactivable.
@@ -233,6 +265,37 @@ export function assertProductionHardening(env: Env): void {
   }
   if (env.PAYMENT_PROVIDER === 'simulator') {
     problems.push('PAYMENT_PROVIDER=simulator interdit en production (branchez cinetpay)');
+  }
+
+  // Envois sortants : la réinitialisation de mot de passe passe par SMS (canal
+  // par défaut, le téléphone étant toujours présent). Le fournisseur « console »
+  // n'envoie rien — inacceptable en production.
+  if (env.SMS_PROVIDER === 'console') {
+    problems.push('SMS_PROVIDER=console interdit en production (branchez twilio ou orange)');
+  }
+  if (env.SMS_PROVIDER === 'twilio') {
+    for (const [name, value] of [
+      ['TWILIO_ACCOUNT_SID', env.TWILIO_ACCOUNT_SID],
+      ['TWILIO_AUTH_TOKEN', env.TWILIO_AUTH_TOKEN],
+      ['TWILIO_FROM', env.TWILIO_FROM],
+    ] as const) {
+      if (!value) problems.push(`${name} est requis quand SMS_PROVIDER=twilio`);
+    }
+  }
+  if (env.SMS_PROVIDER === 'orange') {
+    for (const [name, value] of [
+      ['ORANGE_SMS_CLIENT_ID', env.ORANGE_SMS_CLIENT_ID],
+      ['ORANGE_SMS_CLIENT_SECRET', env.ORANGE_SMS_CLIENT_SECRET],
+      ['ORANGE_SMS_SENDER', env.ORANGE_SMS_SENDER],
+    ] as const) {
+      if (!value) problems.push(`${name} est requis quand SMS_PROVIDER=orange`);
+    }
+  }
+  if (env.MAIL_PROVIDER === 'smtp' && !env.MAIL_SMTP_HOST) {
+    problems.push('MAIL_SMTP_HOST est requis quand MAIL_PROVIDER=smtp');
+  }
+  if (/^http:\/\/|localhost|127\.0\.0\.1/.test(env.WEB_APP_URL)) {
+    problems.push('WEB_APP_URL doit être une URL HTTPS publique (lien de réinitialisation)');
   }
 
   if (problems.length > 0) {

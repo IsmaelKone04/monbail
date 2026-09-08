@@ -317,6 +317,12 @@ export function montantAnnonce(
   return listing.loyerMensuel != null ? `${formatXOF(listing.loyerMensuel)}/mois` : '—';
 }
 
+/** Libellés des canaux de réinitialisation de mot de passe. */
+export const PASSWORD_RESET_CHANNEL_LABEL: Record<'SMS' | 'EMAIL', string> = {
+  SMS: 'SMS (code à 6 chiffres)',
+  EMAIL: 'E-mail (lien de réinitialisation)',
+};
+
 /**
  * Rendu d'une notification in-app (titre + texte) à partir de son `template` et
  * de son `payload`. Source unique pour le web et le mobile — l'API n'émet que des
@@ -346,6 +352,12 @@ export function notificationTexte(
       return {
         titre: 'Bienvenue sur monbail',
         texte: motif ?? 'Sauvegardez une recherche pour être alerté des nouvelles annonces.',
+      };
+    case 'MOT_DE_PASSE_REINITIALISE':
+      return {
+        titre: 'Mot de passe réinitialisé',
+        texte:
+          'Votre mot de passe vient d’être changé et toutes vos sessions ont été déconnectées. Si vous n’êtes pas à l’origine de cette action, contactez le support immédiatement.',
       };
     case 'KYC_VALIDE':
       return { titre: 'Identité vérifiée', texte: 'Votre dossier KYC a été validé.' };

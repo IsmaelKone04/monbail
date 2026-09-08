@@ -17,6 +17,7 @@ import { KycVerifiedGuard } from './common/guards/kyc-verified.guard.js';
 import { ProxyThrottlerGuard } from './common/throttler/proxy-throttler.guard.js';
 import { ThrottlerConfigModule } from './common/throttler/throttler-config.module.js';
 import { StorageModule } from './storage/storage.module.js';
+import { MessagingModule } from './messaging/messaging.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { KycModule } from './kyc/kyc.module.js';
@@ -70,6 +71,7 @@ import { ServicesModule } from './services/services.module.js';
     AuditModule,
     MoneyGuardsModule,
     StorageModule,
+    MessagingModule,
     HealthModule,
     AuthModule,
     UsersModule,

@@ -39,7 +39,7 @@ entreprise.
 
 | Élément                  | Détail                                                                                                                                                                                                                                     |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Inscription              | Téléphone (identifiant principal) + mot de passe ; e-mail optionnel.                                                                                                                                                                       |
+| Inscription              | Téléphone (identifiant principal) + mot de passe ; e-mail optionnel. **Mot de passe oublié** : code OTP par SMS (défaut) ou lien par e-mail — jeton à usage unique, toutes les sessions déconnectées après réinitialisation (`docs/SECURITE.md` § 12).                                                          |
 | KYC requis               | Pièce d'identité (CNI ou passeport) + selfie _liveness_ + n° Mobile Money **au même nom**. Obligatoire avant toute mise sous séquestre.                                                                                                    |
 | Peut publier une annonce | Non.                                                                                                                                                                                                                                       |
 | Fonctions                | Recherche + assistant budget, déblocage de contact, chat sécurisé, demande de visite, signature du bail électronique, paiement via séquestre, paiement du loyer mensuel, état des lieux, demande de restitution de caution, avis vérifiés. |
@@ -401,6 +401,20 @@ d'entraînement ne lira **que** `analytics`. Détail complet :
 
 Fonctionnalités volontairement repoussées après le socle. Elles seront priorisées
 au fil des retours terrain et du volume de données collecté.
+
+> **Lot de demandes du 2026-09-08** (note `question.txt`), séquencé A → C → B → D → E :
+> **A** réinitialisation de mot de passe — **livré** (jalon `m13`, voir
+> `docs/RAPPORT.md` et `docs/SECURITE.md` § 12) ;
+> **C** saisie de localisation par carte interactive **ou** collage d'un lien Google
+> Maps (le couple longitude/latitude brut disparaît de la saisie ; le stockage et
+> l'anti-doublon GPS restent inchangés) ;
+> **B** résidences meublées courte durée — loyer au jour (demi-journée / journée /
+> séjour prolongé), règlement intérieur (animaux, tabac, mineurs…), heures d'entrée
+> et de sortie, **pas de caution** (fonctionnement type hôtel) ; nécessite un modèle
+> de disponibilité / réservation et un flux de séquestre distinct — 4 sous-lots ;
+> **D** formulaire de dépôt d'annonce **adaptatif** selon la nature du bien
+> (meublé courte durée, location, vente, terrain…) ;
+> **E** refonte UI/UX transversale (voir point 3 ci-dessous).
 
 1. **Entraînement des modèles IA** (§ 18) — moteur de prix dynamique, appariement
    intelligent, détection de fraude autonome. Démarre après 6 à 12 mois de volume

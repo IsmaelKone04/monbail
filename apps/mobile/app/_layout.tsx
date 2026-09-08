@@ -30,6 +30,10 @@ export default function RootLayout() {
                 name="inscription"
                 options={{ title: 'Créer un compte', presentation: 'modal' }}
               />
+              <Stack.Screen
+                name="mot-de-passe-oublie"
+                options={{ title: 'Mot de passe oublié', presentation: 'modal' }}
+              />
               <Stack.Screen name="annonce/[id]" options={{ title: 'Annonce' }} />
               <Stack.Screen name="sequestre/[id]" options={{ title: 'Séquestre' }} />
               <Stack.Screen name="conversation/[id]" options={{ title: 'Messagerie' }} />

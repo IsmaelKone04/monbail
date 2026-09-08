@@ -325,6 +325,13 @@ enum NotificationStatus {
   @@schema("public")
 }
 
+enum PasswordResetChannel {
+  SMS
+  EMAIL
+
+  @@schema("public")
+}
+
 enum MarketSampleSource {
   ANNONCE_PUBLIEE
   BAIL_CONCLU
@@ -507,6 +514,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   refreshTokens               RefreshToken[]
+  passwordResetTokens         PasswordResetToken[]
   kycDocuments                KycDocument[]           @relation("KycOwner")
   kycReviews                  KycDocument[]           @relation("KycReviewer")
   mobileMoneyAccounts         MobileMoneyAccount[]
@@ -559,6 +567,29 @@ model RefreshToken {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+  @@schema("public")
+}
+
+/// Jeton de réinitialisation de mot de passe (« mot de passe oublié »).
+/// Secrets jamais stockés en clair : `otpHash` = SHA-256(pepper:code) pour le
+/// canal SMS, `resetTokenHash` = SHA-256(pepper:jeton opaque) pour le lien e-mail
+/// et pour le canal SMS après vérification de l'OTP. Usage unique (`consumedAt`),
+/// TTL court (`expiresAt`), nombre d'essais borné (`attempts`).
+model PasswordResetToken {
+  id             String               @id @default(uuid()) @db.Uuid
+  userId         String               @db.Uuid
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel        PasswordResetChannel
+  otpHash        String?
+  resetTokenHash String?              @unique
+  otpVerifiedAt  DateTime?
+  attempts       Int                  @default(0)
+  expiresAt      DateTime
+  consumedAt     DateTime?
+  requestIpHash  String?
+  createdAt      DateTime             @default(now())
+
+  @@index([userId, createdAt])
   @@schema("public")
 }
 

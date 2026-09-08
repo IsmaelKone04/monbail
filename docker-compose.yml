@@ -145,6 +145,26 @@ services:
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-120}
       LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      # Envois sortants (SMS/e-mail) — `console` en dev (rien n'est envoyé, le
+      # message est journalisé + déposé dans Redis). En prod : twilio ou orange
+      # pour le SMS (obligatoire), smtp pour l'e-mail.
+      SMS_PROVIDER: ${SMS_PROVIDER:-console}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_FROM: ${TWILIO_FROM:-}
+      ORANGE_SMS_BASE_URL: ${ORANGE_SMS_BASE_URL:-https://api.orange.com}
+      ORANGE_SMS_CLIENT_ID: ${ORANGE_SMS_CLIENT_ID:-}
+      ORANGE_SMS_CLIENT_SECRET: ${ORANGE_SMS_CLIENT_SECRET:-}
+      ORANGE_SMS_SENDER: ${ORANGE_SMS_SENDER:-+2250700000000}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-console}
+      MAIL_FROM: ${MAIL_FROM:-monbail <no-reply@monbail.ci>}
+      MAIL_SMTP_HOST: ${MAIL_SMTP_HOST:-}
+      MAIL_SMTP_PORT: ${MAIL_SMTP_PORT:-587}
+      MAIL_SMTP_USER: ${MAIL_SMTP_USER:-}
+      MAIL_SMTP_PASSWORD: ${MAIL_SMTP_PASSWORD:-}
+      MAIL_SMTP_SECURE: ${MAIL_SMTP_SECURE:-false}
+      # Base du lien de réinitialisation de mot de passe (front web).
+      WEB_APP_URL: ${WEB_APP_URL:-http://localhost:3000}
     ports:
       - '${API_PORT:-3001}:3001'
     security_opt:
