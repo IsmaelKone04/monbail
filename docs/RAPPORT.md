@@ -1287,7 +1287,7 @@ anti-énumération, plafond horaire) ; suite complète rejouée sans régression
 **Reste du lot** : C (localisation carte/URL), B (meublé courte durée, 4 sous-lots),
 D (formulaire adaptatif), E (refonte UI/UX). Voir `question.txt`.
 
-## 2026-09-08 — Lot C : localisation par carte / lien Google Maps — `__HASH_M14__`
+## 2026-09-08 — Lot C : localisation par carte / lien Google Maps — `bda41b4`
 
 **Contexte** : 2ᵉ item du lot produit d'Ismaël (séquence A→C→B→D→E). Les champs
 « latitude » / « longitude » bruts du dépôt d'annonce étaient jugés trop
