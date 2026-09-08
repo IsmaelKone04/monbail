@@ -1475,3 +1475,67 @@ page de modification (manque du Lot B).
 Nouvelle suite E2E `m16-formulaire-annonce` ; suite complète sans régression.
 
 **Reste du lot** : E (refonte UI/UX transversale). Voir `question.txt`.
+
+---
+
+## 2026-09-08 — Lot E, jalon M17 : fondations « Silent Luxury » + coquille web — `__HASH_M17__`
+
+**Contexte** : dernier point du lot produit d'Ismaël (`question.txt`, E) — « refonte
+UI/UX transversale, style moderne épuré, agir en expert UI/UX ». Arbitrages
+tranchés : périmètre **maximal** (toutes les pages, web **et** mobile, admin
+compris), primitives **Radix**, et une charte détaillée fournie par Ismaël —
+« Silent Luxury » : monochrome + éclat, micro-bordures, ombres quasi invisibles,
+glassmorphism, animations liquides (courbe `cubic-bezier(0.16, 1, 0.3, 1)`,
+200–400 ms, *Fade & Slide Up* entre les pages). Le lot est découpé en jalons —
+**M17** = fondations + coquille web ; **M18** parcours publics web ; **M19** espace
+compte et admin web ; **M20** application mobile.
+
+**Livré (M17)** :
+
+- **Jetons de design** — `globals.css` : variables CSS de la charte (surfaces
+  `canvas`/`surface`/`sunken`, encre adoucie jamais noire pour le texte, accents à
+  usage parcimonieux — vert sauge `#15803D`, champagne `#A98B5D`, terracotta
+  `#991B1B` —, rayons, ombres à 3–6 % d'opacité, glassmorphism, courbes et durées,
+  `prefers-reduced-motion`). `tailwind.config.ts` mappe le tout et ajoute les
+  familles d'animation. `tailwindcss-animate` branché.
+- **Typographie** — police **Inter** via `next/font` (auto-hébergée, `--font-sans`),
+  titres en graisse 500 et `tracking-tight`, chiffres clés tabulaires en 600/700.
+- **Système d'animation** — `lib/motion.tsx` : `MotionProvider` (LazyMotion, respect
+  de `prefers-reduced-motion`), variantes partagées (`fadeSlideUp`, `stagger`),
+  composant `Reveal` (apparition au défilement). `app/template.tsx` : transition de
+  page *Fade & Slide Up* à chaque navigation.
+- **Primitives** — `components/ui/` (ex-`ui.tsx`, devenu un dossier avec barrel :
+  imports `@/components/ui` inchangés). Refonte `Button` (`cva`, variantes
+  `primary`/`secondary`/`brand`/`ghost`/`danger`/`link`, micro-interactions
+  élévation + `scale`), `Input`/`Textarea`, `Select`, `Field`/`Label`, `Card`,
+  `Badge`, `Alert` (avec icône). Nouvelles : `Skeleton`/`SkeletonText`, `Spinner`,
+  `Container` (largeur unifiée), `PageHeader`, `Separator`, `Stat`. **Composants
+  Radix** stylés à la charte : `Sheet` (panneau latéral glass), `Dialog`,
+  `DropdownMenu`, `Tabs`, `Tooltip`, `Accordion`.
+- **Coquille** — `SiteHeader` refait : barre **glassmorphism** collante, nav
+  publique condensée (6 liens), espace connecté = icônes Messages/Notifications à
+  pastille + menu déroulant Radix regroupant tous les liens de compte (14 liens
+  épars → 1 menu), **menu mobile** = `Sheet` Radix (burger) — la nav ne déborde
+  plus sous 1024 px. `SiteFooter` créé (explorer / confiance / compte + mentions).
+  `layout.tsx` : flex colonne pleine hauteur, header + contenu + footer.
+- **États transverses** — `app/loading.tsx`, `app/not-found.tsx`, `app/error.tsx`
+  à la charte ; `RequireAuth` passe au `Spinner`.
+- **Page d'accueil** refaite comme implémentation de référence de la charte : hero
+  éditorial, « Comment ça marche » (3 étapes, icônes `lucide`), assistant budget +
+  biens types. Fin du bandeau « MVP en construction ».
+
+**Dépendances ajoutées (web)** : `framer-motion`, `@radix-ui/react-*` (dialog,
+dropdown-menu, tabs, tooltip, popover, accordion, slot, label, visually-hidden),
+`class-variance-authority`, `clsx` + `tailwind-merge` (`cn` durci), `lucide-react`,
+`tailwindcss-animate`.
+
+**Compatibilité** : le jeton `brand` est conservé (revaleur = vert sauge) pour que
+les ~56 pages non encore migrées continuent de compiler et de tourner ; elles
+passent au nouveau langage en M18/M19.
+
+**Vérification** : `typecheck` + `lint` + `build` web OK (44/44 pages, JS partagé
+103 kB — `framer-motion` en `LazyMotion`). Test de rendu local sur `/`, `/annonces`,
+`/connexion`, `/compte`. Suite E2E (black-box HTTP) non impactée.
+
+**Suite** : M18 — parcours publics web (annonces, fiche, auth, assistant budget,
+baromètre, dépôt, services, tarifs, aide).

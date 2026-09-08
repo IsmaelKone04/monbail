@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ChatSocketProvider } from '@/lib/chat-socket';
 import { SessionProvider } from '@/lib/session';
+import { MotionProvider } from '@/lib/motion';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(
@@ -15,7 +16,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <SessionProvider>
-        <ChatSocketProvider>{children}</ChatSocketProvider>
+        <ChatSocketProvider>
+          <MotionProvider>{children}</MotionProvider>
+        </ChatSocketProvider>
       </SessionProvider>
     </QueryClientProvider>
   );

@@ -2,10 +2,141 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ------------------------------------------------------------------ *
+ *  monbail — charte « Silent Luxury »
+ *  Monochrome + éclat, micro-bordures, ombres quasi invisibles,
+ *  glassmorphism, animations liquides.
+ * ------------------------------------------------------------------ */
+
 :root {
   color-scheme: light;
+
+  /* Surfaces */
+  --canvas: 249 249 251; /* #F9F9FB — fond de page, calcaire ultra-doux */
+  --surface: 255 255 255; /* #FFFFFF — cartes, feuilles */
+  --sunken: 241 245 249; /* #F1F5F9 — champs de saisie, zones secondaires */
+  --overlay: 15 23 42; /* teinte du voile de modale */
+
+  /* Encre — jamais de noir pur pour le texte courant */
+  --ink: 20 22 27; /* #14161B — texte & structure */
+  --ink-strong: 10 10 10; /* #0A0A0A — chiffres clés uniquement */
+  --muted: 100 116 139; /* #64748B — texte secondaire */
+  --faint: 148 163 184; /* #94A3B8 — texte tertiaire, placeholders */
+
+  /* Lignes — micro-bordures à très faible opacité */
+  --line: 15 23 42;
+  --line-opacity: 0.07;
+  --line-strong-opacity: 0.12;
+
+  /* Accents — parcimonie extrême (≤ 5 % de l'écran) */
+  --brand: 21 128 61; /* #15803D — vert sauge/olive, succès & validation */
+  --brand-strong: 22 101 52; /* #166534 */
+  --brand-wash: 236 243 238; /* #ECF3EE — fond de pastille discret */
+  --premium: 169 139 93; /* #A98B5D — or brossé / champagne */
+  --premium-wash: 245 241 234;
+  --critical: 153 27 27; /* #991B1B — rouge terracotta mat */
+  --critical-wash: 247 237 236;
+  --money: 183 121 31; /* #B7791F — ambre Mobile Money, usage ponctuel */
+
+  /* Rayons */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+
+  /* Ombres — larges, opacité 2 % à 4 % */
+  --shadow-xs: 0 1px 2px rgb(15 23 42 / 0.03);
+  --shadow-sm: 0 2px 8px rgb(15 23 42 / 0.03), 0 1px 2px rgb(15 23 42 / 0.03);
+  --shadow-md: 0 12px 32px -8px rgb(15 23 42 / 0.05), 0 4px 12px -4px rgb(15 23 42 / 0.03);
+  --shadow-lg: 0 32px 64px -16px rgb(15 23 42 / 0.06), 0 8px 24px -8px rgb(15 23 42 / 0.04);
+  --shadow-glass: 0 8px 40px -12px rgb(15 23 42 / 0.08);
+
+  /* Glassmorphism */
+  --glass: 255 255 255;
+  --glass-opacity: 0.72;
+  --glass-blur: 16px;
+
+  /* Courbes & durées — jamais de linéaire */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* ralentissement élégant */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --dur-fast: 200ms;
+  --dur: 280ms;
+  --dur-slow: 400ms;
 }
 
-body {
-  @apply bg-white text-slate-900 antialiased;
+@layer base {
+  * {
+    border-color: rgb(var(--line) / var(--line-opacity));
+  }
+
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: rgb(var(--canvas));
+    color: rgb(var(--ink));
+    font-feature-settings: 'cv05' 1, 'ss01' 1;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Titres — resserrement éditorial, graisses légères */
+  h1, h2, h3 {
+    letter-spacing: -0.02em;
+    font-weight: 500;
+  }
+
+  ::selection {
+    background-color: rgb(var(--brand) / 0.16);
+  }
+
+  /* Anneau de focus discret mais net */
+  :focus-visible {
+    outline: 2px solid rgb(var(--brand) / 0.55);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  /* Chiffres tabulaires pour les montants */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@layer components {
+  .glass {
+    background-color: rgb(var(--glass) / var(--glass-opacity));
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.8);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.8);
+  }
+
+  .hairline {
+    border-color: rgb(var(--line) / var(--line-opacity));
+  }
+}
+
+/* Transition de page — Fade & Slide Up (fallback CSS si JS indisponible) */
+@keyframes enter-page {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

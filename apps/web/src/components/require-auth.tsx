@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
 import type { UserRole } from '@monbail/domain';
 import { useSession } from '@/lib/session';
+import { Spinner } from '@/components/ui/spinner';
 
 /**
  * Enveloppe une page réservée : redirige vers /connexion si non authentifié,
@@ -31,8 +32,8 @@ export function RequireAuth({
 
   if (status !== 'authenticated' || !roleOk) {
     return (
-      <div className="mx-auto max-w-md px-5 py-20 text-center text-sm text-slate-500">
-        Chargement…
+      <div className="grid place-items-center py-32">
+        <Spinner />
       </div>
     );
   }

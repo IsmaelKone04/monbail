@@ -14,7 +14,12 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json .npmrc ./
 COPY packages/config/package.json ./packages/config/
 COPY packages/domain/package.json ./packages/domain/
 COPY apps/api/package.json ./apps/api/
-RUN pnpm install --frozen-lockfile
+# Cache du magasin pnpm : une reprise après coupure réseau ne re-télécharge
+# que les paquets manquants. `network-concurrency=1` : le réseau de la VM Docker
+# supporte mal les téléchargements parallèles (coupures TLS).
+ENV npm_config_network_concurrency=1
+RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile
 
 # ── Build ──────────────────────────────────────────────────────────────────────
 FROM deps AS build
