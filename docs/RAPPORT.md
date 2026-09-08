@@ -1415,7 +1415,7 @@ simulé) → fonds sécurisés, confirmation d'arrivée, libération à l'hôte 
 **Reste du lot** : D (formulaire de dépôt adaptatif, s'appuie sur `nouvelle/page.tsx`),
 E (refonte UI/UX transversale). Voir `question.txt`.
 
-## 2026-09-08 — Lot D : formulaire de dépôt d'annonce adaptatif (jalon `m16`) — `__HASH_M16__`
+## 2026-09-08 — Lot D : formulaire de dépôt d'annonce adaptatif (jalon `m16`) — `4b86e5c`
 
 **Contexte** : demande d'Ismaël (lot produit, point 3 de `question.txt`) — « le
 formulaire de dépôt doit s'adapter au type de bien (maison meublée, location,
