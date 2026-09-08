@@ -515,3 +515,29 @@ Modèle `PasswordResetToken` (migration `20260908090000_m13_reinit_mot_de_passe`
 - L'échec d'envoi (SMS/e-mail) est **journalisé sans être propagé** au client
   (sinon il trahirait l'existence du compte) — d'où l'interdiction du fournisseur
   `console` en production.
+
+## 13. Localisation — résolution des liens Google Maps (livré en Lot C)
+
+Le dépôt d'annonce ne demande plus de latitude / longitude : le bailleur place
+un repère sur une carte ou colle un lien Google Maps. `POST /geo/resoudre`
+(authentifié, `@Throttle` 20 / min) convertit la saisie en `{lat,lng}`.
+
+- **Lecture directe d'abord** : les coordonnées présentes dans le lien
+  (`/@lat,lng`, `!3d…!4d…`, `?q=`, `/place/…`) ou collées en clair sont extraites
+  sans aucun appel réseau.
+- **Liens raccourcis (`maps.app.goo.gl`, `goo.gl/maps`)** : ils ne portent pas les
+  coordonnées et le navigateur ne peut pas lire la cible d'une redirection
+  cross-origin. L'API suit la redirection **côté serveur**, sous garde SSRF stricte :
+  - schéma **HTTPS** obligatoire à chaque saut ;
+  - hôte limité à une **allow-list** (`maps.app.goo.gl`, `goo.gl`, `g.co`, et tout
+    `*.google.<tld>`) — toute redirection vers un autre hôte interrompt la
+    résolution et est **auditée** (`GEO_LINK_HOST_REFUSE`) ;
+  - **5 sauts** maximum, **timeout 5 s** (`AbortSignal.timeout`) ;
+  - requête `GET` en `redirect: manual` — aucun corps de réponse n'est interprété,
+    seule l'URL finale est reparsée.
+- Désactivable par `GEO_LINK_RESOLUTION_ENABLED=false` (seuls les liens portant
+  déjà les coordonnées sont alors acceptés).
+- La position hors de Côte d'Ivoire n'est pas un rejet : `dansLePays=false` est
+  renvoyé et affiché en avertissement.
+- Rendu cartographique : **OpenStreetMap / Leaflet** (aucune clé, aucune donnée
+  utilisateur transmise à Google au chargement de la carte).

@@ -126,6 +126,10 @@ Marché initial : **Grand Abidjan**, logements résidentiels à louer.
   maisons, cours communes), terrains / parcelles, locaux commerciaux (magasins,
   entrepôts). Plafonds loi n°2019-576 pour le seul bail d'habitation ; bail
   commercial à montants libres ; référence foncière exigée pour toute vente.
+- **Localisation par carte** — au dépôt d'annonce, le bailleur place un repère sur
+  une carte (OpenStreetMap) ou colle un lien Google Maps (`POST /geo/resoudre`
+  convertit le lien, y compris les liens raccourcis `maps.app.goo.gl`, en
+  coordonnées) — plus de latitude / longitude à saisir à la main.
 - **Assistant budget intelligent** — correspondances exactes ou approchantes (± 10 %),
   loyer soutenable calculé à partir du revenu, suggestion de colocation.
 - **Baromètre du marché** — loyer et prix de vente au m² (médian / moyen) par commune
@@ -381,6 +385,7 @@ Messagerie (+ WebSocket), Notifications, Profil — écrans `Rechercher`,
 | KYC                     | `GET /kyc/me`, `POST /kyc/submit`, `GET /kyc/pending` _(admin)_, `GET /kyc/:userId` _(admin)_, `POST /kyc/decisions` _(admin)_                                                                    | `/compte/verification`, `/admin/kyc`                                             |
 | Agences                 | `POST /organisations/onboarding`, `GET /organisations/mine`, `GET /organisations/pending` _(admin)_, `POST /organisations/:id/decisions` _(admin)_                                                | `/compte/agence`, `/admin/agences`                                               |
 | Annonces (bailleur)     | `POST /listings`, `PATCH /listings/:id`, `POST /listings/:id/resoumettre`, `POST /listings/:id/retirer`, `GET /listings/mine`, `GET /listings/mine/:id`                                           | `/compte/annonces`, `/compte/annonces/nouvelle`, `/compte/annonces/:id/modifier` |
+| Géolocalisation         | `POST /geo/resoudre` (lien Google Maps ou coordonnées collées → `{lat,lng}` ; suit les liens raccourcis côté serveur, garde SSRF)                                                                 | carte de `/compte/annonces/nouvelle`, aperçu sur `/annonces/:id`                  |
 | Annonces (public)       | `GET /listings` (filtres `transactionType` / `categorie` / budget ± 10 % / `prixMin`-`prixMax`), `GET /listings/:id`, `POST /listings/:id/signalements`                                           | `/annonces` (onglets location/vente), `/annonces/:id`                            |
 | Modération              | `GET /admin/listings/pending`, `GET /admin/listings/:id`, `POST /admin/listings/:id/moderation`                                                                                                   | `/admin/annonces`                                                                |
 | Assistant budget        | `GET /recherche/assistant-budget` (exact + approchant ± 10 %), `GET /recherche/soutenabilite` (règle du tiers + colocation)                                                                       | `/assistant-budget`                                                              |

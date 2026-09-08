@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import type { Conversation, EscrowDetail } from '@monbail/domain';
+import { googleMapsSearchUrl, type Conversation, type EscrowDetail } from '@monbail/domain';
 import {
   Alert,
   Badge,
@@ -140,6 +140,15 @@ export default function AnnonceScreen() {
         <Divider />
         <Row label="Adresse déclarée" value={data.adresseDeclaree} />
         {data.reperes ? <Row label="Repères" value={data.reperes} /> : null}
+        {data.geo ? (
+          <Button
+            title="Ouvrir dans Google Maps"
+            variant="ghost"
+            onPress={() => {
+              if (data.geo) void Linking.openURL(googleMapsSearchUrl(data.geo));
+            }}
+          />
+        ) : null}
       </Card>
 
       <Card>

@@ -1286,3 +1286,55 @@ anti-énumération, plafond horaire) ; suite complète rejouée sans régression
 
 **Reste du lot** : C (localisation carte/URL), B (meublé courte durée, 4 sous-lots),
 D (formulaire adaptatif), E (refonte UI/UX). Voir `question.txt`.
+
+## 2026-09-08 — Lot C : localisation par carte / lien Google Maps — `__HASH_M14__`
+
+**Contexte** : 2ᵉ item du lot produit d'Ismaël (séquence A→C→B→D→E). Les champs
+« latitude » / « longitude » bruts du dépôt d'annonce étaient jugés trop
+techniques pour une cible à dominante mobile. Objectif : carte interactive +
+champ « coller un lien Google Maps ». Le stockage GPS et l'anti-doublon 60 m sont
+inchangés — seule la **saisie** évolue.
+
+**Livré** :
+
+- **Domaine** (`geo.ts`) : `parseGeoFromText` (extrait `{lat,lng}` d'un lien
+  Maps collé — `/@lat,lng`, `!3d…!4d…`, `?q=`, `/place/…`, ou coordonnées
+  brutes), `isShortMapLink` (détecte `maps.app.goo.gl`), `googleMapsSearchUrl`,
+  `estEnCoteDivoire`, `COMMUNE_CENTROIDS` (centre la carte selon la commune),
+  `ABIDJAN_CENTER`. Schémas `geoResolveSchema` / `geoResolveResultSchema`.
+- **API** — `POST /geo/resoudre` (authentifié, `@Throttle` 20/min). Lit d'abord
+  les coordonnées dans le lien ; pour un lien raccourci, **suit la redirection
+  côté serveur** (le navigateur ne peut pas lire la cible d'une redirection
+  cross-origin) avec **garde SSRF** : hôtes Google / `goo.gl` uniquement, HTTPS
+  obligatoire, 5 sauts max, timeout 5 s, tout écart audité
+  (`GEO_LINK_HOST_REFUSE`). 422 si non reconnu. Env `GEO_LINK_RESOLUTION_ENABLED`.
+- **Web** — dépendances `leaflet` + `react-leaflet` v5 (tuiles OpenStreetMap,
+  **aucune clé Google**). Composants `carte/carte-position` (marqueur cliquable
+  et déplaçable, recentrage sur la commune, champ lien, bouton « Ma position »)
+  et `carte/carte-apercu` (lecture seule + « Ouvrir dans Google Maps »), tous
+  deux en `dynamic(ssr:false)`. `compte/annonces/nouvelle` : la grille lat/lng
+  est remplacée par la carte ; `annonces/[id]` : carte d'aperçu de la position.
+- **Mobile** — `annonce/[id]` : bouton « Ouvrir dans Google Maps »
+  (`Linking.openURL`) sous l'adresse. Pas de carte native embarquée (build natif
+  Expo non testable ici — décision assumée, même posture que les providers SMS).
+
+**Choix** :
+
+- **OpenStreetMap / Leaflet plutôt que l'API Google Maps** : pas de clé à gérer
+  ni de facturation, fonctionne hors ligne en CI, licence libre. Le lien collé
+  par l'utilisateur reste un lien Google (usage le plus courant en CI).
+- **Résolution des liens courts côté serveur** : `maps.app.goo.gl/xxx` ne porte
+  pas les coordonnées ; le navigateur ne peut pas suivre la redirection
+  (CORS). L'API le fait, derrière une allow-list d'hôtes stricte (anti-SSRF).
+- **`geo` toujours obligatoire** : la position sert à la recherche de proximité
+  et à la détection de doublons ; le formulaire bloque l'envoi sans repère.
+
+**Vérification** : domaine 171 tests (+10 `geo`) ; api 123 tests (+7
+`GeoService`, fetch mocké — dont le refus d'une redirection SSRF). `typecheck` /
+`lint` verts sur les 4 paquets ; build web OK (Leaflet en chargement différé,
+hors bundle de base). E2E `docker compose` : nouvelle suite
+**`m14-localisation`** (lecture directe des coordonnées, coordonnées brutes,
+position hors pays, rejet 422, authentification) ; suite complète sans régression.
+
+**Reste du lot** : B (meublé courte durée, 4 sous-lots), D (formulaire adaptatif),
+E (refonte UI/UX). Voir `question.txt`.

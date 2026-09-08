@@ -22,6 +22,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { UsersModule } from './users/users.module.js';
 import { KycModule } from './kyc/kyc.module.js';
 import { OrganisationsModule } from './organisations/organisations.module.js';
+import { GeoModule } from './geo/geo.module.js';
 import { ListingsModule } from './listings/listings.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { SearchModule } from './search/search.module.js';
@@ -77,6 +78,7 @@ import { ServicesModule } from './services/services.module.js';
     UsersModule,
     KycModule,
     OrganisationsModule,
+    GeoModule,
     ListingsModule,
     NotificationsModule,
     SearchModule,

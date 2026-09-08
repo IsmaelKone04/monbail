@@ -406,8 +406,9 @@ au fil des retours terrain et du volume de données collecté.
 > **A** réinitialisation de mot de passe — **livré** (jalon `m13`, voir
 > `docs/RAPPORT.md` et `docs/SECURITE.md` § 12) ;
 > **C** saisie de localisation par carte interactive **ou** collage d'un lien Google
-> Maps (le couple longitude/latitude brut disparaît de la saisie ; le stockage et
-> l'anti-doublon GPS restent inchangés) ;
+> Maps — **livré** (jalon `m14`, `POST /geo/resoudre`, carte Leaflet/OSM ; le couple
+> longitude/latitude brut a disparu de la saisie, le stockage et l'anti-doublon GPS
+> sont inchangés — voir `docs/RAPPORT.md` et `docs/SECURITE.md` § 13) ;
 > **B** résidences meublées courte durée — loyer au jour (demi-journée / journée /
 > séjour prolongé), règlement intérieur (animaux, tabac, mineurs…), heures d'entrée
 > et de sortie, **pas de caution** (fonctionnement type hôtel) ; nécessite un modèle

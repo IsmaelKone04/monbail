@@ -33,6 +33,24 @@ export const geoPoint = z.object({
 });
 export type GeoPoint = z.infer<typeof geoPoint>;
 
+/**
+ * Corps de `POST /geo/resoudre` : une URL Google Maps (ou un lien court
+ * `maps.app.goo.gl`) collée par l'utilisateur, à convertir en coordonnées.
+ */
+export const geoResolveSchema = z.object({
+  url: z.string().trim().min(1, 'Collez un lien').max(2048),
+});
+export type GeoResolveInput = z.infer<typeof geoResolveSchema>;
+
+export const geoResolveResultSchema = z.object({
+  geo: geoPoint,
+  /** `COORDONNEES` = lues directement dans le lien ; `LIEN_COURT` = après redirection serveur. */
+  source: z.enum(['COORDONNEES', 'LIEN_COURT']),
+  /** `false` si la position tombe hors de Côte d'Ivoire (affiché en avertissement). */
+  dansLePays: z.boolean(),
+});
+export type GeoResolveResult = z.infer<typeof geoResolveResultSchema>;
+
 export const paginationQuery = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(50).default(20),

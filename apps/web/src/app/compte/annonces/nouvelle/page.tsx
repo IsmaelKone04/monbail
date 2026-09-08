@@ -19,6 +19,7 @@ import {
   typesDeCategorie,
   type MyListing,
 } from '@monbail/domain';
+import { CartePosition } from '@/components/carte/carte-position';
 import { PrixSuggere } from '@/components/prix-suggere';
 import { RequireAuth } from '@/components/require-auth';
 import { Alert, Button, Card, Field, Input, Select } from '@/components/ui';
@@ -102,13 +103,10 @@ function NouvelleAnnonceInner() {
     }));
   }
 
-  const geoloc = (): void => {
-    if (!navigator.geolocation) return;
-    navigator.geolocation.getCurrentPosition((pos) => {
-      set('lat', pos.coords.latitude.toFixed(6));
-      set('lng', pos.coords.longitude.toFixed(6));
-    });
-  };
+  const geo =
+    f.lat !== '' && f.lng !== '' && !Number.isNaN(Number(f.lat)) && !Number.isNaN(Number(f.lng))
+      ? { lat: Number(f.lat), lng: Number(f.lng) }
+      : null;
 
   const disabled = useMemo(
     () => photos.length < LISTING_PHOTO_MIN || photos.length > LISTING_PHOTO_MAX || !kycOk,
@@ -125,6 +123,10 @@ function NouvelleAnnonceInner() {
         setProgress(`Téléversement photo ${i + 1}/${photos.length}…`);
         keys.push(await uploadFile(authFetch, photos[i] as File, 'LISTING_PHOTO'));
       }
+      if (!geo) {
+        setError('Placez le bien sur la carte (ou collez un lien Google Maps).');
+        return;
+      }
       setProgress('Envoi de l’annonce…');
       const payload = {
         transactionType: f.transactionType,
@@ -135,7 +137,7 @@ function NouvelleAnnonceInner() {
         quartier: f.quartier,
         adresseDeclaree: f.adresseDeclaree,
         reperes: f.reperes || undefined,
-        geo: { lat: Number(f.lat), lng: Number(f.lng) },
+        geo,
         surfaceM2: Number(f.surfaceM2),
         nombrePieces: regle.piecesRequises || f.nombrePieces ? Number(f.nombrePieces) : undefined,
         meuble: meubleOk ? f.meuble : false,
@@ -257,17 +259,16 @@ function NouvelleAnnonceInner() {
           <Field label="Adresse déclarée" hint="Îlot / lot / rue — indispensable">
             <Input value={f.adresseDeclaree} onChange={(e) => set('adresseDeclaree', e.target.value)} />
           </Field>
-          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-            <Field label="Latitude">
-              <Input value={f.lat} onChange={(e) => set('lat', e.target.value)} placeholder="5.397" />
-            </Field>
-            <Field label="Longitude">
-              <Input value={f.lng} onChange={(e) => set('lng', e.target.value)} placeholder="-3.983" />
-            </Field>
-            <Button type="button" variant="secondary" onClick={geoloc}>
-              Ma position
-            </Button>
-          </div>
+          <Field
+            label="Position sur la carte"
+            hint="Placez le bien précisément — sert à la recherche et à la détection des doublons"
+          >
+            <CartePosition
+              value={geo}
+              commune={f.commune as Commune}
+              onChange={(g) => setF((prev) => ({ ...prev, lat: String(g.lat), lng: String(g.lng) }))}
+            />
+          </Field>
         </Card>
 
         <Card className="space-y-3">

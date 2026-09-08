@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ListingReportMotif, listingReportSchema, type Listing } from '@monbail/domain';
+import { CarteApercu } from '@/components/carte/carte-apercu';
 import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
 import { useListing } from '@/lib/queries';
 import {
@@ -356,6 +357,17 @@ export default function ListingDetailPage() {
               )}
             </dl>
           </Card>
+
+          {listing.geo && (
+            <Card>
+              <h2 className="text-sm font-semibold text-slate-700">Localisation</h2>
+              <p className="mt-1 mb-2 text-xs text-slate-500">
+                Position déclarée par le propriétaire. Vérifiez toujours sur place avant de vous
+                engager.
+              </p>
+              <CarteApercu geo={listing.geo} />
+            </Card>
+          )}
 
           {listing.indivision && (
             <Alert tone="warning">

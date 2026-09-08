@@ -140,6 +140,8 @@ services:
       PRICE_SUGGESTION_ENABLED: ${PRICE_SUGGESTION_ENABLED:-true}
       # Place de marché de services (M11)
       SERVICE_MARKETPLACE_ENABLED: ${SERVICE_MARKETPLACE_ENABLED:-true}
+      # Résolution des liens Google Maps raccourcis au dépôt d'annonce (M14 / Lot C)
+      GEO_LINK_RESOLUTION_ENABLED: ${GEO_LINK_RESOLUTION_ENABLED:-true}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       # Documentation OpenAPI : à passer à `false` en production.
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}

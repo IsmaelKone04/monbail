@@ -176,6 +176,14 @@ export const envSchema = z.object({
   PASSWORD_RESET_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
   PASSWORD_RESET_REQUESTS_PER_HOUR: z.coerce.number().int().positive().default(5),
 
+  // Résolution des liens Google Maps raccourcis (`maps.app.goo.gl`) au dépôt
+  // d'annonce : l'API suit la redirection côté serveur pour en extraire les
+  // coordonnées (garde SSRF : hôtes Google uniquement). Désactivable.
+  GEO_LINK_RESOLUTION_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+
   FRAUD_REVIEW_THRESHOLD: z.coerce.number().int().default(70),
   BAROMETER_MIN_SAMPLE: z.coerce.number().int().positive().default(5),
   // Suggestion déterministe de loyer / prix au dépôt d'annonce (M10). Désactivable.
