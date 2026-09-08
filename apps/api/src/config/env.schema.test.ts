@@ -19,6 +19,12 @@ const prodBase = {
   S3_SECRET_KEY: 'minio-prod-9d8c7b6a5f4e3d2c',
   PAYMENT_WEBHOOK_SECRET: 'd'.repeat(20) + 'WEBHOOK-k9j8h7g6f5d4s3a2',
   CORS_ORIGINS: 'https://monbail.ci',
+  API_PUBLIC_URL: 'https://api.monbail.ci',
+  PAYMENT_RETURN_URL: 'https://monbail.ci/compte/sequestres',
+  PAYMENT_PROVIDER: 'cinetpay',
+  CINETPAY_API_KEY: 'cp-prod-api-key-123456',
+  CINETPAY_SITE_ID: '5885221',
+  CINETPAY_SECRET_KEY: 'cp-prod-secret-key-abcdef',
 };
 
 describe('validateEnv', () => {
@@ -141,6 +147,22 @@ describe('assertProductionHardening', () => {
     expect(() =>
       validateEnv({ ...prodBase, PAYMENT_WEBHOOK_SECRET: 'change_me_payment_webhook_secret_xxxxx' }),
     ).toThrow(/valeur par défaut/);
+  });
+
+  it('refuse le simulateur de paiement en production', () => {
+    expect(() => validateEnv({ ...prodBase, PAYMENT_PROVIDER: 'simulator' })).toThrow(
+      /simulator interdit/,
+    );
+  });
+
+  it('refuse cinetpay sans clés', () => {
+    expect(() => validateEnv({ ...prodBase, CINETPAY_API_KEY: '' })).toThrow(/CINETPAY_API_KEY/);
+  });
+
+  it('refuse une API_PUBLIC_URL non HTTPS / localhost', () => {
+    expect(() => validateEnv({ ...prodBase, API_PUBLIC_URL: 'http://api.monbail.ci' })).toThrow(
+      /API_PUBLIC_URL/,
+    );
   });
 
   it('est appelable directement sur un objet Env déjà validé', () => {

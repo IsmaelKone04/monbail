@@ -1164,3 +1164,61 @@ Première passe sur le registre ouvert par l'audit M12.
   jour.
 
 `C8` reste en veille (versions figées, à revoir à la prochaine montée Expo/TS).
+
+---
+
+## 2026-09-08 — Paiement Mobile Money réel : adaptateur CinetPay
+
+**Contexte** : jusqu'ici le seul prestataire de paiement était le simulateur.
+C'est le dernier vrai manque pour un produit « production-ready ». CinetPay est
+l'agrégateur Mobile Money dominant en Côte d'Ivoire (Orange, MTN, Moov, Wave via
+un seul contrat).
+
+**Livré** :
+
+- **Contrat `PaymentProvider` étendu** : en plus d'`initiate`, une méthode
+  `parseWebhook` — **chaque PSP vérifie sa propre signature et normalise sa
+  charge** au format interne. `PaymentWebhookService` garde le reste, identique
+  pour tous : déduplication persistante, exécution unique, routage métier,
+  journalisation. Un webhook pour un PSP inactif → 404.
+- **`CinetPayProvider`** (`PAYMENT_PROVIDER=cinetpay`) :
+  - `initiate` → `POST /v2/payment` → **URL de page hébergée** (`redirectUrl`),
+    propagée par `fund` / `fundArrhes` jusqu'au web (`window.location`) et au
+    mobile (`Linking.openURL`). Montant XOF arrondi au multiple de 5 (règle
+    CinetPay) ; l'écart ≤ 4 FCFA est capté par le contrôle d'intégrité de
+    montant existant.
+  - `parseWebhook` → vérifie l'en-tête **`x-token`** (HMAC-SHA256, concaténation
+    ordonnée des champs, clé secrète, comparaison constante), **puis** interroge
+    **`POST /v2/payment/check`** pour le statut faisant foi (jamais le seul
+    webhook). `ACCEPTED` → `payment.succeeded`, `REFUSED` → `payment.failed`,
+    non terminal → tracé sans transition.
+  - **Versements sortants** (API Transfer) non branchés : `initiate({ payout })`
+    lève une erreur explicite. Activer CinetPay pour les collectes, traiter les
+    versements via le simulateur ou hors ligne en attendant.
+- **`SimulatorProvider`** : la vérification `timestamp.body` (inchangée) migre
+  dans son `parseWebhook`. Le `SimulatorSweepService` reste inerte hors mode
+  `simulator`.
+- **Durcissement production** (`assertProductionHardening`) : refuse
+  `PAYMENT_PROVIDER=simulator`, exige `CINETPAY_API_KEY` / `SITE_ID` /
+  `SECRET_KEY` quand `cinetpay`, exige `API_PUBLIC_URL` HTTPS public (compose le
+  `notify_url`). Nouvelles clés : `API_PUBLIC_URL`, `PAYMENT_RETURN_URL`,
+  `CINETPAY_BASE_URL/API_KEY/SITE_ID/SECRET_KEY`.
+
+**Choix** :
+
+- **`/v2/payment/check` fait foi**, pas le webhook. Un webhook signé prouve
+  l'authenticité de l'émetteur, pas la réalité du paiement — CinetPay le
+  recommande explicitement.
+- **Page hébergée**, pas de charge directe : l'UX Mobile Money CI (choix de
+  l'opérateur, saisie du code) est celle de CinetPay ; on redirige.
+- **Un seul PSP à la fois** (`PAYMENT_PROVIDER`). Le `:provider` de la route
+  webhook devient un contrôle de cohérence.
+- **Simulateur conservé** comme défaut hors production et socle des E2E.
+
+**Tests** : 101 api (+11 : `CinetPayProvider` — refus versement / sans clés,
+init + arrondi + notify_url, x-token invalide, ACCEPTED/REFUSED/PENDING via
+`/check`, `mapOperator` ; `env.schema` — refus simulateur en prod, clés CinetPay,
+`API_PUBLIC_URL`). Le `parseWebhook` du simulateur est couvert par les 7 tests
+existants de `PaymentWebhookService` (réécrits pour le nouveau contrat). E2E
+`docker compose` : m6 (séquestre) et m9 (monétisation) rejoués — le chemin
+webhook simulateur refactoré passe toujours.

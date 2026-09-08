@@ -129,7 +129,7 @@ export class SaleEscrowService {
     userId: string,
     input: FundArrhesInput,
     ctx: Ctx,
-  ): Promise<{ paymentId: string; providerRef: string }> {
+  ): Promise<{ paymentId: string; providerRef: string; redirectUrl?: string }> {
     const sale = await this.prisma.saleEscrowTransaction.findUnique({
       where: { id: input.saleEscrowId },
     });
@@ -188,7 +188,7 @@ export class SaleEscrowService {
       userAgent: ctx.userAgent,
       metadata: { paymentId, montant: total },
     });
-    return { paymentId, providerRef: init.providerRef };
+    return { paymentId, providerRef: init.providerRef, redirectUrl: init.redirectUrl };
   }
 
   // ── Confirmations webhook ────────────────────────────────────────────────

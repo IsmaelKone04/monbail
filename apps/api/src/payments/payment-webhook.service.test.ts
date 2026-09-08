@@ -3,9 +3,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PaymentWebhookInput } from '@monbail/domain';
 import { WebhookVerifier } from '../common/webhooks/webhook-verifier.js';
 import { PaymentWebhookService } from './payment-webhook.service.js';
+import { SimulatorProvider } from './providers/simulator.provider.js';
 import { signerWebhook } from './providers/webhook-signature.js';
 
 const SECRET = 'secret_webhook_de_test_1234';
+
+/** En-têtes du webhook simulateur (schéma « timestamp.body »). */
+function heads(timestamp: string, signature: string): Record<string, string> {
+  return { 'x-webhook-signature': signature, 'x-webhook-timestamp': timestamp };
+}
 
 function makeService(overrides: { payment?: Record<string, unknown> | null; seenEvent?: boolean }) {
   const escrow = {
@@ -39,15 +45,18 @@ function makeService(overrides: { payment?: Record<string, unknown> | null; seen
   };
   const config = { get: (k: string) => (k === 'PAYMENT_WEBHOOK_SECRET' ? SECRET : 300) };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
+  const monetization = { onPaid: vi.fn().mockResolvedValue(undefined) };
+
+  const provider = new SimulatorProvider(new WebhookVerifier(), config as never);
 
   const service = new PaymentWebhookService(
     prisma as never,
-    config as never,
-    new WebhookVerifier(),
     idempotency as never,
     audit as never,
     escrow as never,
     saleEscrow as never,
+    provider,
+    monetization as never,
   );
   return { service, prisma, escrow, saleEscrow, idempotency };
 }
@@ -87,8 +96,7 @@ describe('PaymentWebhookService.ingest', () => {
       mocks.service.ingest({
         provider: 'simulator',
         rawBody: body,
-        signature: 'deadbeef',
-        timestamp,
+        headers: heads(timestamp, 'deadbeef'),
       }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     expect(mocks.escrow.onDepositConfirmed).not.toHaveBeenCalled();
@@ -97,7 +105,7 @@ describe('PaymentWebhookService.ingest', () => {
   it('rejette une signature calculée avec un mauvais secret', async () => {
     const { body, timestamp, signature } = signed(basePayload, 'mauvais_secret_aaaaaaaa');
     await expect(
-      mocks.service.ingest({ provider: 'simulator', rawBody: body, signature, timestamp }),
+      mocks.service.ingest({ provider: 'simulator', rawBody: body, headers: heads(timestamp, signature) }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
@@ -106,8 +114,7 @@ describe('PaymentWebhookService.ingest', () => {
     const res = await mocks.service.ingest({
       provider: 'simulator',
       rawBody: body,
-      signature,
-      timestamp,
+      headers: heads(timestamp, signature),
     });
     expect(res.status).toBe('applique');
     expect(mocks.escrow.onDepositConfirmed).toHaveBeenCalledWith('pay-1', 402_000);
@@ -115,7 +122,7 @@ describe('PaymentWebhookService.ingest', () => {
 
   it('route un échec de paiement vers onDepositFailed', async () => {
     const { body, timestamp, signature } = signed({ ...basePayload, event: 'payment.failed' });
-    await mocks.service.ingest({ provider: 'simulator', rawBody: body, signature, timestamp });
+    await mocks.service.ingest({ provider: 'simulator', rawBody: body, headers: heads(timestamp, signature) });
     expect(mocks.escrow.onDepositFailed).toHaveBeenCalled();
     expect(mocks.escrow.onDepositConfirmed).not.toHaveBeenCalled();
   });
@@ -135,8 +142,7 @@ describe('PaymentWebhookService.ingest', () => {
     const res = await deja.service.ingest({
       provider: 'simulator',
       rawBody: body,
-      signature,
-      timestamp,
+      headers: heads(timestamp, signature),
     });
     expect(res.status).toBe('ignore_doublon');
     expect(deja.escrow.onDepositConfirmed).not.toHaveBeenCalled();
@@ -148,8 +154,7 @@ describe('PaymentWebhookService.ingest', () => {
     const res = await sans.service.ingest({
       provider: 'simulator',
       rawBody: body,
-      signature,
-      timestamp,
+      headers: heads(timestamp, signature),
     });
     expect(res.status).toBe('sans_correspondance');
   });
@@ -165,7 +170,7 @@ describe('PaymentWebhookService.ingest', () => {
       },
     });
     const { body, timestamp, signature } = signed({ ...basePayload, providerRef: 'simo_xyz' });
-    await vente.service.ingest({ provider: 'simulator', rawBody: body, signature, timestamp });
+    await vente.service.ingest({ provider: 'simulator', rawBody: body, headers: heads(timestamp, signature) });
     expect(vente.saleEscrow.onPayoutConfirmed).toHaveBeenCalledWith('pay-9', 'refund');
   });
 });

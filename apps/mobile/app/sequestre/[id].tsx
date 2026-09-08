@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileMoneyOperator, type EscrowDetail } from '@monbail/domain';
@@ -152,16 +152,18 @@ export default function SequestreScreen() {
               title={`Payer ${formatXOF(escrow.totalADeposer)}`}
               loading={busy}
               onPress={() =>
-                run(() =>
-                  authFetch('/escrow/financer', {
+                run(async () => {
+                  const res = await authFetch<{ redirectUrl?: string }>('/escrow/financer', {
                     method: 'POST',
                     body: JSON.stringify({
                       escrowId: escrow.id,
                       operator,
                       payerPhone: payerPhone.trim(),
                     }),
-                  }),
-                )
+                  });
+                  // PSP à redirection (CinetPay…) : ouvrir la page de paiement.
+                  if (res.redirectUrl) await Linking.openURL(res.redirectUrl);
+                })
               }
             />
             <Button title="Annuler" variant="ghost" onPress={() => setPanel('none')} />

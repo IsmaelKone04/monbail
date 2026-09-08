@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { WebhookVerifier } from '../../common/webhooks/webhook-verifier.js';
 import { signerWebhook } from './webhook-signature.js';
 import { SimulatorProvider } from './simulator.provider.js';
 
+const config = { get: (k: string) => (k === 'PAYMENT_WEBHOOK_SECRET' ? 'secret_partage_1234' : 300) };
+
 describe('SimulatorProvider', () => {
-  const provider = new SimulatorProvider();
+  const provider = new SimulatorProvider(new WebhookVerifier(), config as never);
 
   it('attribue une référence distincte encaissement / versement', async () => {
     const encaissement = await provider.initiate({

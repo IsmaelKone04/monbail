@@ -58,7 +58,7 @@ export class SaleEscrowController {
     @CurrentUser() user: RequestUser,
     @Body(new ZodValidationPipe(fundArrhesSchema)) dto: FundArrhesInput,
     @ClientInfoParam() ctx: ClientInfo,
-  ): Promise<{ paymentId: string; providerRef: string }> {
+  ): Promise<{ paymentId: string; providerRef: string; redirectUrl?: string }> {
     return this.sales.fundArrhes(user.id, dto, ctx);
   }
 

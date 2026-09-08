@@ -156,7 +156,13 @@ export class EscrowService {
     userId: string,
     input: FundEscrowInput,
     ctx: Ctx,
-  ): Promise<{ paymentId: string; providerRef: string; state: EscrowState }> {
+  ): Promise<{
+    paymentId: string;
+    providerRef: string;
+    state: EscrowState;
+    /** URL de page de paiement hébergée (PSP à redirection) — absente avec le simulateur. */
+    redirectUrl?: string;
+  }> {
     const escrow = await this.prisma.escrowTransaction.findUnique({
       where: { id: input.escrowId },
     });
@@ -222,7 +228,12 @@ export class EscrowService {
       metadata: { paymentId, montant: breakdown.totalADeposer, operateur: input.operator },
     });
 
-    return { paymentId, providerRef: init.providerRef, state: EscrowState.PAIEMENT_EN_ATTENTE };
+    return {
+      paymentId,
+      providerRef: init.providerRef,
+      state: EscrowState.PAIEMENT_EN_ATTENTE,
+      redirectUrl: init.redirectUrl,
+    };
   }
 
   // ── Confirmations issues des webhooks (appelées par PaymentWebhookService) ──

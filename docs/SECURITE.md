@@ -15,6 +15,14 @@
 > (chaîne d'outils Expo, strictement _build-time_) couvert par
 > `security/audit-allowlist.json` (justification datée). Audit global de fin de
 > parcours réalisé (voir `docs/CORRECTIONS-A-FAIRE.md`).
+> **Post-M12 — paiement Mobile Money réel** : adaptateur **CinetPay**
+> (`PAYMENT_PROVIDER=cinetpay`) pour les encaissements. Le contrat
+> `PaymentProvider` gagne `parseWebhook` (vérification + normalisation propres au
+> PSP) ; CinetPay vérifie l'en-tête `x-token` HMAC **puis** interroge
+> `/v2/payment/check` pour le statut faisant foi. Le simulateur reste le défaut
+> hors production ; `assertProductionHardening` refuse désormais
+> `PAYMENT_PROVIDER=simulator` en prod et exige les clés CinetPay + un
+> `API_PUBLIC_URL` HTTPS. Détail § 7.6.
 > M11 : place de marché de services — capture d'intérêt sans aucun flux d'argent ;
 > dépôt réservé aux usagers non-admin (`NonAdminGuard`, cohérence C1) ; téléphone
 > du prestataire révélé seulement après planification ; note interne admin masquée
@@ -180,7 +188,12 @@ et suivi de la version de PostCSS d'ici le **2026-11-28**.
       activer `--requirepass` sur Redis (`REDIS_PASSWORD`).
 - [ ] Disque VPS chiffré (LUKS) ; sauvegardes chiffrées et testées.
 - [ ] `pnpm security` vert ; CI verte sur la branche déployée.
-- [ ] Webhooks PSP : secrets renseignés, URL de notification en HTTPS.
+- [ ] Paiement : `PAYMENT_PROVIDER=cinetpay` (le simulateur est refusé au boot en
+      prod) ; `CINETPAY_API_KEY` / `SITE_ID` / `SECRET_KEY` renseignés ;
+      `API_PUBLIC_URL` en HTTPS public (compose le `notify_url` CinetPay) ;
+      `PAYMENT_WEBHOOK_SECRET` fort ; `PAYMENT_RETURN_URL` = page de suivi du front.
+- [ ] Versements sortants CinetPay (API Transfer) : décider du canal (branché,
+      ou traité hors ligne) avant d'activer les libérations en volume.
 - [ ] Rétention et purge des logs configurées (pas de PII, pas de jeton).
 
 ## 6. Procédure d'incident (résumé)
@@ -266,13 +279,39 @@ l'intervention du notaire (compromis, acte constaté par un administrateur), pas
 de caution récurrente. Modèles, service (`SaleEscrowService`), machine à états et
 écrans dédiés.
 
-### 7.6 Prestataire simulé
+### 7.6 Prestataires de paiement
 
-`SimulatorProvider` + `SimulatorSweepService` : après `PAYMENT_SIMULATOR_DELAY_MS`,
-le simulateur **émet un vrai webhook signé** vers l'API (même code path qu'un PSP
-réel). Convention de test : un numéro payeur se terminant par `0000` fait échouer
-l'encaissement. `PAYMENT_WEBHOOK_SECRET` est soumis au garde-fou
-`assertProductionHardening` (≥ 32 car., non par défaut, en production).
+Le contrat `PaymentProvider` a **deux** méthodes : `initiate` (démarre un
+paiement) et `parseWebhook` (vérifie la signature du PSP **et** normalise la
+charge au format interne `PaymentWebhookInput`). Le PSP possède donc sa propre
+authentification ; `PaymentWebhookService` garde le reste, identique pour tous :
+déduplication persistante (`PaymentEvent.providerEventId`), exécution unique
+(`IdempotencyService`), routage métier, journalisation. Un webhook reçu pour un
+PSP qui n'est pas `PAYMENT_PROVIDER` → 404 (on ne sait pas le vérifier).
+
+**`simulator`** (défaut hors production) — `SimulatorProvider` +
+`SimulatorSweepService` : après `PAYMENT_SIMULATOR_DELAY_MS`, émet vers l'API un
+**vrai webhook signé** (`HMAC-SHA256("<ts>.<corps>")`, `PAYMENT_WEBHOOK_SECRET`).
+Convention de test : numéro payeur finissant par `0000` → échec.
+
+**`cinetpay`** (`CinetPayProvider`) — encaissements Mobile Money réels (Orange,
+MTN, Moov, Wave via l'agrégateur). `initiate` → `POST /v2/payment` → **URL de
+page hébergée** renvoyée au client (`redirectUrl`, propagée par `fund` /
+`fundArrhes` jusqu'au web et au mobile). `parseWebhook` : (1) vérifie l'en-tête
+`x-token` (HMAC-SHA256, concaténation ordonnée des champs, clé secrète,
+comparaison constante), (2) interroge **`POST /v2/payment/check`** pour le statut
+**faisant foi** (jamais le seul webhook), (3) normalise ; les statuts non
+terminaux sont tracés sans transition. Montants XOF arrondis au multiple de 5
+requis par CinetPay (écart ≤ 4 FCFA capté par le contrôle d'intégrité § 7.4).
+**Versements sortants** (libération / remboursement) : via l'API _Transfer_ de
+CinetPay, **non branchée** — `initiate({ payout: true })` lève une erreur
+explicite ; activer CinetPay pour les collectes et traiter les versements hors
+ligne ou via le simulateur en attendant.
+
+Garde-fous `assertProductionHardening` en production : `PAYMENT_WEBHOOK_SECRET`
+≥ 32 car. et non par défaut ; **`PAYMENT_PROVIDER=simulator` interdit** ;
+`cinetpay` exige `CINETPAY_API_KEY` / `SITE_ID` / `SECRET_KEY` ; `API_PUBLIC_URL`
+doit être une URL HTTPS publique (elle compose le `notify_url` envoyé au PSP).
 
 ---
 

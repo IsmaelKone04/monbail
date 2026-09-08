@@ -19,6 +19,13 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > [apps/mobile/README.md](apps/mobile/README.md).
 > M12 clôt aussi le parcours par un **audit global** → constats C5–C8 dans
 > [docs/CORRECTIONS-A-FAIRE.md](docs/CORRECTIONS-A-FAIRE.md).
+> **Post-M12 — paiement Mobile Money réel** : adaptateur **CinetPay**
+> (`PAYMENT_PROVIDER=cinetpay`) pour les encaissements Orange / MTN / Moov / Wave.
+> `initiate` renvoie une **URL de page de paiement hébergée** (redirection du
+> web / du mobile) ; le webhook `x-token` est vérifié **puis** le statut est
+> confirmé via `/v2/payment/check`. Le simulateur reste le défaut hors
+> production. Versements sortants (API Transfer) : pas encore branchés.
+> [docs/SECURITE.md](docs/SECURITE.md) § 7.6.
 > Rappel M11 — place de marché de services (étape 1 : capture d'intérêt).
 > Déménagement + ménage auprès de **prestataires référencés** ; estimation
 > **100 % déterministe** (`POST /services/estimation`, public) ; `POST

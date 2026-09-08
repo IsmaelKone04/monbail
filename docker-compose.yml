@@ -107,6 +107,14 @@ services:
       S3_BUCKET: ${S3_BUCKET:-monbail-media}
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-simulator}
       PAYMENT_SIMULATOR_DELAY_MS: ${PAYMENT_SIMULATOR_DELAY_MS:-4000}
+      PAYMENT_RETURN_URL: ${PAYMENT_RETURN_URL:-http://localhost:3000/compte/sequestres}
+      # CinetPay (actif si PAYMENT_PROVIDER=cinetpay). API_PUBLIC_URL sert à
+      # construire le notify_url — doit être joignable par CinetPay (HTTPS en prod).
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost:3001}
+      CINETPAY_BASE_URL: ${CINETPAY_BASE_URL:-https://api-checkout.cinetpay.com}
+      CINETPAY_API_KEY: ${CINETPAY_API_KEY:-}
+      CINETPAY_SITE_ID: ${CINETPAY_SITE_ID:-}
+      CINETPAY_SECRET_KEY: ${CINETPAY_SECRET_KEY:-}
       # Séquestre : fenêtre de rétractation du locataire (heures).
       ESCROW_RETRACTATION_HOURS: ${ESCROW_RETRACTATION_HOURS:-24}
       # Secret HMAC de vérification des webhooks de paiement (>=16 car.).

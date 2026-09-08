@@ -1,32 +1,30 @@
 import {
-  BadRequestException,
   Inject,
   Injectable,
   Logger,
+  NotFoundException,
   UnauthorizedException,
   forwardRef,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { Payment } from '@prisma/client';
-import { paymentWebhookSchema, type PaymentWebhookInput } from '@monbail/domain';
+import type { PaymentWebhookInput } from '@monbail/domain';
 import { AuditService } from '../common/audit/audit.service.js';
 import { IdempotencyService } from '../common/idempotency/idempotency.service.js';
-import { WebhookVerifier } from '../common/webhooks/webhook-verifier.js';
-import { AppConfigService } from '../config/config.module.js';
 import { MonetizationService } from '../monetization/monetization.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { EscrowService } from './escrow.service.js';
+import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
 import { SaleEscrowService } from './sale-escrow.service.js';
 
 export interface WebhookIngestInput {
   provider: string;
   rawBody: string | Buffer;
-  signature: string | undefined;
-  timestamp: string | undefined;
+  headers: Record<string, string | undefined>;
 }
 
 export interface WebhookIngestResult {
-  status: 'applique' | 'ignore_doublon' | 'sans_correspondance' | 'en_revue';
+  status: 'applique' | 'ignore_doublon' | 'ignore' | 'sans_correspondance' | 'en_revue';
 }
 
 /**
@@ -44,12 +42,12 @@ export class PaymentWebhookService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly config: AppConfigService,
-    private readonly verifier: WebhookVerifier,
     private readonly idempotency: IdempotencyService,
     private readonly audit: AuditService,
     private readonly escrow: EscrowService,
     private readonly saleEscrow: SaleEscrowService,
+    @Inject(PAYMENT_PROVIDER)
+    private readonly provider: PaymentProvider,
     @Inject(forwardRef(() => MonetizationService))
     private readonly monetization: MonetizationService,
   ) {}
@@ -57,62 +55,56 @@ export class PaymentWebhookService {
   async ingest(input: WebhookIngestInput): Promise<WebhookIngestResult> {
     const raw = typeof input.rawBody === 'string' ? input.rawBody : input.rawBody.toString('utf8');
 
-    const verification = this.verifier.verify({
-      rawBody: raw,
-      signature: input.signature,
-      timestamp: input.timestamp,
-      secret: this.config.get('PAYMENT_WEBHOOK_SECRET'),
-      scheme: 'timestamp.body',
-      encoding: 'hex',
-      toleranceSeconds: this.config.get('PAYMENT_WEBHOOK_TOLERANCE_S'),
-    });
-
-    let payload: PaymentWebhookInput;
-    try {
-      payload = paymentWebhookSchema.parse(JSON.parse(raw));
-    } catch {
-      // Corps illisible : on trace le minimum possible et on refuse.
-      await this.prisma.paymentEvent
-        .create({
-          data: {
-            provider: input.provider,
-            providerEventId: `illisible:${Date.now()}`,
-            eventType: 'inconnu',
-            signatureValid: verification.valid,
-            rawPayload: { raw: raw.slice(0, 2000) },
-            outcome: 'CORPS_ILLISIBLE',
-          },
-        })
-        .catch(() => undefined);
-      throw new BadRequestException('Corps de webhook invalide');
+    // Un webhook destiné à un PSP non actif : on ne sait pas le vérifier.
+    if (input.provider !== this.provider.name) {
+      throw new NotFoundException(
+        `Aucun prestataire de paiement « ${input.provider} » actif (PAYMENT_PROVIDER=${this.provider.name})`,
+      );
     }
 
-    if (!verification.valid) {
-      // Clé distincte : un événement rejeté ne doit pas « réserver » l'identifiant
-      // d'un événement légitime qui arriverait ensuite.
+    // La vérification de signature et la normalisation sont propres au PSP.
+    const parsed = await this.provider.parseWebhook({ rawBody: raw, headers: input.headers });
+
+    if (!parsed.verified) {
       await this.prisma.paymentEvent
         .create({
           data: {
             provider: input.provider,
-            providerEventId: `rejet:${payload.eventId}:${Date.now()}`,
-            eventType: payload.event,
+            providerEventId: `rejet:${Date.now()}`,
+            eventType: 'inconnu',
             signatureValid: false,
-            rawPayload: payload as unknown as Prisma.InputJsonValue,
+            rawPayload: { raw: raw.slice(0, 2000) },
             outcome: 'SIGNATURE_INVALIDE',
           },
         })
         .catch(() => undefined);
-      this.logger.warn(
-        `Webhook ${input.provider} rejeté (${verification.reason}) pour ${payload.eventId}`,
-      );
+      this.logger.warn(`Webhook ${input.provider} rejeté (${parsed.reason ?? 'signature'})`);
       await this.audit.record({
         action: 'WEBHOOK_SIGNATURE_INVALIDE',
         entityType: 'PaymentEvent',
-        entityId: payload.eventId,
-        metadata: { provider: input.provider, reason: verification.reason },
+        entityId: input.provider,
+        metadata: { provider: input.provider, reason: parsed.reason ?? null },
       });
       throw new UnauthorizedException('Signature de webhook invalide');
     }
+
+    if (parsed.ignore || !parsed.payload) {
+      await this.prisma.paymentEvent
+        .create({
+          data: {
+            provider: input.provider,
+            providerEventId: `info:${Date.now()}`,
+            eventType: 'info',
+            signatureValid: true,
+            rawPayload: { raw: raw.slice(0, 2000), reason: parsed.reason ?? null },
+            outcome: 'IGNORE',
+          },
+        })
+        .catch(() => undefined);
+      return { status: 'ignore' };
+    }
+
+    const payload = parsed.payload;
 
     // Déduplication persistante.
     const deja = await this.prisma.paymentEvent.findUnique({

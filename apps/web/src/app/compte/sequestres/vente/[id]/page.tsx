@@ -31,10 +31,13 @@ function ArrhesForm({ saleEscrowId }: { saleEscrowId: string }) {
     setError(null);
     setBusy(true);
     try {
-      await authFetch('/sequestre-vente/arrhes', {
+      const res = await authFetch<{ redirectUrl?: string }>('/sequestre-vente/arrhes', {
         method: 'POST',
         body: JSON.stringify({ saleEscrowId, operator, payerPhone }),
       });
+      if (res.redirectUrl) {
+        window.location.href = res.redirectUrl;
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Paiement impossible');
     } finally {

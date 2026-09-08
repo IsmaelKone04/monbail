@@ -134,7 +134,7 @@ chk "$(psql "SELECT count(*) FROM \"LedgerEntry\" WHERE \"escrowId\"='$EID2' AND
 chk "$(curl -s "$API/admin/escrow/integrite" -H "authorization: Bearer $ADMIN_TOK" | j '.equilibre')" "true" "grand livre équilibré après tentatives de rejeu"
 
 # f) route webhook publique (aucun JWT requis)
-chk "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/webhooks/paiement/simulator" -H 'content-type: application/json' -d '{}')" "400" "webhook sans signature ni corps valide → 400 (route publique, pas 401 JWT)"
+chk "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/webhooks/paiement/simulator" -H 'content-type: application/json' -d '{}')" "401" "webhook sans signature → 401 (la signature est la seule auth de la route publique)"
 
 echo
 echo "== remboursement (bien non conforme) =="

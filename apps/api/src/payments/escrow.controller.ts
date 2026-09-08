@@ -60,7 +60,7 @@ export class EscrowController {
     @CurrentUser() user: RequestUser,
     @Body(new ZodValidationPipe(fundEscrowSchema)) dto: FundEscrowInput,
     @ClientInfoParam() ctx: ClientInfo,
-  ): Promise<{ paymentId: string; providerRef: string; state: string }> {
+  ): Promise<{ paymentId: string; providerRef: string; state: string; redirectUrl?: string }> {
     return this.escrow.fund(user.id, dto, ctx);
   }
 

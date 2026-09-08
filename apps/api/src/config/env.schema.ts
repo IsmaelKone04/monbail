@@ -76,6 +76,19 @@ export const envSchema = z.object({
   PAYMENT_PROVIDER: z.enum(['simulator', 'cinetpay', 'bizao']).default('simulator'),
   PAYMENT_CURRENCY: z.string().default('XOF'),
   PAYMENT_SIMULATOR_DELAY_MS: z.coerce.number().int().nonnegative().default(4000),
+
+  // URL publique de l'API (racine, sans le préfixe) — sert à construire le
+  // `notify_url` transmis au PSP. Doit être joignable depuis l'extérieur.
+  API_PUBLIC_URL: z.string().url().default('http://localhost:3001'),
+  // Où le PSP renvoie le payeur après la page de paiement (front web).
+  PAYMENT_RETURN_URL: z.string().url().default('http://localhost:3000/compte/sequestres'),
+
+  // CinetPay (PAYMENT_PROVIDER=cinetpay). Vides = adaptateur inerte : `initiate`
+  // lève une erreur explicite si on tente de s'en servir sans les renseigner.
+  CINETPAY_BASE_URL: z.string().url().default('https://api-checkout.cinetpay.com'),
+  CINETPAY_API_KEY: z.string().default(''),
+  CINETPAY_SITE_ID: z.string().default(''),
+  CINETPAY_SECRET_KEY: z.string().default(''),
   ESCROW_SETTLEMENT_DELAY_S: z.coerce.number().int().nonnegative().default(30),
   ESCROW_RETRACTATION_HOURS: z.coerce.number().int().positive().default(24),
 
@@ -205,6 +218,21 @@ export function assertProductionHardening(env: Env): void {
   }
   if (env.CORS_ORIGINS.split(',').some((o) => o.trim().startsWith('http://'))) {
     problems.push('CORS_ORIGINS doit être en HTTPS en production');
+  }
+  if (/^http:\/\/|localhost|127\.0\.0\.1/.test(env.API_PUBLIC_URL)) {
+    problems.push('API_PUBLIC_URL doit être une URL HTTPS publique (webhook PSP)');
+  }
+  if (env.PAYMENT_PROVIDER === 'cinetpay') {
+    for (const [name, value] of [
+      ['CINETPAY_API_KEY', env.CINETPAY_API_KEY],
+      ['CINETPAY_SITE_ID', env.CINETPAY_SITE_ID],
+      ['CINETPAY_SECRET_KEY', env.CINETPAY_SECRET_KEY],
+    ] as const) {
+      if (!value) problems.push(`${name} est requis quand PAYMENT_PROVIDER=cinetpay`);
+    }
+  }
+  if (env.PAYMENT_PROVIDER === 'simulator') {
+    problems.push('PAYMENT_PROVIDER=simulator interdit en production (branchez cinetpay)');
   }
 
   if (problems.length > 0) {

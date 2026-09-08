@@ -32,10 +32,15 @@ function FinancerForm({ escrowId, onDone }: { escrowId: string; onDone: () => vo
     setError(null);
     setBusy(true);
     try {
-      await authFetch('/escrow/financer', {
+      const res = await authFetch<{ redirectUrl?: string }>('/escrow/financer', {
         method: 'POST',
         body: JSON.stringify({ escrowId, operator, payerPhone }),
       });
+      if (res.redirectUrl) {
+        // PSP à redirection (CinetPay…) : on envoie le payeur vers la page de paiement.
+        window.location.href = res.redirectUrl;
+        return;
+      }
       onDone();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Paiement impossible');

@@ -53,7 +53,11 @@ export class SimulatorSweepService {
       const signature = signerWebhook(this.config.get('PAYMENT_WEBHOOK_SECRET'), timestamp, body);
 
       try {
-        await this.webhooks.ingest({ provider: 'simulator', rawBody: body, signature, timestamp });
+        await this.webhooks.ingest({
+          provider: 'simulator',
+          rawBody: body,
+          headers: { 'x-webhook-signature': signature, 'x-webhook-timestamp': timestamp },
+        });
       } catch (e) {
         this.logger.error(
           `Simulateur : webhook non appliqué pour le paiement ${p.id} : ${(e as Error).message}`,

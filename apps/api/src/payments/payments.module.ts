@@ -11,6 +11,7 @@ import { LedgerService } from './ledger.service.js';
 import { MediationService } from './mediation.service.js';
 import { PaymentWebhookController } from './payment-webhook.controller.js';
 import { PaymentWebhookService } from './payment-webhook.service.js';
+import { CinetPayProvider } from './providers/cinetpay.provider.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
 import { SimulatorProvider } from './providers/simulator.provider.js';
 import { SimulatorSweepService } from './providers/simulator-sweep.service.js';
@@ -19,9 +20,10 @@ import { SaleEscrowService } from './sale-escrow.service.js';
 
 /**
  * Séquestre (location + vente), grand livre et prestataires de paiement.
- * Le prestataire actif est choisi par `PAYMENT_PROVIDER` ; seul le simulateur
- * est implémenté à ce jalon (CinetPay / Bizao : adaptateurs à brancher plus tard,
- * le contrat `PaymentProvider` + le webhook signé sont prêts).
+ * Le prestataire actif est choisi par `PAYMENT_PROVIDER` : `simulator` (défaut,
+ * pleinement fonctionnel) ou `cinetpay` (encaissements Mobile Money réels —
+ * `CinetPayProvider`). `bizao` reste à brancher sur le même contrat
+ * `PaymentProvider`.
  */
 @Module({
   imports: [
@@ -44,16 +46,27 @@ import { SaleEscrowService } from './sale-escrow.service.js';
     PaymentWebhookService,
     SimulatorProvider,
     SimulatorSweepService,
+    CinetPayProvider,
     {
       provide: PAYMENT_PROVIDER,
-      useFactory: (config: AppConfigService, simulator: SimulatorProvider): PaymentProvider => {
+      useFactory: (
+        config: AppConfigService,
+        simulator: SimulatorProvider,
+        cinetpay: CinetPayProvider,
+      ): PaymentProvider => {
         const nom = config.get('PAYMENT_PROVIDER');
-        if (nom === 'simulator') return simulator;
-        throw new Error(
-          `PAYMENT_PROVIDER="${nom}" : adaptateur non encore implémenté (seul "simulator" l'est à ce jalon)`,
-        );
+        switch (nom) {
+          case 'simulator':
+            return simulator;
+          case 'cinetpay':
+            return cinetpay;
+          default:
+            throw new Error(
+              `PAYMENT_PROVIDER="${nom}" : adaptateur non implémenté (choix : simulator, cinetpay).`,
+            );
+        }
       },
-      inject: [AppConfigService, SimulatorProvider],
+      inject: [AppConfigService, SimulatorProvider, CinetPayProvider],
     },
   ],
   exports: [LedgerService, EscrowService, SaleEscrowService, PAYMENT_PROVIDER],
