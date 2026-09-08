@@ -1225,7 +1225,7 @@ webhook simulateur refactoré passe toujours.
 
 ---
 
-## 2026-09-08 — Lot A : réinitialisation de mot de passe (« mot de passe oublié »)
+## 2026-09-08 — Lot A : réinitialisation de mot de passe (« mot de passe oublié ») — `97b0d68`
 
 **Contexte** : après le registre de corrections et l'adaptateur CinetPay, Ismaël a
 transmis un lot de 5 demandes produit (résidences meublées courte durée, saisie de
