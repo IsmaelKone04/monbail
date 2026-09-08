@@ -61,3 +61,21 @@ export const moneyXOF = z
   .number()
   .int('Montant en francs CFA, sans décimales')
   .nonnegative();
+
+/**
+ * Date calendaire au format `AAAA-MM-JJ` (sans heure ni fuseau) — utilisée pour
+ * les nuitées d'une réservation courte durée. Validée comme une vraie date.
+ */
+export const isoDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ')
+  .refine((v) => {
+    const d = new Date(`${v}T00:00:00.000Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+  }, 'Date invalide');
+export type IsoDate = z.infer<typeof isoDate>;
+
+/** Heure de la journée au format `HH:MM` (00:00 – 23:59). */
+export const heureJour = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Heure attendue au format HH:MM');

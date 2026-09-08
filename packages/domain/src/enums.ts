@@ -122,8 +122,52 @@ export type ListingStatus = (typeof ListingStatus)[keyof typeof ListingStatus];
 export const TransactionType = {
   LOCATION: 'LOCATION',
   VENTE: 'VENTE',
+  /**
+   * Location meublée de courte durée (résidence, appartement, chambre d'hôte) :
+   * tarif à la journée, règlement intérieur, heures d'arrivée / départ, **sans
+   * caution** — fonctionnement de type hôtel. Réservation par dates via le module
+   * `reservations`, séquestre dédié `ShortStayEscrow`.
+   */
+  COURTE_DUREE: 'COURTE_DUREE',
 } as const;
 export type TransactionType = (typeof TransactionType)[keyof typeof TransactionType];
+
+/**
+ * Politique d'annulation d'une réservation courte durée, choisie par l'hôte au
+ * dépôt de l'annonce. Détermine le barème de remboursement du voyageur selon le
+ * délai restant avant l'arrivée (voir `politiqueRemboursement`).
+ */
+export const CancellationPolicy = {
+  FLEXIBLE: 'FLEXIBLE',
+  MODEREE: 'MODEREE',
+  STRICTE: 'STRICTE',
+} as const;
+export type CancellationPolicy =
+  (typeof CancellationPolicy)[keyof typeof CancellationPolicy];
+
+/** Cycle de vie d'une demande de réservation courte durée. */
+export const ReservationStatus = {
+  /** Demande envoyée, en attente de la décision de l'hôte. */
+  DEMANDE: 'DEMANDE',
+  /** Acceptée par l'hôte — en attente du paiement du voyageur. */
+  ACCEPTEE: 'ACCEPTEE',
+  /** Refusée par l'hôte. */
+  REFUSEE: 'REFUSEE',
+  /** Non payée dans le délai imparti après acceptation. */
+  EXPIREE: 'EXPIREE',
+  /** Payée, fonds sécurisés — le séjour est garanti. */
+  CONFIRMEE: 'CONFIRMEE',
+  /** Le voyageur est arrivé (arrivée confirmée). */
+  EN_COURS: 'EN_COURS',
+  /** Séjour terminé, fonds libérés à l'hôte. */
+  TERMINEE: 'TERMINEE',
+  /** Annulée par le voyageur (barème de remboursement appliqué). */
+  ANNULEE_VOYAGEUR: 'ANNULEE_VOYAGEUR',
+  /** Annulée par l'hôte (remboursement intégral du voyageur). */
+  ANNULEE_HOTE: 'ANNULEE_HOTE',
+} as const;
+export type ReservationStatus =
+  (typeof ReservationStatus)[keyof typeof ReservationStatus];
 
 /**
  * Grande famille de bien. Détermine les règles de saisie (pièces, meublé,
@@ -214,6 +258,10 @@ export const PaymentPurpose = {
   RESTITUTION_CAUTION: 'RESTITUTION_CAUTION',
   DEPOT_ARRHES: 'DEPOT_ARRHES',
   LIBERATION_VENDEUR: 'LIBERATION_VENDEUR',
+  /** Paiement du séjour courte durée par le voyageur (encaissement en séquestre). */
+  DEPOT_SEJOUR: 'DEPOT_SEJOUR',
+  /** Versement du produit du séjour à l'hôte, à l'arrivée du voyageur. */
+  LIBERATION_HOTE: 'LIBERATION_HOTE',
   BOOST_ANNONCE: 'BOOST_ANNONCE',
   PACK_VENTE_SECURISEE: 'PACK_VENTE_SECURISEE',
 } as const;
@@ -235,6 +283,10 @@ export const LedgerAccount = {
   BAILLEUR: 'BAILLEUR',
   ACHETEUR: 'ACHETEUR',
   VENDEUR: 'VENDEUR',
+  /** Voyageur d'une réservation courte durée (équivalent du locataire). */
+  VOYAGEUR: 'VOYAGEUR',
+  /** Hôte d'une réservation courte durée (équivalent du bailleur). */
+  HOTE: 'HOTE',
   COMMISSION_MONBAIL: 'COMMISSION_MONBAIL',
   FONDS_GARANTIE: 'FONDS_GARANTIE',
 } as const;
@@ -264,6 +316,25 @@ export const SaleEscrowState = {
   CLOTUREE: 'CLOTUREE',
 } as const;
 export type SaleEscrowState = (typeof SaleEscrowState)[keyof typeof SaleEscrowState];
+
+/**
+ * Machine à états du séquestre **courte durée** — flux distinct de la location
+ * longue et de la vente. Pas de caution : le voyageur dépose le montant du
+ * séjour, les fonds sont libérés à l'hôte 24 h après l'arrivée confirmée sans
+ * litige. Voir `short-stay-escrow-state-machine.ts`.
+ */
+export const ShortStayEscrowState = {
+  INITIEE: 'INITIEE',
+  PAIEMENT_EN_ATTENTE: 'PAIEMENT_EN_ATTENTE',
+  FONDS_SECURISES: 'FONDS_SECURISES',
+  SEJOUR_EN_COURS: 'SEJOUR_EN_COURS',
+  FONDS_LIBERES: 'FONDS_LIBERES',
+  ANNULATION_REMBOURSEMENT: 'ANNULATION_REMBOURSEMENT',
+  LITIGE: 'LITIGE',
+  CLOTUREE: 'CLOTUREE',
+} as const;
+export type ShortStayEscrowState =
+  (typeof ShortStayEscrowState)[keyof typeof ShortStayEscrowState];
 
 export const MobileMoneyOperator = {
   ORANGE: 'ORANGE',

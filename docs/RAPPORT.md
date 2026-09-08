@@ -1338,3 +1338,79 @@ position hors pays, rejet 422, authentification) ; suite complète sans régress
 
 **Reste du lot** : B (meublé courte durée, 4 sous-lots), D (formulaire adaptatif),
 E (refonte UI/UX). Voir `question.txt`.
+
+## 2026-09-08 — Lot B : location meublée courte durée (jalon `m15`) — `__HASH_M15__`
+
+**Contexte** : demande d'Ismaël (lot produit, point 1 de `question.txt`) —
+résidences meublées / courte durée, loyer au jour, règlement intérieur, heures
+d'entrée / sortie, **sans caution**, fonctionnement de type hôtel. Séquencé
+A → C → **B** → D → E. Quatre arbitrages tranchés avec Ismaël avant de coder :
+nouveau `TransactionType.COURTE_DUREE` (plutôt qu'un sous-mode de `LOCATION`) ·
+libération des fonds à l'hôte **à l'arrivée + 24 h sans litige** · **3 politiques
+d'annulation** au choix de l'hôte (flexible / modérée / stricte) · tout livré
+en un jalon.
+
+**Livré** :
+
+- **Domaine** — `TransactionType.COURTE_DUREE`, enums `CancellationPolicy`,
+  `ReservationStatus`, `ShortStayEscrowState`. Nouveau `courte-duree.ts` :
+  `nuitsEntre`, `sejoursSeChevauchent` (intervalles demi-ouverts), `calculerSejour`
+  (tarif journée / demi-journée + remise séjour prolongé), `calculerEscrowSejour`
+  (ventilation **sans caution**), `politiqueRemboursement` (barème par politique,
+  conservation de la somme garantie). Machine à états
+  `short-stay-escrow-state-machine.ts`. Schémas `schemas/reservation.ts`
+  (conditions du séjour embarquées dans `createListingSchema`, demande de
+  réservation, décision hôte, devis, paiement, annulation, litige, arbitrage).
+- **Prisma** — colonnes courte durée sur `Listing` (tarifs, règlement, heures,
+  politique) ; modèles `Reservation`, `ReservationEscrow`,
+  `ReservationEscrowEvent`, `ListingAvailabilityBlock` ; `Payment` /
+  `LedgerEntry` gagnent `reservationEscrowId` ; `LedgerAccount` += `VOYAGEUR` /
+  `HOTE`, `PaymentPurpose` += `DEPOT_SEJOUR` / `LIBERATION_HOTE`. Migration
+  `20260908104942_m15_courte_duree`.
+- **API** — module `reservations` : calendrier de disponibilité (`GET
+  .../disponibilite` public), devis (`POST /reservations/devis` public),
+  demande → décision hôte → **verrou de ligne `Listing` + revalidation
+  anti-chevauchement** à l'acceptation (blocage calendrier immédiat).
+  `ShortStayEscrowService` (dans `payments`) : séquestre dédié, recalcul serveur
+  systématique, verrou `SELECT … FOR UPDATE`, grand livre en partie double,
+  libération à l'arrivée + 24 h (cron + endpoint admin), barème d'annulation,
+  expiration des demandes non payées, litige + arbitrage admin. Contrôle
+  d'intégrité du grand livre étendu à `reservationEscrowId`.
+- **Web** — formulaire de dépôt : 3e mode « Meublé courte durée » (bloc
+  conditions du séjour, types restreints à l'habitation, meublé forcé, pas de
+  loyer/caution). Détail d'annonce : carte « Règlement & séjour », panneau de
+  réservation (dates + devis public + « Demander à réserver »).
+  `/compte/reservations` (liste) et `/compte/reservations/[id]` (payer, confirmer
+  l'arrivée, annuler avec aperçu du remboursement, ouvrir un litige).
+- **Mobile** — écran annonce : conditions du séjour + demande de réservation
+  (dates + devis) ; écran `reservation/[id]` (payer, arrivée, annuler, litige) ;
+  section « Réservations courte durée » dans l'onglet séquestres.
+
+**Choix** :
+
+- **`TransactionType.COURTE_DUREE` dédié** : le code branche partout sur
+  `transactionType` ; un flag `courteDuree` sur `LOCATION` aurait multiplié les
+  conditions « si location ET pas courte durée » et le risque de régression sur
+  le bail classique.
+- **Séquestre courte durée séparé** (`ReservationEscrow`, comme `SaleEscrow`
+  pour la vente) : machine à états, absence de caution et libération unique
+  n'entrent pas dans le séquestre de location longue.
+- **Blocage du calendrier à l'acceptation** (pas au paiement) : empêche l'hôte
+  d'accepter deux demandes qui se chevauchent ; libéré si la demande expire,
+  est refusée ou annulée. Verrou de ligne `Listing` pour sérialiser les
+  acceptations concurrentes.
+- **Reçu de commission** réutilise `COMMISSION_SEQUESTRE_LOCATION` (les lignes
+  du reçu précisent « séjour courte durée ») — pas de nouvel `enum ReceiptType`
+  pour éviter une seconde migration.
+
+**Vérification** : domaine **208 tests** (+15 : `courte-duree`, machine à états,
+schémas réservation, `createListingSchema` courte durée) ; api **123 tests**
+(webhook courte durée mocké) ; `turbo run typecheck lint test` 11/11 ; build web
+OK. Nouvelle suite E2E **`m15-courte-duree`** : devis public, demande, anti-
+chevauchement (409), acceptation + séquestre sans caution, paiement (webhook
+simulé) → fonds sécurisés, confirmation d'arrivée, libération à l'hôte + 24 h
+(net = séjour − 8 %), barème d'annulation modérée (> 5 j → 100 %), grand livre
+équilibré à chaque étape, rejet d'une réservation sur une location classique.
+
+**Reste du lot** : D (formulaire de dépôt adaptatif, s'appuie sur `nouvelle/page.tsx`),
+E (refonte UI/UX transversale). Voir `question.txt`.

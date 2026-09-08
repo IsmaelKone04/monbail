@@ -16,6 +16,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { EscrowService } from './escrow.service.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
 import { SaleEscrowService } from './sale-escrow.service.js';
+import { ShortStayEscrowService } from './short-stay-escrow.service.js';
 
 export interface WebhookIngestInput {
   provider: string;
@@ -46,6 +47,7 @@ export class PaymentWebhookService {
     private readonly audit: AuditService,
     private readonly escrow: EscrowService,
     private readonly saleEscrow: SaleEscrowService,
+    private readonly stayEscrow: ShortStayEscrowService,
     @Inject(PAYMENT_PROVIDER)
     private readonly provider: PaymentProvider,
     @Inject(forwardRef(() => MonetizationService))
@@ -171,14 +173,22 @@ export class PaymentWebhookService {
         return echec
           ? this.saleEscrow.onArrhesFailed(payment.id, raison)
           : this.saleEscrow.onArrhesConfirmed(payment.id, payload.amount);
+      case 'DEPOT_SEJOUR':
+        return echec
+          ? this.stayEscrow.onDepositFailed(payment.id, raison)
+          : this.stayEscrow.onDepositConfirmed(payment.id, payload.amount);
       case 'LIBERATION_BAILLEUR':
         return this.escrow.onPayoutConfirmed(payment.id, 'payout');
       case 'LIBERATION_VENDEUR':
         return this.saleEscrow.onPayoutConfirmed(payment.id, 'payout');
+      case 'LIBERATION_HOTE':
+        return this.stayEscrow.onPayoutConfirmed(payment.id, 'payout');
       case 'REMBOURSEMENT':
-        return payment.saleEscrowId
-          ? this.saleEscrow.onPayoutConfirmed(payment.id, 'refund')
-          : this.escrow.onPayoutConfirmed(payment.id, 'refund');
+        if (payment.saleEscrowId) return this.saleEscrow.onPayoutConfirmed(payment.id, 'refund');
+        if (payment.reservationEscrowId) {
+          return this.stayEscrow.onPayoutConfirmed(payment.id, 'refund');
+        }
+        return this.escrow.onPayoutConfirmed(payment.id, 'refund');
       case 'BOOST_ANNONCE':
       case 'PACK_VENTE_SECURISEE':
         return this.monetization.onPaid(payment.id, echec);

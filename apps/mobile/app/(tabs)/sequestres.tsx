@@ -2,9 +2,16 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { AuthGate } from '@/components/auth-gate';
-import { Badge, Body, EmptyState, ErrorNote, Loader, Title } from '@/components/ui';
-import { useMyEscrows } from '@/hooks/queries';
-import { ESCROW_STATE_LABEL, ESCROW_STATE_TONE, formatDate, formatXOF } from '@/lib/labels';
+import { Badge, Body, EmptyState, ErrorNote, Loader, Subtitle, Title } from '@/components/ui';
+import { useMyEscrows, useMyReservations } from '@/hooks/queries';
+import {
+  ESCROW_STATE_LABEL,
+  ESCROW_STATE_TONE,
+  formatDate,
+  formatXOF,
+  RESERVATION_STATUS_LABEL,
+  RESERVATION_STATUS_TONE,
+} from '@/lib/labels';
 import { colors, font, radius, spacing } from '@/theme';
 
 export default function SequestresScreen() {
@@ -17,6 +24,7 @@ export default function SequestresScreen() {
 
 function SequestresList() {
   const { data, isLoading, isError, error, refetch, isRefetching } = useMyEscrows();
+  const reservations = useMyReservations();
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
@@ -45,6 +53,36 @@ function SequestresList() {
             />
           ) : null
         }
+        ListFooterComponent={
+          (reservations.data?.length ?? 0) > 0 ? (
+            <View style={styles.footer}>
+              <Subtitle>Réservations courte durée</Subtitle>
+              {reservations.data?.map((item) => (
+                <Pressable
+                  key={item.id}
+                  onPress={() =>
+                    router.push({ pathname: '/reservation/[id]', params: { id: item.id } })
+                  }
+                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                >
+                  <View style={styles.rowTop}>
+                    <Text style={styles.rowTitle}>
+                      {item.role === 'VOYAGEUR' ? 'Je réserve' : 'Je loue'} — {item.listingTitre}
+                    </Text>
+                    <Badge tone={RESERVATION_STATUS_TONE[item.status]}>
+                      {RESERVATION_STATUS_LABEL[item.status]}
+                    </Badge>
+                  </View>
+                  <Text style={styles.rowAmount}>{formatXOF(item.montantSejour)}</Text>
+                  <Text style={styles.rowMeta}>
+                    {formatDate(item.dateArrivee)} → {formatDate(item.dateDepart)} · {item.nbNuits}{' '}
+                    nuit(s)
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          ) : null
+        }
         renderItem={({ item }) => (
           <Pressable
             onPress={() => router.push({ pathname: '/sequestre/[id]', params: { id: item.id } })}
@@ -71,6 +109,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
   list: { padding: spacing.lg, gap: spacing.md },
   header: { gap: spacing.sm, marginBottom: spacing.xs },
+  footer: { gap: spacing.md, marginTop: spacing.lg },
   row: {
     backgroundColor: colors.surface,
     borderRadius: radius.md,

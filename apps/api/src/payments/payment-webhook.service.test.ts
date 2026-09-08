@@ -24,6 +24,11 @@ function makeService(overrides: { payment?: Record<string, unknown> | null; seen
     onArrhesFailed: vi.fn().mockResolvedValue(undefined),
     onPayoutConfirmed: vi.fn().mockResolvedValue(undefined),
   };
+  const stayEscrow = {
+    onDepositConfirmed: vi.fn().mockResolvedValue(undefined),
+    onDepositFailed: vi.fn().mockResolvedValue(undefined),
+    onPayoutConfirmed: vi.fn().mockResolvedValue(undefined),
+  };
   const prisma = {
     paymentEvent: {
       create: vi.fn().mockResolvedValue({ id: 'evt-row' }),
@@ -55,10 +60,11 @@ function makeService(overrides: { payment?: Record<string, unknown> | null; seen
     audit as never,
     escrow as never,
     saleEscrow as never,
+    stayEscrow as never,
     provider,
     monetization as never,
   );
-  return { service, prisma, escrow, saleEscrow, idempotency };
+  return { service, prisma, escrow, saleEscrow, stayEscrow, idempotency };
 }
 
 function signed(payload: PaymentWebhookInput, secret = SECRET) {

@@ -148,6 +148,76 @@ describe('createListingSchema — vente', () => {
   });
 });
 
+const courteDuree = {
+  titre: 'Studio meublé courte durée à Marcory Zone 4',
+  description: 'Studio climatisé, wifi, cuisine équipée, à deux pas des restaurants de la Zone 4.',
+  transactionType: 'COURTE_DUREE' as const,
+  type: 'STUDIO' as const,
+  commune: 'MARCORY' as const,
+  quartier: 'Zone 4',
+  adresseDeclaree: 'Rue Paul Langevin, résidence Les Palmes, appt 3',
+  geo: { lat: 5.29, lng: -3.99 },
+  surfaceM2: 28,
+  nombrePieces: 1,
+  meuble: true,
+  indivision: false,
+  compteurCie: 'CIE-M4-77',
+  photos: ['annonces/u/1.jpg', 'annonces/u/2.jpg', 'annonces/u/3.jpg'],
+  courteDuree: {
+    tarifJournee: 25_000,
+    capaciteVoyageurs: 2,
+    politiqueAnnulation: 'MODEREE' as const,
+  },
+};
+
+describe('createListingSchema — meublé courte durée', () => {
+  it('accepte une annonce courte durée complète', () => {
+    const r = createListingSchema.safeParse(courteDuree);
+    expect(r.success).toBe(true);
+  });
+
+  it('refuse une annonce courte durée sans le bloc de conditions', () => {
+    const { courteDuree: _c, ...sansBloc } = courteDuree;
+    expect(createListingSchema.safeParse(sansBloc).success).toBe(false);
+  });
+
+  it('refuse un loyer mensuel sur une annonce courte durée', () => {
+    const r = createListingSchema.safeParse({ ...courteDuree, loyerMensuel: 120_000 });
+    expect(r.success).toBe(false);
+  });
+
+  it('refuse la courte durée sur un terrain', () => {
+    const r = createListingSchema.safeParse({
+      ...courteDuree,
+      type: 'TERRAIN_NU',
+      surfaceM2: 400,
+      nombrePieces: undefined,
+    });
+    expect(r.success).toBe(false);
+  });
+
+  it('refuse le bloc de conditions sur une location classique', () => {
+    const r = createListingSchema.safeParse({
+      ...base,
+      compteurCie: 'CIE1',
+      courteDuree: { tarifJournee: 25_000, capaciteVoyageurs: 2 },
+    });
+    expect(r.success).toBe(false);
+  });
+
+  it('refuse une remise séjour prolongé sans seuil', () => {
+    const r = createListingSchema.safeParse({
+      ...courteDuree,
+      courteDuree: {
+        tarifJournee: 25_000,
+        capaciteVoyageurs: 2,
+        sejourProlongeRemisePct: 20,
+      },
+    });
+    expect(r.success).toBe(false);
+  });
+});
+
 describe('createListingSchema — terrain', () => {
   it('refuse un terrain de 10 m² (hors bornes)', () => {
     const r = createListingSchema.safeParse({ ...venteTerrain, surfaceM2: 10 });

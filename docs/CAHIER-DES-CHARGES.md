@@ -411,8 +411,11 @@ au fil des retours terrain et du volume de données collecté.
 > sont inchangés — voir `docs/RAPPORT.md` et `docs/SECURITE.md` § 13) ;
 > **B** résidences meublées courte durée — loyer au jour (demi-journée / journée /
 > séjour prolongé), règlement intérieur (animaux, tabac, mineurs…), heures d'entrée
-> et de sortie, **pas de caution** (fonctionnement type hôtel) ; nécessite un modèle
-> de disponibilité / réservation et un flux de séquestre distinct — 4 sous-lots ;
+> et de sortie, **pas de caution** (fonctionnement type hôtel) — **livré** (jalon
+> `m15`, `TransactionType.COURTE_DUREE`, module `reservations` : calendrier de
+> disponibilité, demande → acceptation hôte → séquestre dédié `ReservationEscrow`
+> sans caution, libération à l'arrivée + 24 h, 3 politiques d'annulation au choix
+> de l'hôte ; E2E `m15-courte-duree` — voir `docs/RAPPORT.md`) ;
 > **D** formulaire de dépôt d'annonce **adaptatif** selon la nature du bien
 > (meublé courte durée, location, vente, terrain…) ;
 > **E** refonte UI/UX transversale (voir point 3 ci-dessous).

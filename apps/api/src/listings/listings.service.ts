@@ -74,7 +74,9 @@ export class ListingsService {
 
   async create(userId: string, input: CreateListingInput, ctx: Ctx): Promise<MyListing> {
     const isLocation = input.transactionType === TransactionType.LOCATION;
+    const isCourteDuree = input.transactionType === TransactionType.COURTE_DUREE;
     const category = categorieDeType(input.type);
+    const cd = input.courteDuree;
 
     if (
       isLocation &&
@@ -122,11 +124,28 @@ export class ListingsService {
           longitude: input.geo.lng,
           surfaceM2: input.surfaceM2,
           nombrePieces: input.nombrePieces ?? null,
-          meuble: input.meuble,
+          meuble: isCourteDuree ? true : input.meuble,
           loyerMensuel: isLocation ? (input.loyerMensuel ?? null) : null,
           avanceDemandee: isLocation ? (input.avanceDemandee ?? null) : null,
           cautionDemandee: isLocation ? (input.cautionDemandee ?? null) : null,
-          prixVente: isLocation ? null : (input.prixVente ?? null),
+          prixVente: input.transactionType === TransactionType.VENTE ? (input.prixVente ?? null) : null,
+          // Location meublée courte durée : conditions du séjour.
+          tarifJournee: cd?.tarifJournee ?? null,
+          tarifDemiJournee: cd?.tarifDemiJournee ?? null,
+          sejourProlongeSeuilNuits: cd?.sejourProlongeSeuilNuits ?? null,
+          sejourProlongeRemisePct: cd?.sejourProlongeRemisePct ?? null,
+          sejourMinNuits: cd?.sejourMinNuits ?? null,
+          sejourMaxNuits: cd?.sejourMaxNuits ?? null,
+          capaciteVoyageurs: cd?.capaciteVoyageurs ?? null,
+          heureArriveeDebut: cd?.heureArriveeDebut ?? null,
+          heureArriveeFin: cd?.heureArriveeFin ?? null,
+          heureDepart: cd?.heureDepart ?? null,
+          animauxAutorises: cd?.animauxAutorises ?? null,
+          fumeurAutorise: cd?.fumeurAutorise ?? null,
+          mineursAutorises: cd?.mineursAutorises ?? null,
+          fetesAutorisees: cd?.fetesAutorisees ?? null,
+          reglesComplementaires: cd?.reglesComplementaires ?? null,
+          politiqueAnnulation: cd?.politiqueAnnulation ?? null,
           compteurCie: input.compteurCie ?? null,
           compteurSodeci: input.compteurSodeci ?? null,
           referenceFonciere: input.referenceFonciere ?? null,
@@ -505,7 +524,7 @@ export class ListingsService {
       type: r.propertyType,
       commune: r.commune,
       quartier: r.quartier,
-      montant: r.loyerMensuel ?? r.prixVente ?? 0,
+      montant: r.loyerMensuel ?? r.prixVente ?? r.tarifJournee ?? 0,
       proprietaireNom: r.owner.fullName,
       proprietaireKyc: r.owner.kycStatus,
       zoneNonDesservie: r.zoneNonDesservie,
@@ -827,7 +846,7 @@ export class ListingsService {
           commune: l.commune,
           propertyType: l.propertyType,
           surfaceM2: l.surfaceM2,
-          montantAffiche: l.loyerMensuel ?? l.prixVente ?? 0,
+          montantAffiche: l.loyerMensuel ?? l.prixVente ?? l.tarifJournee ?? 0,
           joursExposition,
         },
       })
@@ -838,6 +857,31 @@ export class ListingsService {
 
   private photoUrl(p: ListingPhoto | undefined): string | null {
     return p?.watermarkedKey ? this.storage.publicUrl(p.watermarkedKey) : null;
+  }
+
+  /** Vue des conditions courte durée — `null` hors annonce `COURTE_DUREE`. */
+  private courteDureeOf(l: PrismaListing): Listing['courteDuree'] {
+    if (l.transactionType !== TransactionType.COURTE_DUREE || l.tarifJournee == null) return null;
+    return {
+      tarifJournee: l.tarifJournee,
+      tarifDemiJournee: l.tarifDemiJournee,
+      sejourProlongeSeuilNuits: l.sejourProlongeSeuilNuits,
+      sejourProlongeRemisePct: l.sejourProlongeRemisePct,
+      sejourMinNuits: l.sejourMinNuits ?? 1,
+      sejourMaxNuits: l.sejourMaxNuits,
+      capaciteVoyageurs: l.capaciteVoyageurs ?? 1,
+      heureArriveeDebut: l.heureArriveeDebut ?? '14:00',
+      heureArriveeFin: l.heureArriveeFin ?? '21:00',
+      heureDepart: l.heureDepart ?? '11:00',
+      animauxAutorises: l.animauxAutorises ?? false,
+      fumeurAutorise: l.fumeurAutorise ?? false,
+      mineursAutorises: l.mineursAutorises ?? true,
+      fetesAutorisees: l.fetesAutorisees ?? false,
+      reglesComplementaires: l.reglesComplementaires,
+      politiqueAnnulation: (l.politiqueAnnulation ?? 'MODEREE') as NonNullable<
+        Listing['courteDuree']
+      >['politiqueAnnulation'],
+    };
   }
 
   private auM2(montant: number | null, surface: number): number | null {
@@ -861,6 +905,7 @@ export class ListingsService {
       loyerM2: this.auM2(l.loyerMensuel, l.surfaceM2),
       prixVente: l.prixVente,
       prixVenteM2: this.auM2(l.prixVente, l.surfaceM2),
+      tarifJournee: l.tarifJournee,
       status: l.status as ListingStatus,
       verificationLevel: l.verificationLevel as VerificationLevel,
       zoneNonDesservie: l.zoneNonDesservie,
@@ -889,6 +934,7 @@ export class ListingsService {
           ? Math.round((l.cautionDemandee / l.loyerMensuel) * 10) / 10
           : null,
       indivision: l.indivision,
+      courteDuree: this.courteDureeOf(l),
       rattachements: this.rattachementsOf(l),
       photos: l.photos.map((p) => ({
         id: p.id,

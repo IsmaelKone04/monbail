@@ -1,4 +1,4 @@
-import type { EscrowState, KycStatus } from '@monbail/domain';
+import type { EscrowState, KycStatus, ReservationStatus } from '@monbail/domain';
 
 /**
  * Libellés et formatage : **source unique dans `@monbail/domain`**
@@ -15,6 +15,8 @@ export {
   KYC_STATUS_LABEL as KYC_LABEL,
   LISTING_STATUS_LABEL,
   ESCROW_STATE_LABEL,
+  RESERVATION_STATUS_LABEL,
+  CANCELLATION_POLICY_LABEL,
   PAYMENT_STATUS_LABEL,
   PAYMENT_PURPOSE_LABEL,
   formatXOF,
@@ -43,4 +45,16 @@ export const ESCROW_STATE_TONE: Record<EscrowState, Tone> = {
   REMBOURSEMENT_LOCATAIRE: 'warning',
   LITIGE: 'danger',
   CLOTUREE: 'neutral',
+};
+
+export const RESERVATION_STATUS_TONE: Record<ReservationStatus, Tone> = {
+  DEMANDE: 'warning',
+  ACCEPTEE: 'warning',
+  REFUSEE: 'neutral',
+  EXPIREE: 'neutral',
+  CONFIRMEE: 'brand',
+  EN_COURS: 'brand',
+  TERMINEE: 'success',
+  ANNULEE_VOYAGEUR: 'neutral',
+  ANNULEE_HOTE: 'danger',
 };

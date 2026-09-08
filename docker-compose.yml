@@ -142,6 +142,11 @@ services:
       SERVICE_MARKETPLACE_ENABLED: ${SERVICE_MARKETPLACE_ENABLED:-true}
       # Résolution des liens Google Maps raccourcis au dépôt d'annonce (M14 / Lot C)
       GEO_LINK_RESOLUTION_ENABLED: ${GEO_LINK_RESOLUTION_ENABLED:-true}
+      # Location meublée courte durée (M15 / Lot B) — séquestre sans caution
+      SHORT_STAY_COMMISSION_RATE: ${SHORT_STAY_COMMISSION_RATE:-0.08}
+      SHORT_STAY_SERVICE_FEE: ${SHORT_STAY_SERVICE_FEE:-1500}
+      SHORT_STAY_RELEASE_DELAY_HOURS: ${SHORT_STAY_RELEASE_DELAY_HOURS:-24}
+      RESERVATION_PAYMENT_TTL_HOURS: ${RESERVATION_PAYMENT_TTL_HOURS:-48}
       LOG_LEVEL: ${LOG_LEVEL:-debug}
       # Documentation OpenAPI : à passer à `false` en production.
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}

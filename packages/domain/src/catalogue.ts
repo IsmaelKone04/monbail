@@ -82,15 +82,28 @@ export function regleDeType(type: PropertyType): RegleCatalogue {
 }
 
 /**
- * Le meublé ne concerne que la **location d'un logement**. On ne vend jamais une
- * « maison meublée » sur monbail (la transaction porte sur le bâti, pas le
- * mobilier), et un terrain ou un magasin nu n'a pas de meuble.
+ * Le meublé ne concerne que la **location d'un logement** (longue ou courte
+ * durée). On ne vend jamais une « maison meublée » sur monbail (la transaction
+ * porte sur le bâti, pas le mobilier), et un terrain ou un magasin nu n'a pas de
+ * meuble. La courte durée est **toujours** meublée.
  */
 export function meubleApplicable(
   transactionType: TransactionType,
   type: PropertyType,
 ): boolean {
-  return transactionType === TransactionType.LOCATION && regleDeType(type).meubleAutorise;
+  return (
+    (transactionType === TransactionType.LOCATION ||
+      transactionType === TransactionType.COURTE_DUREE) &&
+    regleDeType(type).meubleAutorise
+  );
+}
+
+/**
+ * La location meublée de courte durée ne concerne qu'un **logement** (habitation).
+ * On ne loue pas un terrain ou un entrepôt « à la nuitée ».
+ */
+export function courteDureeApplicable(type: PropertyType): boolean {
+  return categorieDeType(type) === PropertyCategory.HABITATION;
 }
 
 /**

@@ -44,3 +44,15 @@ export async function apiGet<T>(path: string, opts?: { server?: boolean }): Prom
   if (!res.ok) throw await readApiError(res);
   return res.json() as Promise<T>;
 }
+
+/** Écriture non authentifiée (endpoints publics : devis de séjour…). */
+export async function apiPost<T>(path: string, body: unknown): Promise<T> {
+  const res = await fetch(`${API_URL}${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw await readApiError(res);
+  return res.json() as Promise<T>;
+}

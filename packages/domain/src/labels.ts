@@ -51,6 +51,7 @@ export const COMMUNE_LABEL: Record<Commune, string> = {
 export const TRANSACTION_TYPE_LABEL: Record<TransactionType, string> = {
   LOCATION: 'Location',
   VENTE: 'Vente',
+  COURTE_DUREE: 'Meublé courte durée',
 };
 
 export const PROPERTY_CATEGORY_LABEL: Record<PropertyCategory, string> = {
@@ -193,6 +194,8 @@ export const PAYMENT_PURPOSE_LABEL: Record<string, string> = {
   DEPOT_ARRHES: 'Dépôt des arrhes',
   LIBERATION_BAILLEUR: 'Versement au bailleur',
   LIBERATION_VENDEUR: 'Versement au vendeur',
+  DEPOT_SEJOUR: 'Paiement du séjour',
+  LIBERATION_HOTE: 'Versement à l’hôte',
   REMBOURSEMENT: 'Remboursement',
   RESTITUTION_CAUTION: 'Restitution de la caution',
   LOYER_MENSUEL: 'Loyer mensuel',
@@ -309,10 +312,13 @@ export function formatChatTime(iso: string): string {
  * vente. Renvoie un tiret si le montant n'est pas renseigné.
  */
 export function montantAnnonce(
-  listing: Pick<ListingSummary, 'transactionType' | 'loyerMensuel' | 'prixVente'>,
+  listing: Pick<ListingSummary, 'transactionType' | 'loyerMensuel' | 'prixVente' | 'tarifJournee'>,
 ): string {
   if (listing.transactionType === 'VENTE') {
     return listing.prixVente != null ? formatXOF(listing.prixVente) : '—';
+  }
+  if (listing.transactionType === 'COURTE_DUREE') {
+    return listing.tarifJournee != null ? `${formatXOF(listing.tarifJournee)}/nuit` : '—';
   }
   return listing.loyerMensuel != null ? `${formatXOF(listing.loyerMensuel)}/mois` : '—';
 }
@@ -394,6 +400,84 @@ export function notificationTexte(
       return {
         titre: 'Message de l’équipe services',
         texte: `Un message a été ajouté à votre demande ${String(payload.reference ?? '')}.`,
+      };
+    // ── Réservations courte durée (M15) ────────────────────────────────────
+    case 'STAY_DEMANDE_RECUE':
+      return {
+        titre: 'Nouvelle demande de réservation',
+        texte: 'Un voyageur souhaite réserver votre logement — acceptez ou refusez la demande.',
+      };
+    case 'STAY_DEMANDE_ACCEPTEE':
+      return {
+        titre: 'Demande acceptée',
+        texte: 'Votre demande est acceptée. Payez le séjour pour confirmer la réservation.',
+      };
+    case 'STAY_DEMANDE_REFUSEE':
+      return {
+        titre: 'Demande refusée',
+        texte: motif ?? 'L’hôte n’a pas donné suite à votre demande de réservation.',
+      };
+    case 'STAY_RESERVATION_CONFIRMEE':
+      return {
+        titre: 'Réservation confirmée',
+        texte: 'Le voyageur a payé le séjour. Les fonds sont sécurisés par monbail.',
+      };
+    case 'STAY_FONDS_SECURISES':
+      return {
+        titre: 'Séjour confirmé',
+        texte: 'Votre paiement est sécurisé. Il sera versé à l’hôte 24 h après votre arrivée.',
+      };
+    case 'STAY_PAIEMENT_ECHOUE':
+      return {
+        titre: 'Paiement du séjour échoué',
+        texte: 'Le paiement n’a pas abouti. Réessayez avant l’échéance.',
+      };
+    case 'STAY_ARRIVEE_CONFIRMEE':
+      return {
+        titre: 'Arrivée confirmée',
+        texte: 'Le voyageur a confirmé son arrivée. Les fonds vous seront versés sous 24 h.',
+      };
+    case 'STAY_FONDS_LIBERES':
+      return {
+        titre: 'Fonds versés',
+        texte: 'Le produit du séjour vient de vous être versé.',
+      };
+    case 'STAY_TERMINE':
+      return { titre: 'Séjour terminé', texte: 'Merci d’avoir réservé avec monbail.' };
+    case 'STAY_ANNULEE_VOYAGEUR':
+      return {
+        titre: 'Réservation annulée',
+        texte: 'Le voyageur a annulé sa réservation.',
+      };
+    case 'STAY_ANNULEE_HOTE':
+      return {
+        titre: 'Réservation annulée par l’hôte',
+        texte: motif ?? 'L’hôte a annulé votre réservation. Vous êtes intégralement remboursé.',
+      };
+    case 'STAY_REMBOURSEMENT':
+      return {
+        titre: 'Remboursement en cours',
+        texte: 'Votre remboursement a été initié selon la politique d’annulation.',
+      };
+    case 'STAY_RESERVATION_EXPIREE':
+      return {
+        titre: 'Réservation expirée',
+        texte: 'Le délai de paiement est dépassé — les dates ont été libérées.',
+      };
+    case 'STAY_LITIGE_OUVERT':
+      return {
+        titre: 'Litige ouvert sur une réservation',
+        texte: 'Un litige a été ouvert. L’équipe monbail va l’examiner.',
+      };
+    case 'STAY_LITIGE_A_ARBITRER':
+      return {
+        titre: 'Litige de séjour à arbitrer',
+        texte: 'Un litige de réservation courte durée attend une décision.',
+      };
+    case 'STAY_ARBITRE':
+      return {
+        titre: 'Litige tranché',
+        texte: 'L’équipe monbail a rendu sa décision sur le litige de réservation.',
       };
     default:
       return { titre: template, texte: motif ?? '' };

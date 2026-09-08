@@ -8,7 +8,12 @@ import {
   SALE_PRICE_MIN,
   TERRAIN_SURFACE_MAX,
 } from '../constants.js';
-import { meubleApplicable, plafondsLegauxApplicables, regleDeType } from '../catalogue.js';
+import {
+  courteDureeApplicable,
+  meubleApplicable,
+  plafondsLegauxApplicables,
+  regleDeType,
+} from '../catalogue.js';
 import {
   Commune,
   ListingReportMotif,
@@ -21,6 +26,7 @@ import {
 } from '../enums.js';
 import { verifierAvanceCaution } from '../legal.js';
 import { geoPoint } from './common.js';
+import { courteDureeTermsSchema, courteDureeTermsViewSchema } from './reservation.js';
 
 /**
  * Normalise un identifiant technique (n° de compteur, référence foncière) :
@@ -59,6 +65,10 @@ const listingCore = z.object({
   prixVente: z.number().int().min(SALE_PRICE_MIN).max(SALE_PRICE_MAX).optional(),
   /** Bien détenu en indivision successorale ? Déclaration obligatoire (source de litiges). */
   indivision: z.boolean().default(false),
+
+  // ── Location meublée courte durée ───────────────────────────────────────────
+  /** Conditions du séjour — obligatoire et réservé à `transactionType = COURTE_DUREE`. */
+  courteDuree: courteDureeTermsSchema.optional(),
 
   // ── Rattachement du bien à une adresse réelle (anti double-location) ──────────
   /** Numéro de compteur CIE (électricité). */
@@ -112,6 +122,40 @@ export const createListingSchema = listingCore.superRefine((v, ctx) => {
     });
   }
 
+  // ── Conditions courte durée : présentes si et seulement si COURTE_DUREE ────
+  if (v.transactionType === TransactionType.COURTE_DUREE) {
+    if (!v.courteDuree) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['courteDuree'],
+        message: 'Renseignez les conditions du séjour (tarif, règlement, horaires).',
+      });
+    }
+    if (!courteDureeApplicable(v.type)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['type'],
+        message: 'La location courte durée ne concerne qu’un logement (habitation).',
+      });
+    }
+    for (const champ of ['loyerMensuel', 'avanceDemandee', 'cautionDemandee', 'prixVente'] as const) {
+      if (v[champ] !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [champ],
+          message:
+            'Une annonce courte durée n’a ni loyer mensuel, ni avance, ni caution, ni prix de vente — seulement un tarif à la journée.',
+        });
+      }
+    }
+  } else if (v.courteDuree) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['courteDuree'],
+      message: 'Les conditions de séjour sont réservées aux annonces meublées courte durée.',
+    });
+  }
+
   if (v.transactionType === TransactionType.LOCATION) {
     // ── Champs financiers de location ───────────────────────────────────────
     if (v.loyerMensuel === undefined) {
@@ -162,7 +206,7 @@ export const createListingSchema = listingCore.superRefine((v, ctx) => {
         });
       }
     }
-  } else {
+  } else if (v.transactionType === TransactionType.VENTE) {
     // ── Vente ──────────────────────────────────────────────────────────────
     if (v.prixVente === undefined) {
       ctx.addIssue({
@@ -278,6 +322,8 @@ export const listingSummarySchema = z.object({
   prixVente: z.number().nullable(),
   /** Prix de vente au m² (FCFA) — `null` pour une annonce de location. */
   prixVenteM2: z.number().nullable(),
+  /** Tarif à la journée (FCFA) — non nul uniquement pour une annonce `COURTE_DUREE`. */
+  tarifJournee: z.number().nullable(),
   status: z.nativeEnum(ListingStatus),
   verificationLevel: z.nativeEnum(VerificationLevel),
   zoneNonDesservie: z.boolean(),
@@ -299,6 +345,8 @@ export const listingSchema = listingSummarySchema.extend({
   avanceMois: z.number().nullable(),
   cautionMois: z.number().nullable(),
   indivision: z.boolean(),
+  /** Conditions du séjour — non nul uniquement pour une annonce `COURTE_DUREE`. */
+  courteDuree: courteDureeTermsViewSchema.nullable(),
   /** Quels rattachements sont au dossier (valeurs masquées côté public). */
   rattachements: z.array(z.nativeEnum(RattachementType)),
   photos: z.array(listingPhotoSchema),

@@ -85,6 +85,12 @@ export function SiteHeader() {
                 Mes séquestres
               </Link>
               <Link
+                href="/compte/reservations"
+                className="font-medium text-slate-600 hover:text-brand"
+              >
+                Mes réservations
+              </Link>
+              <Link
                 href="/compte/messages"
                 className="relative font-medium text-slate-600 hover:text-brand"
               >

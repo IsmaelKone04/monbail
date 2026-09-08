@@ -4,10 +4,19 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { ListingReportMotif, listingReportSchema, type Listing } from '@monbail/domain';
+import {
+  CANCELLATION_POLICY_LABEL,
+  ListingReportMotif,
+  createReservationSchema,
+  listingReportSchema,
+  nuitsEntre,
+  type DevisSejourView,
+  type Listing,
+} from '@monbail/domain';
 import { CarteApercu } from '@/components/carte/carte-apercu';
 import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
-import { useListing } from '@/lib/queries';
+import { apiPost } from '@/lib/api';
+import { useListing, useListingAvailability } from '@/lib/queries';
 import {
   COMMUNE_LABEL,
   PROPERTY_TYPE_LABEL,
@@ -67,11 +76,198 @@ function Gallery({ photos }: { photos: { id: string; url: string | null }[] }) {
   );
 }
 
+function formatJour(iso: string): string {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+/** Panneau de réservation d'un logement meublé courte durée (dates + devis). */
+function ReserverSejour({ listing }: { listing: Listing }) {
+  const cd = listing.courteDuree;
+  const { status, user, authFetch } = useSession();
+  const router = useRouter();
+  const { data: dispo } = useListingAvailability(listing.id);
+  const [arrivee, setArrivee] = useState('');
+  const [depart, setDepart] = useState('');
+  const [voyageurs, setVoyageurs] = useState(1);
+  const [devis, setDevis] = useState<DevisSejourView | null>(null);
+  const [devisBusy, setDevisBusy] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!cd) return null;
+
+  const nuits = arrivee && depart ? nuitsEntre(arrivee, depart) : 0;
+  const datesOk = nuits >= (cd.sejourMinNuits ?? 1);
+
+  async function calculer(): Promise<void> {
+    setError(null);
+    setDevis(null);
+    if (!datesOk) {
+      setError(`Séjour minimum : ${cd?.sejourMinNuits ?? 1} nuit(s).`);
+      return;
+    }
+    setDevisBusy(true);
+    try {
+      const d = await apiPost<DevisSejourView>('/reservations/devis', {
+        listingId: listing.id,
+        dateArrivee: arrivee,
+        dateDepart: depart,
+      });
+      setDevis(d);
+      if (!d.disponible) setError('Ces dates ne sont pas disponibles.');
+    } catch {
+      setError('Impossible de calculer le prix pour ces dates.');
+    } finally {
+      setDevisBusy(false);
+    }
+  }
+
+  async function demander(): Promise<void> {
+    setError(null);
+    const parsed = createReservationSchema.safeParse({
+      listingId: listing.id,
+      dateArrivee: arrivee,
+      dateDepart: depart,
+      nbVoyageurs: voyageurs,
+    });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Formulaire invalide');
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await authFetch<{ id: string }>('/reservations', {
+        method: 'POST',
+        body: JSON.stringify(parsed.data),
+      });
+      router.push(`/compte/reservations/${res.id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Impossible d’envoyer la demande');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const connecte = status === 'authenticated' && user;
+  const estHote = connecte && user.id === listing.proprietaire.id;
+  const kycOk = connecte && user.kycStatus === 'VERIFIE';
+
+  return (
+    <Card>
+      <h2 className="text-sm font-semibold text-slate-700">Réserver ce séjour</h2>
+      <p className="mt-1 text-xs text-slate-500">
+        Fonctionnement de type hôtel : vous payez le séjour, monbail le conserve et le verse à
+        l’hôte 24 h après votre arrivée. <strong>Aucune caution.</strong>
+      </p>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <Field label="Arrivée">
+          <Input type="date" value={arrivee} onChange={(e) => setArrivee(e.target.value)} />
+        </Field>
+        <Field label="Départ">
+          <Input type="date" value={depart} onChange={(e) => setDepart(e.target.value)} />
+        </Field>
+      </div>
+      <Field label="Voyageurs">
+        <Select value={String(voyageurs)} onChange={(e) => setVoyageurs(Number(e.target.value))}>
+          {Array.from({ length: cd.capaciteVoyageurs }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <Button variant="secondary" className="mt-2" onClick={calculer} loading={devisBusy}>
+        Calculer le prix
+      </Button>
+
+      {error && (
+        <div className="mt-3">
+          <Alert tone="error">{error}</Alert>
+        </div>
+      )}
+
+      {devis && (
+        <dl className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm text-slate-600">
+          <div className="flex justify-between">
+            <dt>
+              {formatXOF(devis.tarifJournee)} × {devis.nbNuits} nuit(s)
+            </dt>
+            <dd>{formatXOF(devis.sousTotal)}</dd>
+          </div>
+          {devis.remiseSejourProlonge > 0 && (
+            <div className="flex justify-between text-emerald-700">
+              <dt>Remise séjour prolongé</dt>
+              <dd>− {formatXOF(devis.remiseSejourProlonge)}</dd>
+            </div>
+          )}
+          <div className="flex justify-between">
+            <dt>Frais de service monbail</dt>
+            <dd>{formatXOF(devis.fraisService)}</dd>
+          </div>
+          <div className="flex justify-between font-semibold text-slate-900">
+            <dt>Total à payer</dt>
+            <dd>{formatXOF(devis.totalADeposer)}</dd>
+          </div>
+        </dl>
+      )}
+
+      {!connecte ? (
+        <p className="mt-3 text-sm text-slate-600">
+          <Link href="/connexion" className="text-brand hover:underline">
+            Connectez-vous
+          </Link>{' '}
+          pour envoyer une demande de réservation.
+        </p>
+      ) : estHote ? null : !kycOk ? (
+        <div className="mt-3">
+          <Alert tone="warning">
+            Vérifiez votre identité (
+            <Link href="/compte/verification" className="underline">
+              KYC
+            </Link>
+            ) pour réserver.
+          </Alert>
+        </div>
+      ) : (
+        <Button
+          className="mt-3"
+          onClick={demander}
+          loading={busy}
+          disabled={!devis || !devis.disponible}
+        >
+          Demander à réserver
+        </Button>
+      )}
+
+      {dispo && dispo.blocks.length > 0 && (
+        <div className="mt-3 text-xs text-slate-500">
+          <p className="font-medium">Périodes déjà indisponibles :</p>
+          <ul className="mt-1 space-y-0.5">
+            {dispo.blocks.slice(0, 6).map((b) => (
+              <li key={b.id}>
+                {formatJour(b.dateDebut)} → {formatJour(b.dateFin)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 function EscrowStart({ listing }: { listing: Listing }) {
   const { status, user, authFetch } = useSession();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  if (listing.transactionType === 'COURTE_DUREE') return <ReserverSejour listing={listing} />;
 
   const vente = listing.transactionType === 'VENTE';
   const indisponible = listing.status !== 'PUBLIEE';
@@ -369,6 +565,35 @@ export default function ListingDetailPage() {
             </Card>
           )}
 
+          {listing.courteDuree && (
+            <Card>
+              <h2 className="text-sm font-semibold text-slate-700">Règlement & séjour</h2>
+              <dl className="mt-2 grid grid-cols-2 gap-y-1 text-sm text-slate-600">
+                <dt>Arrivée</dt>
+                <dd className="text-right font-medium">
+                  {listing.courteDuree.heureArriveeDebut} – {listing.courteDuree.heureArriveeFin}
+                </dd>
+                <dt>Départ avant</dt>
+                <dd className="text-right font-medium">{listing.courteDuree.heureDepart}</dd>
+                <dt>Capacité</dt>
+                <dd className="text-right font-medium">
+                  {listing.courteDuree.capaciteVoyageurs} voyageur(s)
+                </dd>
+              </dl>
+              <ul className="mt-2 space-y-0.5 text-xs text-slate-600">
+                <li>{listing.courteDuree.animauxAutorises ? '✓' : '✕'} Animaux</li>
+                <li>{listing.courteDuree.fumeurAutorise ? '✓' : '✕'} Fumeur</li>
+                <li>{listing.courteDuree.mineursAutorises ? '✓' : '✕'} Mineurs</li>
+                <li>{listing.courteDuree.fetesAutorisees ? '✓' : '✕'} Fêtes / événements</li>
+              </ul>
+              {listing.courteDuree.reglesComplementaires && (
+                <p className="mt-2 whitespace-pre-line text-xs text-slate-600">
+                  {listing.courteDuree.reglesComplementaires}
+                </p>
+              )}
+            </Card>
+          )}
+
           {listing.indivision && (
             <Alert tone="warning">
               Le propriétaire déclare que ce bien est détenu en indivision (succession). Exigez
@@ -386,7 +611,42 @@ export default function ListingDetailPage() {
         <div className="space-y-4">
           <Card>
             <p className="text-2xl font-bold text-brand-dark">{montantAnnonce(listing)}</p>
-            {listing.transactionType === 'VENTE' ? (
+            {listing.transactionType === 'COURTE_DUREE' && listing.courteDuree ? (
+              <>
+                <p className="text-xs text-slate-500">par nuitée</p>
+                <dl className="mt-3 space-y-1 text-sm text-slate-600">
+                  {listing.courteDuree.tarifDemiJournee != null && (
+                    <div className="flex justify-between">
+                      <dt>Demi-journée</dt>
+                      <dd className="font-medium">
+                        {formatXOF(listing.courteDuree.tarifDemiJournee)}
+                      </dd>
+                    </div>
+                  )}
+                  <div className="flex justify-between">
+                    <dt>Séjour</dt>
+                    <dd className="font-medium">
+                      {listing.courteDuree.sejourMinNuits} –{' '}
+                      {listing.courteDuree.sejourMaxNuits ?? '∞'} nuits
+                    </dd>
+                  </div>
+                  {listing.courteDuree.sejourProlongeRemisePct != null && (
+                    <div className="flex justify-between text-emerald-700">
+                      <dt>Séjour prolongé</dt>
+                      <dd className="font-medium">
+                        −{listing.courteDuree.sejourProlongeRemisePct}% dès{' '}
+                        {listing.courteDuree.sejourProlongeSeuilNuits} nuits
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                <p className="mt-2 text-xs text-slate-500">
+                  Annulation :{' '}
+                  {CANCELLATION_POLICY_LABEL[listing.courteDuree.politiqueAnnulation]}. Aucune
+                  caution.
+                </p>
+              </>
+            ) : listing.transactionType === 'VENTE' ? (
               <>
                 <p className="text-xs text-slate-500">prix de vente</p>
                 <p className="mt-3 text-xs text-slate-500">

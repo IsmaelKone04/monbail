@@ -103,6 +103,15 @@ export const envSchema = z.object({
   SALE_ESCROW_COMMISSION_RATE: z.coerce.number().min(0).max(1).default(0.01),
   SALE_SERVICE_FEE: z.coerce.number().int().nonnegative().default(50_000),
 
+  // Location meublée courte durée (M15) — séquestre dédié, sans caution.
+  // Commission plus élevée que la location longue (rotation, ménage, support).
+  SHORT_STAY_COMMISSION_RATE: z.coerce.number().min(0).max(1).default(0.08),
+  SHORT_STAY_SERVICE_FEE: z.coerce.number().int().nonnegative().default(1500),
+  // Délai (heures) après l'arrivée confirmée avant libération des fonds à l'hôte.
+  SHORT_STAY_RELEASE_DELAY_HOURS: z.coerce.number().int().positive().default(24),
+  // Délai (heures) laissé au voyageur pour payer après acceptation de sa demande.
+  RESERVATION_PAYMENT_TTL_HOURS: z.coerce.number().int().positive().default(48),
+
   // Webhooks des prestataires de paiement : secret HMAC partagé + fenêtre de
   // fraîcheur (anti-rejeu). Le secret doit être fort et propre à chaque PSP en prod.
   PAYMENT_WEBHOOK_SECRET: z.string().min(16),

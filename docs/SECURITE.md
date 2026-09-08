@@ -541,3 +541,41 @@ un repère sur une carte ou colle un lien Google Maps. `POST /geo/resoudre`
   renvoyé et affiché en avertissement.
 - Rendu cartographique : **OpenStreetMap / Leaflet** (aucune clé, aucune donnée
   utilisateur transmise à Google au chargement de la carte).
+
+## 14. Séquestre de courte durée — flux financier sans caution (livré en Lot B)
+
+La location meublée courte durée (`TransactionType.COURTE_DUREE`) a son **propre
+séquestre** (`ReservationEscrow`), distinct de la location longue et de la vente.
+Mêmes invariants de sécurité financière :
+
+- **Tout montant est recalculé serveur** à partir de l'annonce et de la config
+  (`SHORT_STAY_COMMISSION_RATE`, `SHORT_STAY_SERVICE_FEE`, `GUARANTEE_FUND_RATE`) —
+  jamais lu dans le corps de la requête. Le devis public (`POST /reservations/devis`)
+  ne fait que refléter ce calcul.
+- **Toute transition d'état** s'exécute dans une transaction avec verrou de la
+  ligne séquestre (`SELECT … FOR UPDATE`) : pas de double-libération ni de
+  double-remboursement.
+- **Grand livre en partie double** : chaque mouvement est une paire d'écritures
+  équilibrées ; le contrôle d'intégrité `GET /admin/escrow/integrite` groupe
+  désormais aussi par `reservationEscrowId`.
+- **Webhook signé obligatoire** : la confirmation d'encaissement (`DEPOT_SEJOUR`)
+  et des versements (`LIBERATION_HOTE`, `REMBOURSEMENT`) passe par le même
+  pipeline vérifié (signature HMAC, fraîcheur, déduplication, idempotence) que
+  les autres séquestres. Le montant du webhook est comparé au montant recalculé ;
+  en cas d'écart, le paiement est mis en revue, aucun fonds n'est sécurisé.
+- **Pas de caution** : le voyageur ne dépose que le prix du séjour + les frais de
+  service. Les fonds sont libérés à l'hôte **24 h après l'arrivée confirmée**
+  (`SHORT_STAY_RELEASE_DELAY_HOURS`), sans litige ouvert — jamais avant.
+- **Anti-double-réservation** : le créneau du calendrier est bloqué dès
+  l'acceptation par l'hôte (pas au paiement), sous verrou de la ligne `Listing`
+  pour sérialiser les acceptations concurrentes. Le blocage est levé si la
+  demande expire, est refusée ou annulée.
+- **Barème d'annulation déterministe** : `politiqueRemboursement` répartit le
+  dépôt entre voyageur, hôte et monbail selon la politique choisie par l'hôte et
+  le nombre de jours restants ; les frais de service ne sont jamais remboursés ;
+  la somme des trois parts est toujours exactement égale au dépôt (test de
+  conservation dans `courte-duree.test.ts`).
+- **Litige** : ouvrable par l'une des parties depuis `FONDS_SECURISES` ou
+  `SEJOUR_EN_COURS` ; seul un administrateur tranche (`POST
+  /admin/reservations/arbitrer` : hôte / voyageur / partage), à partir du solde
+  réel du séquestre au grand livre.

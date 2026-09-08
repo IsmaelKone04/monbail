@@ -2,6 +2,7 @@ import type {
   EscrowState,
   KycStatus,
   ListingStatus,
+  ReservationStatus,
   SaleEscrowState,
   ServiceRequestStatus,
   SupportTicketStatus,
@@ -27,6 +28,8 @@ export {
   LISTING_REPORT_MOTIF_LABEL as REPORT_MOTIF_LABEL,
   ESCROW_STATE_LABEL,
   SALE_ESCROW_STATE_LABEL,
+  RESERVATION_STATUS_LABEL,
+  CANCELLATION_POLICY_LABEL,
   PAYMENT_STATUS_LABEL,
   PAYMENT_PURPOSE_LABEL,
   HELP_CATEGORY_LABEL,
@@ -93,6 +96,18 @@ export const SALE_ESCROW_STATE_TONE: Record<SaleEscrowState, Tone> = {
   ANNULEE_REMBOURSEMENT: 'warning',
   LITIGE: 'danger',
   CLOTUREE: 'neutral',
+};
+
+export const RESERVATION_STATUS_TONE: Record<ReservationStatus, Tone> = {
+  DEMANDE: 'warning',
+  ACCEPTEE: 'warning',
+  REFUSEE: 'neutral',
+  EXPIREE: 'neutral',
+  CONFIRMEE: 'brand',
+  EN_COURS: 'brand',
+  TERMINEE: 'success',
+  ANNULEE_VOYAGEUR: 'neutral',
+  ANNULEE_HOTE: 'danger',
 };
 
 export const SUPPORT_STATUS_TONE: Record<SupportTicketStatus, Tone> = {

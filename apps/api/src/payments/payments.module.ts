@@ -17,6 +17,7 @@ import { SimulatorProvider } from './providers/simulator.provider.js';
 import { SimulatorSweepService } from './providers/simulator-sweep.service.js';
 import { SaleEscrowController } from './sale-escrow.controller.js';
 import { SaleEscrowService } from './sale-escrow.service.js';
+import { ShortStayEscrowService } from './short-stay-escrow.service.js';
 
 /**
  * Séquestre (location + vente), grand livre et prestataires de paiement.
@@ -42,6 +43,7 @@ import { SaleEscrowService } from './sale-escrow.service.js';
     LedgerService,
     EscrowService,
     SaleEscrowService,
+    ShortStayEscrowService,
     MediationService,
     PaymentWebhookService,
     SimulatorProvider,
@@ -69,6 +71,12 @@ import { SaleEscrowService } from './sale-escrow.service.js';
       inject: [AppConfigService, SimulatorProvider, CinetPayProvider],
     },
   ],
-  exports: [LedgerService, EscrowService, SaleEscrowService, PAYMENT_PROVIDER],
+  exports: [
+    LedgerService,
+    EscrowService,
+    SaleEscrowService,
+    ShortStayEscrowService,
+    PAYMENT_PROVIDER,
+  ],
 })
 export class PaymentsModule {}

@@ -23,7 +23,7 @@ const PROPERTY_TYPES = [
 export class CreateListingDto {
   @ApiProperty() titre!: string;
   @ApiProperty() description!: string;
-  @ApiProperty({ enum: ['LOCATION', 'VENTE'] }) transactionType!: string;
+  @ApiProperty({ enum: ['LOCATION', 'VENTE', 'COURTE_DUREE'] }) transactionType!: string;
   @ApiProperty({ enum: PROPERTY_TYPES })
   type!: string;
   @ApiProperty() commune!: string;
@@ -46,6 +46,13 @@ export class CreateListingDto {
   @ApiPropertyOptional() referenceFonciere?: string;
   @ApiProperty({ default: false }) zoneNonDesservie!: boolean;
   @ApiProperty({ type: [String] }) photos!: string[];
+  @ApiPropertyOptional({
+    description:
+      'Courte durée uniquement : conditions du séjour (tarif à la journée, règlement, heures, politique d’annulation).',
+    type: 'object',
+    additionalProperties: true,
+  })
+  courteDuree?: Record<string, unknown>;
 }
 
 export class UpdateListingDto {

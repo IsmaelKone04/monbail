@@ -24,6 +24,7 @@ import { KycModule } from './kyc/kyc.module.js';
 import { OrganisationsModule } from './organisations/organisations.module.js';
 import { GeoModule } from './geo/geo.module.js';
 import { ListingsModule } from './listings/listings.module.js';
+import { ReservationsModule } from './reservations/reservations.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { SearchModule } from './search/search.module.js';
 import { BarometreModule } from './barometre/barometre.module.js';
@@ -92,6 +93,7 @@ import { ServicesModule } from './services/services.module.js';
     SupportModule,
     TrustModule,
     ServicesModule,
+    ReservationsModule,
   ],
   controllers: [AppController],
   providers: [

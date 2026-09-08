@@ -16,9 +16,12 @@ import type {
   HelpArticleListItem,
   KycDossier,
   Listing,
+  ListingAvailability,
   ListingModerationRow,
   ListingPage,
   MediationThread,
+  ReservationDetail,
+  ReservationSummary,
   ModerationDashboard,
   MyListing,
   NotificationFeed,
@@ -205,9 +208,44 @@ export function useSaleEscrow(id: string): UseQueryResult<SaleEscrowDetail> {
   });
 }
 
+// ── Réservations courte durée (M15) ──────────────────────────────────────────
+
+export function useListingAvailability(id: string): UseQueryResult<ListingAvailability> {
+  return useQuery({
+    queryKey: ['reservations', 'availability', id],
+    queryFn: () => apiGet<ListingAvailability>(`/reservations/annonces/${id}/disponibilite`),
+    enabled: Boolean(id),
+  });
+}
+
+export function useMyReservations(): UseQueryResult<ReservationSummary[]> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['reservations', 'mine'],
+    queryFn: () => authFetch<ReservationSummary[]>('/reservations'),
+    enabled: status === 'authenticated',
+    refetchInterval: 10_000,
+  });
+}
+
+export function useReservation(id: string): UseQueryResult<ReservationDetail> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['reservations', 'detail', id],
+    queryFn: () => authFetch<ReservationDetail>(`/reservations/${id}`),
+    enabled: status === 'authenticated' && Boolean(id),
+    refetchInterval: 5_000,
+  });
+}
+
 interface LedgerIntegrity {
   equilibre: boolean;
-  anomalies: Array<{ escrowId: string | null; saleEscrowId: string | null; ecart: number }>;
+  anomalies: Array<{
+    escrowId: string | null;
+    saleEscrowId: string | null;
+    reservationEscrowId?: string | null;
+    ecart: number;
+  }>;
 }
 
 export function useAdminEscrows(enabled: boolean): UseQueryResult<EscrowDetail[]> {

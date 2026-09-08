@@ -130,6 +130,11 @@ Marché initial : **Grand Abidjan**, logements résidentiels à louer.
   une carte (OpenStreetMap) ou colle un lien Google Maps (`POST /geo/resoudre`
   convertit le lien, y compris les liens raccourcis `maps.app.goo.gl`, en
   coordonnées) — plus de latitude / longitude à saisir à la main.
+- **Meublé courte durée** — location à la nuitée (type hôtel) : tarif journée /
+  demi-journée, remise séjour prolongé, règlement intérieur, heures d'arrivée /
+  départ, **sans caution**. Calendrier de disponibilité, demande → acceptation
+  de l'hôte → séquestre dédié ; fonds versés à l'hôte 24 h après l'arrivée
+  confirmée. Trois politiques d'annulation au choix de l'hôte.
 - **Assistant budget intelligent** — correspondances exactes ou approchantes (± 10 %),
   loyer soutenable calculé à partir du revenu, suggestion de colocation.
 - **Baromètre du marché** — loyer et prix de vente au m² (médian / moyen) par commune
@@ -386,6 +391,7 @@ Messagerie (+ WebSocket), Notifications, Profil — écrans `Rechercher`,
 | Agences                 | `POST /organisations/onboarding`, `GET /organisations/mine`, `GET /organisations/pending` _(admin)_, `POST /organisations/:id/decisions` _(admin)_                                                | `/compte/agence`, `/admin/agences`                                               |
 | Annonces (bailleur)     | `POST /listings`, `PATCH /listings/:id`, `POST /listings/:id/resoumettre`, `POST /listings/:id/retirer`, `GET /listings/mine`, `GET /listings/mine/:id`                                           | `/compte/annonces`, `/compte/annonces/nouvelle`, `/compte/annonces/:id/modifier` |
 | Géolocalisation         | `POST /geo/resoudre` (lien Google Maps ou coordonnées collées → `{lat,lng}` ; suit les liens raccourcis côté serveur, garde SSRF)                                                                 | carte de `/compte/annonces/nouvelle`, aperçu sur `/annonces/:id`                  |
+| Courte durée            | `POST /reservations/devis`, `GET /reservations/annonces/:id/disponibilite` _(publics)_, `POST /reservations`, `POST /reservations/{decision,financer,confirmer-arrivee,annuler,litige}`, `GET /reservations/:id`, `POST /admin/reservations/{arbitrer,relancer-liberation}` | `/compte/reservations`, panneau de réservation sur `/annonces/:id`               |
 | Annonces (public)       | `GET /listings` (filtres `transactionType` / `categorie` / budget ± 10 % / `prixMin`-`prixMax`), `GET /listings/:id`, `POST /listings/:id/signalements`                                           | `/annonces` (onglets location/vente), `/annonces/:id`                            |
 | Modération              | `GET /admin/listings/pending`, `GET /admin/listings/:id`, `POST /admin/listings/:id/moderation`                                                                                                   | `/admin/annonces`                                                                |
 | Assistant budget        | `GET /recherche/assistant-budget` (exact + approchant ± 10 %), `GET /recherche/soutenabilite` (règle du tiers + colocation)                                                                       | `/assistant-budget`                                                              |

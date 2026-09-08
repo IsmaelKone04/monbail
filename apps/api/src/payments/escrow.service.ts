@@ -843,7 +843,12 @@ export class EscrowService {
 
   async integrite(): Promise<{
     equilibre: boolean;
-    anomalies: Array<{ escrowId: string | null; saleEscrowId: string | null; ecart: number }>;
+    anomalies: Array<{
+      escrowId: string | null;
+      saleEscrowId: string | null;
+      reservationEscrowId: string | null;
+      ecart: number;
+    }>;
   }> {
     const anomalies = await this.ledger.transactionsDesequilibrees();
     return { equilibre: anomalies.length === 0, anomalies };

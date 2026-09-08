@@ -8,7 +8,12 @@ import { PaymentWebhookService } from '../payment-webhook.service.js';
 import { SimulatorProvider } from './simulator.provider.js';
 import { signerWebhook } from './webhook-signature.js';
 
-const PAYOUT_PURPOSES = new Set(['LIBERATION_BAILLEUR', 'LIBERATION_VENDEUR', 'REMBOURSEMENT']);
+const PAYOUT_PURPOSES = new Set([
+  'LIBERATION_BAILLEUR',
+  'LIBERATION_VENDEUR',
+  'LIBERATION_HOTE',
+  'REMBOURSEMENT',
+]);
 
 /**
  * Joue le rôle du prestataire Mobile Money : après `PAYMENT_SIMULATOR_DELAY_MS`,

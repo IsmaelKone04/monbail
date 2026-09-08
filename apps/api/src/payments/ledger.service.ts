@@ -19,6 +19,7 @@ export interface PostEntriesInput {
   idempotencyKey: string;
   escrowId?: string | null;
   saleEscrowId?: string | null;
+  reservationEscrowId?: string | null;
   entries: LedgerEntryDraft[];
   metadata?: Prisma.InputJsonValue;
 }
@@ -26,6 +27,7 @@ export interface PostEntriesInput {
 interface IntegrityRow {
   escrowId: string | null;
   saleEscrowId: string | null;
+  reservationEscrowId: string | null;
   debit: bigint;
   credit: bigint;
 }
@@ -58,6 +60,7 @@ export class LedgerService {
       data: input.entries.map((e) => ({
         escrowId: input.escrowId ?? null,
         saleEscrowId: input.saleEscrowId ?? null,
+        reservationEscrowId: input.reservationEscrowId ?? null,
         account: e.account,
         direction: e.direction,
         amountXof: e.amountXof,
@@ -71,9 +74,22 @@ export class LedgerService {
 
   /** Solde net par compte pour un séquestre de location (débit − crédit). */
   async soldesEscrow(escrowId: string): Promise<Record<LedgerAccount, number>> {
+    return this.soldesPour({ escrowId });
+  }
+
+  /** Solde net par compte pour un séquestre de courte durée (débit − crédit). */
+  async soldesReservationEscrow(
+    reservationEscrowId: string,
+  ): Promise<Record<LedgerAccount, number>> {
+    return this.soldesPour({ reservationEscrowId });
+  }
+
+  private async soldesPour(
+    where: Prisma.LedgerEntryWhereInput,
+  ): Promise<Record<LedgerAccount, number>> {
     const rows = await this.prisma.ledgerEntry.groupBy({
       by: ['account', 'direction'],
-      where: { escrowId },
+      where,
       _sum: { amountXof: true },
     });
     const soldes = {} as Record<LedgerAccount, number>;
@@ -89,22 +105,29 @@ export class LedgerService {
    * Une liste non vide est une anomalie grave (à geler + alerter).
    */
   async transactionsDesequilibrees(): Promise<
-    Array<{ escrowId: string | null; saleEscrowId: string | null; ecart: number }>
+    Array<{
+      escrowId: string | null;
+      saleEscrowId: string | null;
+      reservationEscrowId: string | null;
+      ecart: number;
+    }>
   > {
     const rows = await this.prisma.$queryRaw<IntegrityRow[]>(Prisma.sql`
       SELECT
         "escrowId",
         "saleEscrowId",
+        "reservationEscrowId",
         COALESCE(SUM(CASE WHEN "direction" = 'DEBIT'  THEN "amountXof" ELSE 0 END), 0) AS "debit",
         COALESCE(SUM(CASE WHEN "direction" = 'CREDIT' THEN "amountXof" ELSE 0 END), 0) AS "credit"
       FROM "public"."LedgerEntry"
-      GROUP BY "escrowId", "saleEscrowId"
+      GROUP BY "escrowId", "saleEscrowId", "reservationEscrowId"
       HAVING COALESCE(SUM(CASE WHEN "direction" = 'DEBIT'  THEN "amountXof" ELSE 0 END), 0)
            <> COALESCE(SUM(CASE WHEN "direction" = 'CREDIT' THEN "amountXof" ELSE 0 END), 0)
     `);
     return rows.map((r) => ({
       escrowId: r.escrowId,
       saleEscrowId: r.saleEscrowId,
+      reservationEscrowId: r.reservationEscrowId,
       ecart: Number(r.debit) - Number(r.credit),
     }));
   }

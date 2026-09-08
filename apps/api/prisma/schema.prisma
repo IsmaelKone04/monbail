@@ -91,6 +91,42 @@ enum OrganisationRole {
 enum TransactionType {
   LOCATION
   VENTE
+  COURTE_DUREE
+
+  @@schema("public")
+}
+
+enum CancellationPolicy {
+  FLEXIBLE
+  MODEREE
+  STRICTE
+
+  @@schema("public")
+}
+
+enum ReservationStatus {
+  DEMANDE
+  ACCEPTEE
+  REFUSEE
+  EXPIREE
+  CONFIRMEE
+  EN_COURS
+  TERMINEE
+  ANNULEE_VOYAGEUR
+  ANNULEE_HOTE
+
+  @@schema("public")
+}
+
+enum ShortStayEscrowState {
+  INITIEE
+  PAIEMENT_EN_ATTENTE
+  FONDS_SECURISES
+  SEJOUR_EN_COURS
+  FONDS_LIBERES
+  ANNULATION_REMBOURSEMENT
+  LITIGE
+  CLOTUREE
 
   @@schema("public")
 }
@@ -219,6 +255,8 @@ enum PaymentPurpose {
   RESTITUTION_CAUTION
   DEPOT_ARRHES
   LIBERATION_VENDEUR
+  DEPOT_SEJOUR
+  LIBERATION_HOTE
   BOOST_ANNONCE
   PACK_VENTE_SECURISEE
 
@@ -242,6 +280,8 @@ enum LedgerAccount {
   BAILLEUR
   ACHETEUR
   VENDEUR
+  VOYAGEUR
+  HOTE
   COMMISSION_MONBAIL
   FONDS_GARANTIE
 
@@ -515,34 +555,39 @@ model User {
 
   refreshTokens               RefreshToken[]
   passwordResetTokens         PasswordResetToken[]
-  kycDocuments                KycDocument[]           @relation("KycOwner")
-  kycReviews                  KycDocument[]           @relation("KycReviewer")
+  kycDocuments                KycDocument[]            @relation("KycOwner")
+  kycReviews                  KycDocument[]            @relation("KycReviewer")
   mobileMoneyAccounts         MobileMoneyAccount[]
   organisationMemberships     OrganisationMember[]
-  ownedOrganisations          Organisation[]          @relation("OrgOwner")
-  listings                    Listing[]               @relation("ListingOwner")
+  ownedOrganisations          Organisation[]           @relation("OrgOwner")
+  listings                    Listing[]                @relation("ListingOwner")
   moderatedListings           ListingModeration[]
-  verificationVisits          VerificationVisit[]     @relation("VisitAgent")
+  verificationVisits          VerificationVisit[]      @relation("VisitAgent")
   savedSearches               SavedSearch[]
   contactUnlocks              ContactUnlock[]
-  conversationsAsLocataire    Conversation[]          @relation("ConvLocataire")
-  conversationsAsProprietaire Conversation[]          @relation("ConvProprietaire")
+  conversationsAsLocataire    Conversation[]           @relation("ConvLocataire")
+  conversationsAsProprietaire Conversation[]           @relation("ConvProprietaire")
   messages                    Message[]
-  escrowsAsLocataire          EscrowTransaction[]     @relation("EscrowLocataire")
-  escrowsAsProprietaire       EscrowTransaction[]     @relation("EscrowProprietaire")
+  escrowsAsLocataire          EscrowTransaction[]      @relation("EscrowLocataire")
+  escrowsAsProprietaire       EscrowTransaction[]      @relation("EscrowProprietaire")
   escrowEvents                EscrowEvent[]
-  saleEscrowsAsAcheteur       SaleEscrowTransaction[] @relation("SaleEscrowAcheteur")
-  saleEscrowsAsVendeur        SaleEscrowTransaction[] @relation("SaleEscrowVendeur")
-  saleEscrowEvents            SaleEscrowEvent[]       @relation("SaleEscrowActor")
-  disputesOpened              Dispute[]               @relation("DisputeOpener")
-  disputesArbitrated          Dispute[]               @relation("DisputeArbitre")
-  disputeMessages             DisputeMessage[]        @relation("DisputeMessageAuthor")
+  saleEscrowsAsAcheteur       SaleEscrowTransaction[]  @relation("SaleEscrowAcheteur")
+  saleEscrowsAsVendeur        SaleEscrowTransaction[]  @relation("SaleEscrowVendeur")
+  saleEscrowEvents            SaleEscrowEvent[]        @relation("SaleEscrowActor")
+  reservationsAsVoyageur      Reservation[]            @relation("ReservationVoyageur")
+  reservationsAsHote          Reservation[]            @relation("ReservationHote")
+  shortStayEscrowsAsVoyageur  ReservationEscrow[]      @relation("ShortStayEscrowVoyageur")
+  shortStayEscrowsAsHote      ReservationEscrow[]      @relation("ShortStayEscrowHote")
+  shortStayEscrowEvents       ReservationEscrowEvent[] @relation("ShortStayEscrowActor")
+  disputesOpened              Dispute[]                @relation("DisputeOpener")
+  disputesArbitrated          Dispute[]                @relation("DisputeArbitre")
+  disputeMessages             DisputeMessage[]         @relation("DisputeMessageAuthor")
   listingReports              ListingReport[]
   auditLogs                   AuditLog[]
   notifications               Notification[]
-  supportTicketsRequested     SupportTicket[]         @relation("SupportRequester")
-  supportTicketsAssigned      SupportTicket[]         @relation("SupportAssignee")
-  supportMessages             SupportMessage[]        @relation("SupportAuthor")
+  supportTicketsRequested     SupportTicket[]          @relation("SupportRequester")
+  supportTicketsAssigned      SupportTicket[]          @relation("SupportAssignee")
+  supportMessages             SupportMessage[]         @relation("SupportAuthor")
   scoreEvents                 ScoreEvent[]
   listingBoosts               ListingBoost[]
   salePackOrders              SalePackOrder[]
@@ -716,6 +761,26 @@ model Listing {
   zoneNonDesservie  Boolean @default(false)
   indivision        Boolean @default(false)
 
+  // Location meublée courte durée : renseignés pour transactionType = COURTE_DUREE.
+  // Tarif à la journée / demi-journée, remise séjour prolongé, règlement intérieur,
+  // heures d'arrivée / départ, politique d'annulation. PAS de caution.
+  tarifJournee             Int?
+  tarifDemiJournee         Int?
+  sejourProlongeSeuilNuits Int?
+  sejourProlongeRemisePct  Int?
+  sejourMinNuits           Int?
+  sejourMaxNuits           Int?
+  capaciteVoyageurs        Int?
+  heureArriveeDebut        String? // "HH:MM"
+  heureArriveeFin          String? // "HH:MM"
+  heureDepart              String? // "HH:MM"
+  animauxAutorises         Boolean?
+  fumeurAutorise           Boolean?
+  mineursAutorises         Boolean?
+  fetesAutorisees          Boolean?
+  reglesComplementaires    String?
+  politiqueAnnulation      CancellationPolicy?
+
   status            ListingStatus     @default(BROUILLON)
   verificationLevel VerificationLevel @default(NON_VERIFIE)
   moderationMotif   String?
@@ -734,18 +799,20 @@ model Listing {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  photos          ListingPhoto[]
-  moderations     ListingModeration[]
-  reports         ListingReport[]
-  visits          VerificationVisit[]
-  contactUnlocks  ContactUnlock[]
-  conversations   Conversation[]
-  escrows         EscrowTransaction[]
-  saleEscrows     SaleEscrowTransaction[]
-  lifecycleEvents ListingLifecycleEvent[]
-  savedSearchHits SavedSearchHit[]
-  boosts          ListingBoost[]
-  salePackOrders  SalePackOrder[]
+  photos             ListingPhoto[]
+  moderations        ListingModeration[]
+  reports            ListingReport[]
+  visits             VerificationVisit[]
+  contactUnlocks     ContactUnlock[]
+  conversations      Conversation[]
+  escrows            EscrowTransaction[]
+  saleEscrows        SaleEscrowTransaction[]
+  lifecycleEvents    ListingLifecycleEvent[]
+  savedSearchHits    SavedSearchHit[]
+  boosts             ListingBoost[]
+  salePackOrders     SalePackOrder[]
+  reservations       Reservation[]
+  availabilityBlocks ListingAvailabilityBlock[]
 
   @@index([status, commune])
   @@index([commune, propertyType])
@@ -899,8 +966,9 @@ model Conversation {
   lastMessageAt   DateTime?
   createdAt       DateTime  @default(now())
 
-  messages Message[]
-  escrows  EscrowTransaction[]
+  messages     Message[]
+  escrows      EscrowTransaction[]
+  reservations Reservation[]
 
   @@unique([listingId, locataireId])
   @@index([proprietaireId])
@@ -991,26 +1059,28 @@ model EscrowEvent {
 }
 
 model Payment {
-  id             String                 @id @default(uuid()) @db.Uuid
-  escrowId       String?                @db.Uuid
-  escrow         EscrowTransaction?     @relation(fields: [escrowId], references: [id])
-  saleEscrowId   String?                @db.Uuid
-  saleEscrow     SaleEscrowTransaction? @relation(fields: [saleEscrowId], references: [id])
-  purpose        PaymentPurpose
-  provider       String // "simulator" | "cinetpay" | "bizao"
-  providerRef    String?                @unique
+  id                  String                 @id @default(uuid()) @db.Uuid
+  escrowId            String?                @db.Uuid
+  escrow              EscrowTransaction?     @relation(fields: [escrowId], references: [id])
+  saleEscrowId        String?                @db.Uuid
+  saleEscrow          SaleEscrowTransaction? @relation(fields: [saleEscrowId], references: [id])
+  reservationEscrowId String?                @db.Uuid
+  reservationEscrow   ReservationEscrow?     @relation(fields: [reservationEscrowId], references: [id])
+  purpose             PaymentPurpose
+  provider            String // "simulator" | "cinetpay" | "bizao"
+  providerRef         String?                @unique
   // Clé d'idempotence de l'initiation : une même intention de paiement ne crée
   // qu'un seul Payment, même en cas de double-clic ou de reprise réseau.
-  idempotencyKey String?                @unique
-  operator       MobileMoneyOperator?
-  payerPhone     String? // numéro Mobile Money du payeur (nominatif — flux financier)
-  amount         Int
-  currency       String                 @default("XOF")
-  status         PaymentStatus          @default(EN_ATTENTE)
-  initiatedAt    DateTime               @default(now())
-  settledAt      DateTime?
-  failureReason  String?
-  rawWebhook     Json?
+  idempotencyKey      String?                @unique
+  operator            MobileMoneyOperator?
+  payerPhone          String? // numéro Mobile Money du payeur (nominatif — flux financier)
+  amount              Int
+  currency            String                 @default("XOF")
+  status              PaymentStatus          @default(EN_ATTENTE)
+  initiatedAt         DateTime               @default(now())
+  settledAt           DateTime?
+  failureReason       String?
+  rawWebhook          Json?
 
   contactUnlock ContactUnlock?
   events        PaymentEvent[]
@@ -1020,6 +1090,7 @@ model Payment {
 
   @@index([escrowId])
   @@index([saleEscrowId])
+  @@index([reservationEscrowId])
   @@index([status])
   @@schema("public")
 }
@@ -1047,24 +1118,27 @@ model PaymentEvent {
 // Grand livre append-only en partie double. AUCUN update, AUCUN delete.
 // Invariant vérifié par un job : pour toute transaction, Σ DEBIT = Σ CREDIT.
 model LedgerEntry {
-  id             String                 @id @default(uuid()) @db.Uuid
-  escrowId       String?                @db.Uuid
-  escrow         EscrowTransaction?     @relation(fields: [escrowId], references: [id])
-  saleEscrowId   String?                @db.Uuid
-  saleEscrow     SaleEscrowTransaction? @relation(fields: [saleEscrowId], references: [id])
-  account        LedgerAccount
-  direction      LedgerDirection
-  amountXof      Int
-  currency       String                 @default("XOF")
-  reference      String
+  id                  String                 @id @default(uuid()) @db.Uuid
+  escrowId            String?                @db.Uuid
+  escrow              EscrowTransaction?     @relation(fields: [escrowId], references: [id])
+  saleEscrowId        String?                @db.Uuid
+  saleEscrow          SaleEscrowTransaction? @relation(fields: [saleEscrowId], references: [id])
+  reservationEscrowId String?                @db.Uuid
+  reservationEscrow   ReservationEscrow?     @relation(fields: [reservationEscrowId], references: [id])
+  account             LedgerAccount
+  direction           LedgerDirection
+  amountXof           Int
+  currency            String                 @default("XOF")
+  reference           String
   // Clé d'idempotence du LOT d'écritures (une transition = un lot). Empêche de
   // rejouer deux fois la même ventilation.
-  idempotencyKey String
-  metadata       Json?
-  createdAt      DateTime               @default(now())
+  idempotencyKey      String
+  metadata            Json?
+  createdAt           DateTime               @default(now())
 
   @@index([escrowId])
   @@index([saleEscrowId])
+  @@index([reservationEscrowId])
   @@index([idempotencyKey])
   @@index([account, createdAt])
   @@schema("public")
@@ -1182,6 +1256,134 @@ model GuaranteeFundEntry {
   createdAt DateTime               @default(now())
 
   @@index([type])
+  @@schema("public")
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Location meublée COURTE DURÉE — réservation par dates + séquestre sans caution.
+// ──────────────────────────────────────────────────────────────────────────────
+
+// Créneau du calendrier où le bien n'est pas louable : bloqué manuellement par
+// l'hôte (`origine = MANUEL`) ou par une réservation confirmée (`origine =
+// RESERVATION`, `reservationId` renseigné). Intervalle demi-ouvert [dateDebut, dateFin[.
+model ListingAvailabilityBlock {
+  id            String       @id @default(uuid()) @db.Uuid
+  listingId     String       @db.Uuid
+  listing       Listing      @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  dateDebut     DateTime     @db.Date
+  dateFin       DateTime     @db.Date
+  origine       String // "MANUEL" | "RESERVATION"
+  motif         String?
+  reservationId String?      @unique @db.Uuid
+  reservation   Reservation? @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  createdAt     DateTime     @default(now())
+
+  @@index([listingId, dateDebut, dateFin])
+  @@schema("public")
+}
+
+model Reservation {
+  id             String        @id @default(uuid()) @db.Uuid
+  listingId      String        @db.Uuid
+  listing        Listing       @relation(fields: [listingId], references: [id])
+  voyageurId     String        @db.Uuid
+  voyageur       User          @relation("ReservationVoyageur", fields: [voyageurId], references: [id])
+  hoteId         String        @db.Uuid
+  hote           User          @relation("ReservationHote", fields: [hoteId], references: [id])
+  conversationId String?       @db.Uuid
+  conversation   Conversation? @relation(fields: [conversationId], references: [id])
+
+  status      ReservationStatus @default(DEMANDE)
+  dateArrivee DateTime          @db.Date
+  dateDepart  DateTime          @db.Date
+  nbNuits     Int
+  nbVoyageurs Int
+
+  // Conditions figées au moment de la demande (l'annonce peut évoluer ensuite).
+  montantSejour         Int
+  tarifJourneeApplique  Int
+  remiseSejourProlonge  Int                @default(0)
+  politiqueAnnulation   CancellationPolicy
+  heureArriveeDebut     String
+  heureArriveeFin       String
+  heureDepart           String
+  animauxAutorises      Boolean
+  fumeurAutorise        Boolean
+  mineursAutorises      Boolean
+  fetesAutorisees       Boolean
+  reglesComplementaires String?
+
+  message            String?
+  motifDecision      String? // motif de refus ou d'annulation
+  decideeLe          DateTime?
+  // Échéance de paiement après acceptation par l'hôte. Passé ce délai → EXPIREE.
+  paiementEcheanceLe DateTime?
+  annuleeLe          DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  escrow            ReservationEscrow?
+  availabilityBlock ListingAvailabilityBlock?
+
+  @@index([listingId, status])
+  @@index([voyageurId])
+  @@index([hoteId])
+  @@index([status, paiementEcheanceLe])
+  @@schema("public")
+}
+
+model ReservationEscrow {
+  id            String      @id @default(uuid()) @db.Uuid
+  reservationId String      @unique @db.Uuid
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  voyageurId    String      @db.Uuid
+  voyageur      User        @relation("ShortStayEscrowVoyageur", fields: [voyageurId], references: [id])
+  hoteId        String      @db.Uuid
+  hote          User        @relation("ShortStayEscrowHote", fields: [hoteId], references: [id])
+
+  state ShortStayEscrowState @default(INITIEE)
+
+  montantSejour Int
+  fraisService  Int
+  commission    Int
+  fondsGarantie Int
+  netHote       Int
+  currency      String @default("XOF")
+
+  arriveeConfirmeeAt DateTime?
+  // Instant à partir duquel les fonds peuvent être libérés à l'hôte (arrivée + 24 h).
+  liberationPrevueLe DateTime?
+  fondsSecurisesAt   DateTime?
+  fondsLiberesAt     DateTime?
+  clotureeAt         DateTime?
+  annulationMotif    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  events        ReservationEscrowEvent[]
+  payments      Payment[]
+  ledgerEntries LedgerEntry[]
+
+  @@index([state])
+  @@index([state, liberationPrevueLe])
+  @@schema("public")
+}
+
+model ReservationEscrowEvent {
+  id                  String               @id @default(uuid()) @db.Uuid
+  reservationEscrowId String               @db.Uuid
+  reservationEscrow   ReservationEscrow    @relation(fields: [reservationEscrowId], references: [id], onDelete: Cascade)
+  fromState           ShortStayEscrowState
+  toState             ShortStayEscrowState
+  evenement           String
+  actorId             String?              @db.Uuid
+  actor               User?                @relation("ShortStayEscrowActor", fields: [actorId], references: [id])
+  payload             Json?
+  createdAt           DateTime             @default(now())
+
+  @@index([reservationEscrowId, createdAt])
   @@schema("public")
 }
 
@@ -1505,12 +1707,12 @@ model ServiceProvider {
 // estimation déterministe figée. Le devis ferme et la planification sont saisis
 // par l'équipe monbail.
 model ServiceRequest {
-  id           String               @id @default(uuid()) @db.Uuid
-  reference    String               @unique // "SRV-XXXXX"
-  requesterId  String               @db.Uuid
-  requester    User                 @relation(fields: [requesterId], references: [id], onDelete: Cascade)
-  type         ServiceType
-  status       ServiceRequestStatus @default(NOUVELLE)
+  id          String               @id @default(uuid()) @db.Uuid
+  reference   String               @unique // "SRV-XXXXX"
+  requesterId String               @db.Uuid
+  requester   User                 @relation(fields: [requesterId], references: [id], onDelete: Cascade)
+  type        ServiceType
+  status      ServiceRequestStatus @default(NOUVELLE)
 
   // Contexte du logement
   taille       LogementTaille

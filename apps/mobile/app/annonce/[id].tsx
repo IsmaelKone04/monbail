@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
-import { googleMapsSearchUrl, type Conversation, type EscrowDetail } from '@monbail/domain';
+import {
+  googleMapsSearchUrl,
+  nuitsEntre,
+  type Conversation,
+  type DevisSejourView,
+  type EscrowDetail,
+  type ReservationDetail,
+} from '@monbail/domain';
 import {
   Alert,
   Badge,
@@ -10,13 +17,21 @@ import {
   Card,
   Divider,
   ErrorNote,
+  Field,
+  Input,
   Loader,
   Screen,
   Subtitle,
   Title,
 } from '@/components/ui';
 import { useListing } from '@/hooks/queries';
-import { COMMUNE_LABEL, formatXOF, montantAnnonce, PROPERTY_TYPE_LABEL } from '@/lib/labels';
+import {
+  CANCELLATION_POLICY_LABEL,
+  COMMUNE_LABEL,
+  formatXOF,
+  montantAnnonce,
+  PROPERTY_TYPE_LABEL,
+} from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
 import { colors, font, radius, spacing } from '@/theme';
 
@@ -24,8 +39,11 @@ export default function AnnonceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data, isLoading, isError, error } = useListing(id ?? '');
   const { status, authFetch } = useSession();
-  const [action, setAction] = useState<'idle' | 'contact' | 'reserve'>('idle');
+  const [action, setAction] = useState<'idle' | 'contact' | 'reserve' | 'devis'>('idle');
   const [actionErreur, setActionErreur] = useState<string | null>(null);
+  const [arrivee, setArrivee] = useState('');
+  const [depart, setDepart] = useState('');
+  const [devis, setDevis] = useState<DevisSejourView | null>(null);
 
   if (isLoading) {
     return (
@@ -88,6 +106,54 @@ export default function AnnonceScreen() {
     }
   }
 
+  async function calculerSejour() {
+    if (!data) return;
+    setAction('devis');
+    setActionErreur(null);
+    setDevis(null);
+    try {
+      const d = await authFetch<DevisSejourView>('/reservations/devis', {
+        method: 'POST',
+        body: JSON.stringify({ listingId: data.id, dateArrivee: arrivee, dateDepart: depart }),
+      });
+      setDevis(d);
+      if (!d.disponible) setActionErreur('Ces dates ne sont pas disponibles.');
+    } catch (e) {
+      setActionErreur(e instanceof ApiError ? e.message : 'Calcul impossible.');
+    } finally {
+      setAction('idle');
+    }
+  }
+
+  async function demanderSejour() {
+    if (!data) return;
+    if (status !== 'authenticated') {
+      router.push('/connexion');
+      return;
+    }
+    setAction('reserve');
+    setActionErreur(null);
+    try {
+      const res = await authFetch<ReservationDetail>('/reservations', {
+        method: 'POST',
+        body: JSON.stringify({
+          listingId: data.id,
+          dateArrivee: arrivee,
+          dateDepart: depart,
+          nbVoyageurs: 1,
+        }),
+      });
+      router.push({ pathname: '/reservation/[id]', params: { id: res.id } });
+    } catch (e) {
+      setActionErreur(e instanceof ApiError ? e.message : 'Demande impossible.');
+    } finally {
+      setAction('idle');
+    }
+  }
+
+  const cd = data.courteDuree;
+  const nuits = arrivee && depart ? nuitsEntre(arrivee, depart) : 0;
+
   return (
     <Screen>
       {photos.length > 0 ? (
@@ -104,9 +170,15 @@ export default function AnnonceScreen() {
 
       <View style={styles.badges}>
         <Badge tone={data.transactionType === 'VENTE' ? 'brand' : 'neutral'}>
-          {data.transactionType === 'VENTE' ? 'Vente' : 'Location'}
+          {data.transactionType === 'VENTE'
+            ? 'Vente'
+            : data.transactionType === 'COURTE_DUREE'
+              ? 'Meublé courte durée'
+              : 'Location'}
         </Badge>
-        {data.meuble ? <Badge tone="neutral">Meublé</Badge> : null}
+        {data.meuble && data.transactionType !== 'COURTE_DUREE' ? (
+          <Badge tone="neutral">Meublé</Badge>
+        ) : null}
         {data.indivision ? <Badge tone="warning">Indivision déclarée</Badge> : null}
         {data.zoneNonDesservie ? <Badge tone="warning">Zone non desservie</Badge> : null}
       </View>
@@ -130,6 +202,31 @@ export default function AnnonceScreen() {
           <Body muted>
             À la réservation, l’avance et la caution sont déposées en séquestre monbail, pas versées
             directement au bailleur.
+          </Body>
+        </Card>
+      ) : null}
+
+      {cd ? (
+        <Card>
+          <Subtitle>Séjour & règlement</Subtitle>
+          <Row label="Tarif / nuitée" value={formatXOF(cd.tarifJournee)} />
+          <Row
+            label="Séjour"
+            value={`${cd.sejourMinNuits} – ${cd.sejourMaxNuits ?? '∞'} nuits`}
+          />
+          <Row label="Arrivée" value={`${cd.heureArriveeDebut} – ${cd.heureArriveeFin}`} />
+          <Row label="Départ avant" value={cd.heureDepart} />
+          <Row label="Capacité" value={`${cd.capaciteVoyageurs} voyageur(s)`} />
+          <Divider />
+          <Row label="Animaux" value={cd.animauxAutorises ? 'Autorisés' : 'Non'} />
+          <Row label="Fumeur" value={cd.fumeurAutorise ? 'Autorisé' : 'Non'} />
+          <Row label="Mineurs" value={cd.mineursAutorises ? 'Acceptés' : 'Non'} />
+          <Row label="Fêtes" value={cd.fetesAutorisees ? 'Autorisées' : 'Non'} />
+          <Row label="Annulation" value={CANCELLATION_POLICY_LABEL[cd.politiqueAnnulation]} />
+          {cd.reglesComplementaires ? <Body muted>{cd.reglesComplementaires}</Body> : null}
+          <Body muted>
+            Fonctionnement de type hôtel : aucune caution. Le paiement est conservé par monbail et
+            versé à l’hôte 24 h après votre arrivée.
           </Body>
         </Card>
       ) : null}
@@ -181,6 +278,46 @@ export default function AnnonceScreen() {
           disabled={action === 'contact'}
         />
       ) : null}
+
+      {cd ? (
+        <Card>
+          <Subtitle>Demander à réserver</Subtitle>
+          <Field label="Arrivée (AAAA-MM-JJ)">
+            <Input value={arrivee} onChangeText={setArrivee} placeholder="2026-11-01" autoCapitalize="none" />
+          </Field>
+          <Field label="Départ (AAAA-MM-JJ)">
+            <Input value={depart} onChangeText={setDepart} placeholder="2026-11-04" autoCapitalize="none" />
+          </Field>
+          <Button
+            title="Calculer le prix"
+            variant="secondary"
+            onPress={calculerSejour}
+            loading={action === 'devis'}
+            disabled={nuits < 1}
+          />
+          {devis ? (
+            <>
+              <Divider />
+              <Row
+                label={`${formatXOF(devis.tarifJournee)} × ${devis.nbNuits} nuit(s)`}
+                value={formatXOF(devis.sousTotal)}
+              />
+              {devis.remiseSejourProlonge > 0 ? (
+                <Row label="Remise séjour prolongé" value={`− ${formatXOF(devis.remiseSejourProlonge)}`} />
+              ) : null}
+              <Row label="Frais de service" value={formatXOF(devis.fraisService)} />
+              <Row label="Total à payer" value={formatXOF(devis.totalADeposer)} />
+              <Button
+                title="Demander à réserver"
+                onPress={demanderSejour}
+                loading={action === 'reserve'}
+                disabled={!devis.disponible}
+              />
+            </>
+          ) : null}
+        </Card>
+      ) : null}
+
       <Button
         title="Contacter le bailleur"
         variant="secondary"

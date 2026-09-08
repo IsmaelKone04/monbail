@@ -7,8 +7,11 @@ import type {
   ConversationDetail,
   EscrowDetail,
   Listing,
+  ListingAvailability,
   ListingPage,
   NotificationFeed,
+  ReservationDetail,
+  ReservationSummary,
   SearchListingsInput,
 } from '@monbail/domain';
 import { apiGet } from '@/lib/api';
@@ -67,6 +70,34 @@ export function useEscrow(id: string): UseQueryResult<EscrowDetail> {
   return useQuery({
     queryKey: ['escrow', 'detail', id],
     queryFn: () => authFetch<EscrowDetail>(`/escrow/${id}`),
+    enabled: status === 'authenticated' && Boolean(id),
+    refetchInterval: 5_000,
+  });
+}
+
+export function useListingAvailability(id: string): UseQueryResult<ListingAvailability> {
+  return useQuery({
+    queryKey: ['reservations', 'availability', id],
+    queryFn: () => apiGet<ListingAvailability>(`/reservations/annonces/${id}/disponibilite`),
+    enabled: Boolean(id),
+  });
+}
+
+export function useMyReservations(): UseQueryResult<ReservationSummary[]> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['reservations', 'mine'],
+    queryFn: () => authFetch<ReservationSummary[]>('/reservations'),
+    enabled: status === 'authenticated',
+    refetchInterval: 10_000,
+  });
+}
+
+export function useReservation(id: string): UseQueryResult<ReservationDetail> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['reservations', 'detail', id],
+    queryFn: () => authFetch<ReservationDetail>(`/reservations/${id}`),
     enabled: status === 'authenticated' && Boolean(id),
     refetchInterval: 5_000,
   });
