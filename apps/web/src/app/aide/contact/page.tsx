@@ -4,7 +4,17 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { SupportTicketCategory, type SupportTicketView } from '@monbail/domain';
-import { Alert, Button, Card, Field, Input, Select } from '@/components/ui';
+import {
+  Alert,
+  Button,
+  Card,
+  CardTitle,
+  Field,
+  Input,
+  Select,
+  Spinner,
+  Textarea,
+} from '@/components/ui';
 import { useSupportContact } from '@/lib/queries';
 import { ApiError, useSession } from '@/lib/session';
 import { SUPPORT_CATEGORY_LABEL } from '@/lib/labels';
@@ -51,33 +61,33 @@ function ContactInner() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-5 py-8">
-      <Link href="/aide" className="text-sm text-brand hover:underline">
+    <main className="mx-auto w-full max-w-2xl space-y-5 px-5 py-10 sm:py-14">
+      <Link href="/aide" className="text-sm font-medium text-brand hover:underline">
         ← Centre d’aide
       </Link>
-      <h1 className="text-2xl font-bold">Contacter le support</h1>
+      <h1 className="text-2xl font-medium tracking-tight text-ink">Contacter le support</h1>
 
       {contact && (
-        <Card className="space-y-2">
-          <p className="text-sm font-semibold text-slate-700">Réponse rapide</p>
-          <div className="flex flex-wrap gap-3 text-sm">
+        <Card className="space-y-3">
+          <CardTitle>Réponse rapide</CardTitle>
+          <div className="flex flex-wrap gap-2 text-sm">
             <a
               href={waLink(contact.whatsapp)}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-lg bg-emerald-600 px-3 py-2 font-semibold text-white hover:bg-emerald-700"
+              className="rounded-full bg-brand px-4 py-2 font-medium text-white shadow-sm transition-[transform,box-shadow] duration-fast ease-out hover:-translate-y-px hover:shadow-md hover:bg-brand-dark"
             >
               WhatsApp {contact.whatsapp}
             </a>
             <a
               href={`tel:${contact.telephone}`}
-              className="rounded-lg border border-slate-300 px-3 py-2 font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-full bg-surface px-4 py-2 font-medium text-ink shadow-xs ring-1 ring-inset ring-ink/[0.09] transition-[transform,box-shadow] duration-fast ease-out hover:-translate-y-px hover:shadow-sm"
             >
               Appeler {contact.telephone}
             </a>
             <a
               href={`mailto:${contact.email}`}
-              className="rounded-lg border border-slate-300 px-3 py-2 font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-full bg-surface px-4 py-2 font-medium text-ink shadow-xs ring-1 ring-inset ring-ink/[0.09] transition-[transform,box-shadow] duration-fast ease-out hover:-translate-y-px hover:shadow-sm"
             >
               {contact.email}
             </a>
@@ -87,15 +97,15 @@ function ContactInner() {
 
       {status !== 'authenticated' ? (
         <Alert tone="info">
-          <Link href="/connexion" className="font-semibold text-brand hover:underline">
+          <Link href="/connexion" className="font-medium text-brand hover:underline">
             Connectez-vous
           </Link>{' '}
           pour ouvrir un ticket et suivre son avancement, ou utilisez WhatsApp ci-dessus.
         </Alert>
       ) : (
         <Card>
-          <h2 className="mb-3 font-semibold text-slate-800">Ouvrir un ticket</h2>
-          <form onSubmit={submit} className="space-y-3">
+          <CardTitle>Ouvrir un ticket</CardTitle>
+          <form onSubmit={submit} className="mt-4 space-y-3">
             <Field label="Sujet">
               <Input
                 value={sujet}
@@ -115,18 +125,17 @@ function ContactInner() {
               </Select>
             </Field>
             <Field label="Votre message">
-              <textarea
+              <Textarea
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 rows={6}
                 minLength={10}
                 maxLength={5000}
                 required
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
               />
             </Field>
             {error && <Alert tone="error">{error}</Alert>}
-            <Button type="submit" loading={busy}>
+            <Button type="submit" variant="brand" loading={busy}>
               Envoyer
             </Button>
           </form>
@@ -138,7 +147,13 @@ function ContactInner() {
 
 export default function ContactPage() {
   return (
-    <Suspense fallback={<main className="mx-auto max-w-2xl px-5 py-8 text-sm text-slate-400">Chargement…</main>}>
+    <Suspense
+      fallback={
+        <div className="grid place-items-center py-32">
+          <Spinner />
+        </div>
+      }
+    >
       <ContactInner />
     </Suspense>
   );

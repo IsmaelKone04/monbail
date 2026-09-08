@@ -6,7 +6,7 @@ import { googleMapsSearchUrl, type GeoPoint } from '@monbail/domain';
 const CarteApercuInner = dynamic(() => import('./carte-apercu-inner'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-56 w-full items-center justify-center rounded-lg bg-slate-100 text-sm text-slate-400">
+    <div className="flex h-56 w-full items-center justify-center rounded-sm bg-sunken text-sm text-faint">
       Chargement de la carte…
     </div>
   ),

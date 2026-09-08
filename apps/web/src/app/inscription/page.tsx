@@ -50,16 +50,17 @@ export default function InscriptionPage() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-5 py-12">
-      <h1 className="text-2xl font-bold">Créer un compte</h1>
-      <p className="mt-1 text-sm text-slate-600">
+    <main className="mx-auto w-full max-w-md px-5 py-16 sm:py-20">
+      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint">Rejoindre monbail</p>
+      <h1 className="mt-1.5 text-2xl font-medium tracking-tight text-ink">Créer un compte</h1>
+      <p className="mt-2 text-sm text-muted">
         Déjà inscrit ?{' '}
         <Link href="/connexion" className="font-medium text-brand hover:underline">
           Se connecter
         </Link>
       </p>
 
-      <Card className="mt-6">
+      <Card className="mt-8">
         <form onSubmit={onSubmit} className="space-y-4">
           {error && <Alert tone="error">{error}</Alert>}
 
@@ -70,10 +71,10 @@ export default function InscriptionPage() {
                 type="button"
                 onClick={() => setRole(r)}
                 className={cn(
-                  'rounded-lg border px-3 py-2 text-sm font-medium transition',
+                  'rounded-sm px-3 py-2.5 text-sm font-medium ring-1 ring-inset transition-[background-color,box-shadow,color] duration-fast ease-out',
                   role === r
-                    ? 'border-brand bg-brand-light text-brand-dark'
-                    : 'border-slate-300 text-slate-600 hover:border-brand',
+                    ? 'bg-brand-light text-brand-dark ring-brand/25'
+                    : 'bg-surface text-muted ring-ink/[0.09] hover:text-ink hover:ring-ink/[0.16]',
                 )}
               >
                 {r === 'LOCATAIRE' ? 'Je cherche à louer' : 'Je mets en location'}
@@ -115,10 +116,10 @@ export default function InscriptionPage() {
             />
           </Field>
 
-          <label className="flex items-start gap-2 text-sm text-slate-600">
+          <label className="flex items-start gap-2.5 text-sm text-muted">
             <input
               type="checkbox"
-              className="mt-0.5"
+              className="mt-0.5 h-4 w-4 rounded-[5px] border-ink/20 text-brand focus:ring-brand/30"
               checked={acceptCGU}
               onChange={(e) => setAcceptCGU(e.target.checked)}
             />
@@ -128,7 +129,7 @@ export default function InscriptionPage() {
             </span>
           </label>
 
-          <Button type="submit" loading={loading} className="w-full">
+          <Button type="submit" variant="brand" loading={loading} className="w-full">
             Créer mon compte
           </Button>
         </form>

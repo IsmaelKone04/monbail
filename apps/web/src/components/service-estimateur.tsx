@@ -66,12 +66,12 @@ function Check({
   children: React.ReactNode;
 }) {
   return (
-    <label className="flex items-center gap-2 text-sm text-slate-700">
+    <label className="flex items-center gap-2.5 text-sm text-muted">
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 rounded border-slate-300 text-brand focus:ring-brand/30"
+        className="h-4 w-4 rounded-[5px] border-ink/20 text-brand focus:ring-brand/30"
       />
       {children}
     </label>
@@ -165,25 +165,27 @@ export function ServiceCritereFields({
 export function EstimationApercu({ estimation }: { estimation: EstimationService | null }) {
   if (!estimation) {
     return (
-      <div className="rounded-lg border border-dashed border-slate-300 px-4 py-6 text-center text-sm text-slate-400">
+      <div className="rounded-sm border border-dashed border-ink/15 px-4 py-6 text-center text-sm text-faint">
         Renseignez la surface et le nombre de pièces pour voir une estimation.
       </div>
     );
   }
   return (
-    <div className="rounded-lg border border-brand/30 bg-brand-light/40 p-4">
-      <p className="text-sm text-slate-600">Estimation indicative</p>
-      <p className="text-2xl font-bold text-brand-dark">{formatXOF(estimation.montantEstime)}</p>
-      <p className="mt-1 text-xs text-slate-500">
+    <div className="rounded-lg bg-brand-light p-4 ring-1 ring-inset ring-brand/15">
+      <p className="text-[13px] text-brand-dark/80">Estimation indicative</p>
+      <p className="tabular text-2xl font-semibold tracking-tight text-brand-dark">
+        {formatXOF(estimation.montantEstime)}
+      </p>
+      <p className="mt-1 text-xs text-brand-dark/70">
         Fourchette {formatXOF(estimation.fourchetteBasse)} – {formatXOF(estimation.fourchetteHaute)}{' '}
         (± {Math.round(SERVICE_FOURCHETTE_RATIO * 100)} %)
       </p>
-      <ul className="mt-3 space-y-1 text-xs text-slate-600">
+      <ul className="mt-3 space-y-1 text-xs text-brand-dark/80">
         {estimation.hypotheses.map((h) => (
           <li key={h}>• {h}</li>
         ))}
       </ul>
-      <p className="mt-3 text-xs text-slate-500">
+      <p className="mt-3 text-xs text-brand-dark/70">
         Le montant définitif est confirmé par le prestataire après un échange avec l’équipe
         monbail. Aucun paiement n’est demandé à ce stade.
       </p>

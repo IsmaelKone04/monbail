@@ -3,7 +3,8 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { InAppNotification } from '@monbail/domain';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Button } from '@/components/ui';
+import { Alert, Button, Container, PageHeader } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import { useNotifications } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { formatDate, notificationTexte } from '@/lib/labels';
@@ -12,15 +13,16 @@ function Item({ n, onRead }: { n: InAppNotification; onRead: (id: string) => voi
   const { titre, texte } = notificationTexte(n.template, n.payload);
   return (
     <li
-      className={`rounded-lg border p-4 ${
-        n.lu ? 'border-slate-200 bg-white' : 'border-brand/30 bg-brand-light/40'
-      }`}
+      className={cn(
+        'rounded-lg p-4 ring-1 ring-inset transition-colors',
+        n.lu ? 'bg-surface ring-ink/[0.06]' : 'bg-brand-light ring-brand/15',
+      )}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold text-slate-800">{titre}</p>
-          {texte && <p className="mt-0.5 text-sm text-slate-600">{texte}</p>}
-          <p className="mt-1 text-xs text-slate-400">{formatDate(n.creeLe)}</p>
+          <p className="font-medium tracking-tight text-ink">{titre}</p>
+          {texte && <p className="mt-0.5 text-sm text-muted">{texte}</p>}
+          <p className="mt-1 text-xs text-faint">{formatDate(n.creeLe)}</p>
         </div>
         {!n.lu && (
           <button
@@ -56,28 +58,35 @@ function Inner() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl px-5 py-10">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Notifications</h1>
-        {data && data.nonLues > 0 && (
-          <Button variant="ghost" type="button" onClick={markAll}>
-            Tout marquer lu ({data.nonLues})
-          </Button>
-        )}
-      </div>
+    <main className="py-10 sm:py-14">
+      <Container size="narrow">
+        <PageHeader
+          eyebrow="Votre compte"
+          title="Notifications"
+          actions={
+            data && data.nonLues > 0 ? (
+              <Button variant="ghost" size="sm" type="button" onClick={markAll}>
+                Tout marquer lu ({data.nonLues})
+              </Button>
+            ) : undefined
+          }
+        />
 
-      {isLoading && <p className="mt-6 text-sm text-slate-500">Chargement…</p>}
-      {error && <Alert tone="error">Impossible de charger vos notifications.</Alert>}
-      {data && data.items.length === 0 && (
-        <Alert tone="info">Aucune notification pour l’instant.</Alert>
-      )}
-      {data && data.items.length > 0 && (
-        <ul className="mt-6 space-y-3">
-          {data.items.map((n) => (
-            <Item key={n.id} n={n} onRead={markOne} />
-          ))}
-        </ul>
-      )}
+        <div className="mt-8">
+          {isLoading && <p className="text-sm text-faint">Chargement…</p>}
+          {error && <Alert tone="error">Impossible de charger vos notifications.</Alert>}
+          {data && data.items.length === 0 && (
+            <Alert tone="info">Aucune notification pour l’instant.</Alert>
+          )}
+          {data && data.items.length > 0 && (
+            <ul className="space-y-3">
+              {data.items.map((n) => (
+                <Item key={n.id} n={n} onRead={markOne} />
+              ))}
+            </ul>
+          )}
+        </div>
+      </Container>
     </main>
   );
 }

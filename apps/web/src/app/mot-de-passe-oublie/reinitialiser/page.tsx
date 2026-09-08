@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Suspense, useState } from 'react';
 import { resetPasswordSchema } from '@monbail/domain';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button, Card, Field, Input, Spinner } from '@/components/ui';
 import { API_URL, ApiError, readApiError } from '@/lib/api';
 
 function Formulaire() {
@@ -50,17 +50,18 @@ function Formulaire() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-5 py-12">
-      <h1 className="text-2xl font-bold">Nouveau mot de passe</h1>
-      <Card className="mt-6">
+    <main className="mx-auto w-full max-w-md px-5 py-16 sm:py-24">
+      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint">Récupération</p>
+      <h1 className="mt-1.5 text-2xl font-medium tracking-tight text-ink">Nouveau mot de passe</h1>
+      <Card className="mt-8">
         {fait ? (
           <div className="space-y-4">
             <Alert tone="success">
               Votre mot de passe a été réinitialisé et toutes vos sessions ont été déconnectées.
             </Alert>
-            <Link href="/connexion">
-              <Button className="w-full">Se connecter</Button>
-            </Link>
+            <Button asChild variant="brand" className="w-full">
+              <Link href="/connexion">Se connecter</Link>
+            </Button>
           </div>
         ) : (
           <form onSubmit={onSubmit} className="space-y-4">
@@ -92,7 +93,13 @@ function Formulaire() {
                 onChange={(ev) => setConfirmation(ev.target.value)}
               />
             </Field>
-            <Button type="submit" loading={loading} className="w-full" disabled={!resetToken}>
+            <Button
+              type="submit"
+              variant="brand"
+              loading={loading}
+              className="w-full"
+              disabled={!resetToken}
+            >
               Réinitialiser mon mot de passe
             </Button>
           </form>
@@ -104,7 +111,13 @@ function Formulaire() {
 
 export default function ReinitialiserMotDePassePage() {
   return (
-    <Suspense fallback={<div className="px-5 py-12 text-sm text-slate-500">Chargement…</div>}>
+    <Suspense
+      fallback={
+        <div className="grid place-items-center py-32">
+          <Spinner />
+        </div>
+      }
+    >
       <Formulaire />
     </Suspense>
   );

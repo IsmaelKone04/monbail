@@ -9,6 +9,7 @@ import {
   type PasswordResetChannel,
 } from '@monbail/domain';
 import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import { API_URL, ApiError, readApiError } from '@/lib/api';
 
 type Etape = 'demande' | 'otp' | 'email' | 'motDePasse' | 'termine';
@@ -98,17 +99,23 @@ export default function MotDePasseOubliePage() {
     }
   }
 
+  const canaux: Array<{ value: PasswordResetChannel; titre: string; detail: string }> = [
+    { value: 'SMS', titre: 'Par SMS', detail: 'Code à 6 chiffres' },
+    { value: 'EMAIL', titre: 'Par e-mail', detail: 'Lien de réinitialisation' },
+  ];
+
   return (
-    <main className="mx-auto max-w-md px-5 py-12">
-      <h1 className="text-2xl font-bold">Mot de passe oublié</h1>
-      <p className="mt-1 text-sm text-slate-600">
+    <main className="mx-auto w-full max-w-md px-5 py-16 sm:py-24">
+      <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint">Récupération</p>
+      <h1 className="mt-1.5 text-2xl font-medium tracking-tight text-ink">Mot de passe oublié</h1>
+      <p className="mt-2 text-sm text-muted">
         Retour à la{' '}
         <Link href="/connexion" className="font-medium text-brand hover:underline">
           connexion
         </Link>
       </p>
 
-      <Card className="mt-6">
+      <Card className="mt-8">
         {etape === 'demande' && (
           <form onSubmit={demander} className="space-y-4">
             {erreur && <Alert tone="error">{erreur}</Alert>}
@@ -123,29 +130,36 @@ export default function MotDePasseOubliePage() {
               />
             </Field>
             <fieldset className="space-y-2">
-              <legend className="text-sm font-medium text-slate-700">
+              <legend className="mb-1 text-[13px] font-medium text-ink">
                 Comment recevoir les instructions ?
               </legend>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="canal"
-                  checked={canal === 'SMS'}
-                  onChange={() => setCanal('SMS')}
-                />
-                Par SMS (code à 6 chiffres)
-              </label>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="canal"
-                  checked={canal === 'EMAIL'}
-                  onChange={() => setCanal('EMAIL')}
-                />
-                Par e-mail (lien de réinitialisation)
-              </label>
+              <div className="grid grid-cols-2 gap-2">
+                {canaux.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    onClick={() => setCanal(c.value)}
+                    className={cn(
+                      'rounded-sm px-3 py-2.5 text-left ring-1 ring-inset transition-[background-color,box-shadow] duration-fast ease-out',
+                      canal === c.value
+                        ? 'bg-brand-light ring-brand/25'
+                        : 'bg-surface ring-ink/[0.09] hover:ring-ink/[0.16]',
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        'block text-sm font-medium',
+                        canal === c.value ? 'text-brand-dark' : 'text-ink',
+                      )}
+                    >
+                      {c.titre}
+                    </span>
+                    <span className="block text-xs text-muted">{c.detail}</span>
+                  </button>
+                ))}
+              </div>
             </fieldset>
-            <Button type="submit" loading={loading} className="w-full">
+            <Button type="submit" variant="brand" loading={loading} className="w-full">
               Envoyer les instructions
             </Button>
           </form>
@@ -163,16 +177,17 @@ export default function MotDePasseOubliePage() {
                 autoComplete="one-time-code"
                 maxLength={6}
                 placeholder="123456"
+                className="tabular tracking-[0.3em]"
                 value={code}
                 onChange={(ev) => setCode(ev.target.value)}
               />
             </Field>
-            <Button type="submit" loading={loading} className="w-full">
+            <Button type="submit" variant="brand" loading={loading} className="w-full">
               Valider le code
             </Button>
             <button
               type="button"
-              className="w-full text-xs text-slate-500 hover:underline"
+              className="w-full text-xs text-muted hover:text-ink hover:underline"
               onClick={() => {
                 setCode('');
                 setErreur(null);
@@ -194,7 +209,10 @@ export default function MotDePasseOubliePage() {
         {etape === 'motDePasse' && (
           <form onSubmit={definirMotDePasse} className="space-y-4">
             {erreur && <Alert tone="error">{erreur}</Alert>}
-            <Field label="Nouveau mot de passe" hint="8 caractères minimum, avec une lettre et un chiffre">
+            <Field
+              label="Nouveau mot de passe"
+              hint="8 caractères minimum, avec une lettre et un chiffre"
+            >
               <Input
                 type="password"
                 autoComplete="new-password"
@@ -210,7 +228,7 @@ export default function MotDePasseOubliePage() {
                 onChange={(ev) => setConfirmation(ev.target.value)}
               />
             </Field>
-            <Button type="submit" loading={loading} className="w-full">
+            <Button type="submit" variant="brand" loading={loading} className="w-full">
               Réinitialiser mon mot de passe
             </Button>
           </form>
@@ -221,9 +239,9 @@ export default function MotDePasseOubliePage() {
             <Alert tone="success">
               Votre mot de passe a été réinitialisé et toutes vos sessions ont été déconnectées.
             </Alert>
-            <Link href="/connexion">
-              <Button className="w-full">Se connecter</Button>
-            </Link>
+            <Button asChild variant="brand" className="w-full">
+              <Link href="/connexion">Se connecter</Link>
+            </Button>
           </div>
         )}
       </Card>

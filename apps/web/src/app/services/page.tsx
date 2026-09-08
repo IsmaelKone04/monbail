@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import type { ServiceType } from '@monbail/domain';
-import { Badge, Button, Card } from '@/components/ui';
+import { Badge, Button, Card, CardTitle, Container, PageHeader } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import {
   EstimationApercu,
   ServiceCritereFields,
@@ -31,6 +32,32 @@ function critereQueryString(form: ServiceForm): string {
   return q.toString();
 }
 
+function TypeToggle({
+  value,
+  onChange,
+}: {
+  value: ServiceType;
+  onChange: (t: ServiceType) => void;
+}) {
+  return (
+    <div className="inline-flex rounded-full bg-sunken p-1 text-sm">
+      {(['DEMENAGEMENT', 'MENAGE'] as ServiceType[]).map((t) => (
+        <button
+          key={t}
+          type="button"
+          onClick={() => onChange(t)}
+          className={cn(
+            'rounded-full px-4 py-1.5 font-medium transition-[background-color,color,box-shadow] duration-fast ease-out',
+            value === t ? 'bg-surface text-ink shadow-xs' : 'text-muted hover:text-ink',
+          )}
+        >
+          {SERVICE_TYPE_LABEL[t]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function ServicesPage() {
   const { data: offres } = useServiceOffres();
   const [form, setForm] = useState<ServiceForm>(() => emptyServiceForm('DEMENAGEMENT'));
@@ -41,92 +68,76 @@ export default function ServicesPage() {
   const { data: prestataires } = useServiceProviders(form.type);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-8 px-5 py-8">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-bold">Déménagement & ménage</h1>
-        <p className="max-w-2xl text-sm text-slate-600">
-          Vous venez de sécuriser un logement sur monbail ? Confiez le déménagement de vos biens
-          et la remise en état de votre nouvelle demeure à des prestataires référencés. Estimation
-          transparente, pas d’intermédiaire opaque.
-        </p>
-      </header>
+    <main className="py-10 sm:py-14">
+      <Container className="space-y-10">
+        <PageHeader
+          eyebrow="Après votre séquestre"
+          title="Déménagement & ménage"
+          description="Vous venez de sécuriser un logement sur monbail ? Confiez le déménagement de vos biens et la remise en état de votre nouvelle demeure à des prestataires référencés. Estimation transparente, pas d’intermédiaire opaque."
+        />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {(offres ?? []).map((o) => (
-          <Card key={o.type} className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h2 className="font-semibold">{o.titre}</h2>
-              <Badge tone="brand">dès {formatXOF(o.aPartirDe)}</Badge>
-            </div>
-            <p className="text-sm text-slate-600">{o.description}</p>
-            <ul className="space-y-1 text-xs text-slate-500">
-              {o.inclus.map((i) => (
-                <li key={i}>• {i}</li>
-              ))}
-            </ul>
-          </Card>
-        ))}
-      </div>
-
-      <Card className="space-y-4">
-        <h2 className="font-semibold">Estimer ma prestation</h2>
-        <div className="flex gap-2">
-          {(['DEMENAGEMENT', 'MENAGE'] as ServiceType[]).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => setForm(emptyServiceForm(t))}
-              className={
-                form.type === t
-                  ? 'rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white'
-                  : 'rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-50'
-              }
-            >
-              {SERVICE_TYPE_LABEL[t]}
-            </button>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(offres ?? []).map((o) => (
+            <Card key={o.type} className="space-y-2">
+              <div className="flex items-center justify-between gap-3">
+                <CardTitle>{o.titre}</CardTitle>
+                <Badge tone="brand">dès {formatXOF(o.aPartirDe)}</Badge>
+              </div>
+              <p className="text-sm leading-relaxed text-muted">{o.description}</p>
+              <ul className="space-y-1 text-xs text-faint">
+                {o.inclus.map((i) => (
+                  <li key={i}>• {i}</li>
+                ))}
+              </ul>
+            </Card>
           ))}
         </div>
 
-        <div className="grid gap-5 md:grid-cols-2">
-          <ServiceCritereFields form={form} set={set} />
-          <div className="space-y-3">
-            <EstimationApercu estimation={estimation} />
-            <Link href={`/services/demande?${critereQueryString(form)}`}>
-              <Button className="w-full">Déposer une demande</Button>
-            </Link>
-          </div>
-        </div>
-      </Card>
+        <Card className="space-y-5">
+          <CardTitle>Estimer ma prestation</CardTitle>
+          <TypeToggle value={form.type} onChange={(t) => setForm(emptyServiceForm(t))} />
 
-      <section className="space-y-3">
-        <h2 className="font-semibold">
-          Prestataires référencés — {SERVICE_TYPE_LABEL[form.type].toLowerCase()}
-        </h2>
-        {(prestataires ?? []).length === 0 ? (
-          <p className="text-sm text-slate-500">
-            Aucun prestataire publié pour l’instant. Déposez tout de même votre demande : l’équipe
-            monbail vous rappelle pour la qualifier.
-          </p>
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {(prestataires ?? []).map((p) => (
-              <Card key={p.id} className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="font-medium">{p.nom}</p>
-                  <p className="text-xs text-slate-500">
-                    {p.communes.map((c) => COMMUNE_LABEL[c]).join(', ')}
-                  </p>
-                </div>
-                {p.noteMoyenne != null && (
-                  <Badge tone="success">
-                    {p.noteMoyenne.toFixed(1)} ★ ({p.nbAvis})
-                  </Badge>
-                )}
-              </Card>
-            ))}
+          <div className="grid gap-6 md:grid-cols-2">
+            <ServiceCritereFields form={form} set={set} />
+            <div className="space-y-3">
+              <EstimationApercu estimation={estimation} />
+              <Button asChild variant="brand" className="w-full">
+                <Link href={`/services/demande?${critereQueryString(form)}`}>Déposer une demande</Link>
+              </Button>
+            </div>
           </div>
-        )}
-      </section>
+        </Card>
+
+        <section className="space-y-3">
+          <h2 className="text-sm font-semibold tracking-tight text-ink">
+            Prestataires référencés — {SERVICE_TYPE_LABEL[form.type].toLowerCase()}
+          </h2>
+          {(prestataires ?? []).length === 0 ? (
+            <p className="text-sm text-muted">
+              Aucun prestataire publié pour l’instant. Déposez tout de même votre demande : l’équipe
+              monbail vous rappelle pour la qualifier.
+            </p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(prestataires ?? []).map((p) => (
+                <Card key={p.id} className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-ink">{p.nom}</p>
+                    <p className="text-xs text-faint">
+                      {p.communes.map((c) => COMMUNE_LABEL[c]).join(', ')}
+                    </p>
+                  </div>
+                  {p.noteMoyenne != null && (
+                    <Badge tone="success">
+                      {p.noteMoyenne.toFixed(1)} ★ ({p.nbAvis})
+                    </Badge>
+                  )}
+                </Card>
+              ))}
+            </div>
+          )}
+        </section>
+      </Container>
     </main>
   );
 }

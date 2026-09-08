@@ -13,54 +13,54 @@ export function ListingCard({ listing }: { listing: ListingSummary }) {
   return (
     <Link
       href={`/annonces/${listing.id}`}
-      className="group block overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md"
+      className="group block overflow-hidden rounded-lg bg-surface shadow-sm ring-1 ring-inset ring-ink/[0.06] transition-[transform,box-shadow] duration-fast ease-out hover:-translate-y-0.5 hover:shadow-md"
     >
-      <div className="relative aspect-[4/3] bg-slate-100">
+      <div className="relative aspect-[4/3] overflow-hidden bg-sunken">
         {listing.photoUrl ? (
           <Image
             src={listing.photoUrl}
             alt={listing.titre}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 320px"
-            className="object-cover"
+            className="object-cover transition-transform duration-slow ease-out group-hover:scale-[1.03]"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-slate-400">
+          <div className="flex h-full items-center justify-center text-xs text-faint">
             Photos en cours de préparation
           </div>
         )}
         <span
-          className={`absolute right-2 top-2 rounded px-1.5 py-0.5 text-[11px] font-semibold text-white ${
-            listing.transactionType === 'VENTE' ? 'bg-brand-dark/90' : 'bg-slate-700/85'
+          className={`absolute right-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-medium tracking-tight text-white backdrop-blur-sm ${
+            listing.transactionType === 'VENTE' ? 'bg-ink/75' : 'bg-ink/60'
           }`}
         >
           {listing.transactionType === 'VENTE' ? 'À vendre' : 'À louer'}
         </span>
         {listing.zoneNonDesservie && (
-          <span className="absolute left-2 top-2 rounded bg-amber-500/90 px-1.5 py-0.5 text-[11px] font-medium text-white">
+          <span className="absolute left-2 top-2 rounded-full bg-premium/90 px-2 py-0.5 text-[11px] font-medium text-white">
             Zone non desservie
           </span>
         )}
         {listing.enAvant && (
-          <span className="absolute bottom-2 left-2 rounded bg-brand px-1.5 py-0.5 text-[11px] font-semibold text-white">
+          <span className="absolute bottom-2 left-2 rounded-full bg-premium px-2 py-0.5 text-[11px] font-medium text-white">
             ★ En avant
           </span>
         )}
       </div>
-      <div className="space-y-1 p-3">
-        <p className="line-clamp-1 font-semibold text-slate-800 group-hover:text-brand">
-          {listing.titre}
-        </p>
-        <p className="text-xs text-slate-500">
+      <div className="space-y-1 p-4">
+        <p className="line-clamp-1 text-sm font-medium tracking-tight text-ink">{listing.titre}</p>
+        <p className="text-xs text-muted">
           {PROPERTY_TYPE_LABEL[listing.type]} · {COMMUNE_LABEL[listing.commune]} — {listing.quartier}
         </p>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-faint">
           {listing.surfaceM2} m²
           {listing.nombrePieces ? ` · ${listing.nombrePieces} pièce(s)` : ''}
           {listing.meuble ? ' · meublé' : ''}
         </p>
-        <div className="flex items-center justify-between pt-1">
-          <span className="font-bold text-brand-dark">{montantAnnonce(listing)}</span>
+        <div className="flex items-center justify-between pt-1.5">
+          <span className="tabular text-[15px] font-semibold tracking-tight text-ink-strong">
+            {montantAnnonce(listing)}
+          </span>
           <Badge tone={listing.verificationLevel === 'NON_VERIFIE' ? 'neutral' : 'success'}>
             {VERIF_LABEL[listing.verificationLevel]}
           </Badge>

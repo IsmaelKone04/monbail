@@ -30,7 +30,12 @@ STALE=(m2 m3 m4a)
 RESEED=${E2E_RESEED:-1}
 reseed() {
   [ "$RESEED" = "1" ] || return 0
-  pnpm --filter @monbail/api db:seed >/dev/null 2>&1
+  # Ensemencement dans le conteneur `api` : il a toujours le bon DATABASE_URL
+  # et l'accès réseau à postgres, quel que soit l'environnement de l'hôte.
+  # Repli sur le script pnpm de l'hôte si le conteneur n'est pas disponible.
+  if ! docker compose exec -T api node_modules/.bin/tsx prisma/seed.ts >/dev/null 2>&1; then
+    pnpm --filter @monbail/api db:seed >/dev/null 2>&1 || true
+  fi
   # Purge les verrous de débit / bruteforce laissés par un script précédent.
   docker compose exec -T redis redis-cli flushall >/dev/null 2>&1 || true
 }

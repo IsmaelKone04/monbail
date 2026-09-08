@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { HelpArticleCategory } from '@monbail/domain';
-import { Alert, Card } from '@/components/ui';
+import { Alert, Button, Card, Container, PageHeader } from '@/components/ui';
 import { useHelpArticles } from '@/lib/queries';
 import { HELP_CATEGORY_LABEL } from '@/lib/labels';
 
@@ -26,46 +26,44 @@ export default function AidePage() {
   }
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
-      <div>
-        <h1 className="text-2xl font-bold">Centre d’aide</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Comment fonctionne le séquestre, comment repérer une arnaque, vérifier une annonce…
-        </p>
-      </div>
+    <main className="py-10 sm:py-14">
+      <Container size="narrow" className="space-y-6">
+        <PageHeader
+          eyebrow="Centre d’aide"
+          title="Centre d’aide"
+          description="Comment fonctionne le séquestre, comment repérer une arnaque, vérifier une annonce…"
+        />
 
-      <Card className="flex flex-wrap items-center justify-between gap-3 bg-brand-light">
-        <p className="text-sm text-brand-dark">
-          Vous n’avez pas trouvé votre réponse ? Notre équipe répond vite.
-        </p>
-        <Link
-          href="/aide/contact"
-          className="rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
-        >
-          Contacter le support
-        </Link>
-      </Card>
+        <Card className="flex flex-wrap items-center justify-between gap-3 bg-brand-light ring-brand/15">
+          <p className="text-sm text-brand-dark">
+            Vous n’avez pas trouvé votre réponse ? Notre équipe répond vite.
+          </p>
+          <Button asChild variant="brand" size="sm">
+            <Link href="/aide/contact">Contacter le support</Link>
+          </Button>
+        </Card>
 
-      {error && <Alert tone="error">Impossible de charger le centre d’aide.</Alert>}
-      {isLoading && <p className="text-sm text-slate-400">Chargement…</p>}
+        {error && <Alert tone="error">Impossible de charger le centre d’aide.</Alert>}
+        {isLoading && <p className="text-sm text-faint">Chargement…</p>}
 
-      {ORDRE.filter((c) => parCategorie.has(c)).map((cat) => (
-        <section key={cat} className="space-y-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-            {HELP_CATEGORY_LABEL[cat]}
-          </h2>
-          <div className="space-y-2">
-            {parCategorie.get(cat)!.map((a) => (
-              <Link key={a.slug} href={`/aide/${a.slug}`}>
-                <Card className="transition hover:border-brand">
-                  <p className="font-semibold">{a.titre}</p>
-                  <p className="mt-1 text-sm text-slate-500">{a.resume}</p>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        </section>
-      ))}
+        {ORDRE.filter((c) => parCategorie.has(c)).map((cat) => (
+          <section key={cat} className="space-y-2.5">
+            <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint">
+              {HELP_CATEGORY_LABEL[cat]}
+            </h2>
+            <div className="space-y-2">
+              {parCategorie.get(cat)!.map((a) => (
+                <Link key={a.slug} href={`/aide/${a.slug}`} className="block">
+                  <Card interactive>
+                    <p className="font-medium tracking-tight text-ink">{a.titre}</p>
+                    <p className="mt-1 text-sm text-muted">{a.resume}</p>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ))}
+      </Container>
     </main>
   );
 }

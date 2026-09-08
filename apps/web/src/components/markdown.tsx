@@ -9,7 +9,9 @@ function inline(text: string): ReactNode {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((p, i) =>
     p.startsWith('**') && p.endsWith('**') ? (
-      <strong key={i}>{p.slice(2, -2)}</strong>
+      <strong key={i} className="font-semibold text-ink">
+        {p.slice(2, -2)}
+      </strong>
     ) : (
       <Fragment key={i}>{p}</Fragment>
     ),
@@ -26,11 +28,11 @@ export function Markdown({ source }: { source: string }) {
     const items = list.items.map((it, i) => <li key={i}>{inline(it)}</li>);
     blocks.push(
       list.ordered ? (
-        <ol key={blocks.length} className="ml-5 list-decimal space-y-1 text-sm text-slate-700">
+        <ol key={blocks.length} className="ml-5 list-decimal space-y-1.5 text-sm leading-relaxed text-muted">
           {items}
         </ol>
       ) : (
-        <ul key={blocks.length} className="ml-5 list-disc space-y-1 text-sm text-slate-700">
+        <ul key={blocks.length} className="ml-5 list-disc space-y-1.5 text-sm leading-relaxed text-muted marker:text-faint">
           {items}
         </ul>
       ),
@@ -51,14 +53,14 @@ export function Markdown({ source }: { source: string }) {
     if (h2) {
       flushList();
       blocks.push(
-        <h2 key={blocks.length} className="mt-4 text-lg font-bold text-slate-900">
+        <h2 key={blocks.length} className="mt-6 text-lg font-medium tracking-tight text-ink">
           {inline(h2[1] ?? '')}
         </h2>,
       );
     } else if (h3) {
       flushList();
       blocks.push(
-        <h3 key={blocks.length} className="mt-3 font-semibold text-slate-800">
+        <h3 key={blocks.length} className="mt-4 text-sm font-semibold tracking-tight text-ink">
           {inline(h3[1] ?? '')}
         </h3>,
       );
@@ -77,7 +79,7 @@ export function Markdown({ source }: { source: string }) {
     } else {
       flushList();
       blocks.push(
-        <p key={blocks.length} className="text-sm leading-relaxed text-slate-700">
+        <p key={blocks.length} className="text-sm leading-relaxed text-muted">
           {inline(line)}
         </p>,
       );
@@ -85,5 +87,5 @@ export function Markdown({ source }: { source: string }) {
   }
   flushList();
 
-  return <div className="space-y-2">{blocks}</div>;
+  return <div className="space-y-3">{blocks}</div>;
 }

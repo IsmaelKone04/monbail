@@ -1539,3 +1539,66 @@ passent au nouveau langage en M18/M19.
 
 **Suite** : M18 — parcours publics web (annonces, fiche, auth, assistant budget,
 baromètre, dépôt, services, tarifs, aide).
+
+## 2026-09-08 — Lot E, jalon M18 : parcours publics web à la charte « Silent Luxury » — `__HASH_M18__`
+
+**Contexte** : 2ᵉ des 4 jalons du Lot E. Après les fondations (M17), on applique
+la charte à toutes les pages accessibles sans compte — celles qui portent la
+première impression et la conversion.
+
+**Pages migrées** (mise en page `Container` + `PageHeader`, jetons de la charte,
+plus de couleurs `slate`/`emerald`/`amber` en dur) :
+
+- **Annonces** (`/annonces`) — onglets Location/Vente en pastille `bg-sunken`,
+  bloc de filtres en carte `surface`, grille de résultats, squelettes de
+  chargement (`Skeleton`) au lieu du texte « Chargement… », pagination en boutons
+  `secondary`.
+- **Fiche annonce** (`/annonces/[id]`) — galerie (vignette active en anneau
+  `ink`), cartes caractéristiques / localisation / règlement séjour / prix /
+  vérification / propriétaire / signalement toutes en `Card` + `CardTitle`,
+  montants en chiffres tabulaires, encarts d'avertissement en `Alert`,
+  panneaux d'action (séquestre, réservation courte durée, contact bailleur) en
+  boutons `brand`. Chargement au `Spinner`. Mention « messagerie au prochain
+  jalon » (obsolète depuis M7) corrigée.
+- **Assistant budget** (`/assistant-budget`) — formulaire en carte, conseil de
+  solvabilité en `Card` avec chiffres clés, résultats « dans le budget » / « ± 10 % ».
+- **Baromètre** (`/barometre`) — onglets en pastille, **tableaux épurés** (pas de
+  filet vertical, séparateurs horizontaux à 5 %, en-têtes `faint` en petites
+  capitales espacées, colonnes de montants tabulaires alignées à droite).
+- **Connexion / Inscription / Mot de passe oublié / Réinitialisation** — gabarit
+  commun (surtitre + titre éditorial + carte), sélecteur de rôle et de canal SMS/
+  e-mail en boutons segmentés à la charte, champ OTP en chiffres espacés, CTA
+  `brand` pleine largeur. Suppression d'un `<a>` enveloppant un `<button>`
+  (HTML invalide) au profit de `Button asChild`.
+- **Services** (`/services`, `/services/demande`) — bascule Déménagement/Ménage en
+  pastille, cartes d'offres, panneau d'estimation revu (fond `brand-light`),
+  `<textarea>` brut remplacé par la primitive `Textarea`.
+- **Tarifs** (`/tarifs`) — tableaux de commission / boosts épurés.
+- **Transparence** (`/transparence`) — grille de `Stat` en mosaïque à filets
+  quasi invisibles.
+- **Centre d'aide** (`/aide`, `/aide/[slug]`, `/aide/contact`) — liste d'articles
+  en cartes interactives (micro-élévation au survol), rendu Markdown reharmonisé
+  (titres légers, listes à puces `faint`), page contact avec accès rapides
+  WhatsApp/téléphone/e-mail en pastilles.
+- **Notifications** (`/notifications`) — liste à la charte, non-lus en `brand-light`.
+
+**Composants partagés** : `ListingCard` (carte `surface`, zoom photo subtil au
+survol, badges en pastille, prix tabulaire), `Markdown`, `service-estimateur`
+(cases à cocher, aperçu d'estimation), `carte-apercu` (repli de chargement,
+épingle de carte au vert de la charte).
+
+**Outillage** : `tests/e2e/run.sh` — le ré-ensemencement entre suites passe
+désormais par le conteneur `api` (`tsx prisma/seed.ts`), qui a toujours le bon
+`DATABASE_URL` et l'accès réseau à postgres ; repli sur le script pnpm de l'hôte.
+Corrige un ré-ensemencement silencieusement inopérant selon l'environnement de
+l'hôte (erreurs redirigées vers `/dev/null`), qui laissait les suites se polluer
+mutuellement et faisait échouer `m6`/`m7` en fin de course de façon non
+déterministe.
+
+**Vérification** : `typecheck` + `lint` (« No ESLint warnings or errors ») +
+`build` web OK (44/44 pages, JS partagé 103 kB inchangé) ; `turbo run typecheck
+lint test` 11/11 (api 123 tests) ; image web reconstruite, conteneur sain ;
+**suite E2E complète 11/11** (`m7-chat` 33/33 sur seed propre).
+
+**Suite** : M19 — espace compte + admin web (tableau de bord asymétrique,
+tableaux épurés, 10 écrans d'administration).
