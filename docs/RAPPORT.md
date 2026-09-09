@@ -1605,7 +1605,7 @@ tableaux épurés, 10 écrans d'administration).
 
 ---
 
-## 2026-09-09 — Lot E, jalon M19 : espace compte + administration web à la charte « Silent Luxury » — `__HASH_M19__`
+## 2026-09-09 — Lot E, jalon M19 : espace compte + administration web à la charte « Silent Luxury » — `4dedf8b`
 
 **Contexte** : 3ᵉ des 4 jalons du Lot E. Après les fondations (M17) et les
 parcours publics (M18), refonte de **toutes les pages authentifiées** — les
