@@ -3,9 +3,18 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { SalePackTaskStatus, type SalePackView } from '@monbail/domain';
-import { AdminNav } from '@/components/admin-nav';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Select } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  PageHeader,
+  Select,
+  Spinner,
+} from '@/components/ui';
 import { useAdminPacks } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { SALE_PACK_STATUS_LABEL, SALE_PACK_TASK_LABEL, formatDate, formatXOF } from '@/lib/labels';
@@ -39,8 +48,8 @@ function PackRow({ pack, onChange }: { pack: SalePackView; onChange: () => void 
     <Card className="space-y-2">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold">{pack.listingTitre}</p>
-          <p className="text-xs text-slate-500">
+          <p className="font-semibold text-ink">{pack.listingTitre}</p>
+          <p className="tabular text-xs text-faint">
             {formatXOF(pack.montant)} · souscrit le {formatDate(pack.createdAt)}
           </p>
         </div>
@@ -53,7 +62,10 @@ function PackRow({ pack, onChange }: { pack: SalePackView; onChange: () => void 
         <>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Vérification foncière">
-              <Select value={verif} onChange={(e) => setVerif(e.target.value as SalePackView['verifFonciereStatus'])}>
+              <Select
+                value={verif}
+                onChange={(e) => setVerif(e.target.value as SalePackView['verifFonciereStatus'])}
+              >
                 {Object.values(SalePackTaskStatus).map((s) => (
                   <option key={s} value={s}>
                     {SALE_PACK_TASK_LABEL[s]}
@@ -62,7 +74,10 @@ function PackRow({ pack, onChange }: { pack: SalePackView; onChange: () => void 
               </Select>
             </Field>
             <Field label="Photos pro">
-              <Select value={photos} onChange={(e) => setPhotos(e.target.value as SalePackView['photosProStatus'])}>
+              <Select
+                value={photos}
+                onChange={(e) => setPhotos(e.target.value as SalePackView['photosProStatus'])}
+              >
                 {Object.values(SalePackTaskStatus).map((s) => (
                   <option key={s} value={s}>
                     {SALE_PACK_TASK_LABEL[s]}
@@ -72,7 +87,7 @@ function PackRow({ pack, onChange }: { pack: SalePackView; onChange: () => void 
             </Field>
           </div>
           {error && <Alert tone="error">{error}</Alert>}
-          <Button variant="secondary" onClick={apply} loading={busy}>
+          <Button variant="secondary" size="sm" onClick={apply} loading={busy}>
             Appliquer
           </Button>
         </>
@@ -87,18 +102,18 @@ function Content() {
   const { data, isLoading } = useAdminPacks(user?.role === 'ADMIN');
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 px-5 py-6">
-      <h1 className="text-2xl font-bold">Administration</h1>
-      <AdminNav />
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
-        Packs vente sécurisée
-      </h2>
+    <div className="space-y-4">
+      <PageHeader eyebrow="Administration" title="Packs vente sécurisée" />
 
-      {isLoading && <p className="text-sm text-slate-400">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
       {!isLoading && (data?.length ?? 0) === 0 && (
-        <Card>
-          <p className="text-sm text-slate-600">Aucune commande.</p>
-        </Card>
+        <EmptyState title="Aucune commande">
+          Les packs vente sécurisée souscrits par les vendeurs apparaîtront ici.
+        </EmptyState>
       )}
 
       <div className="space-y-2">
@@ -110,7 +125,7 @@ function Content() {
           />
         ))}
       </div>
-    </main>
+    </div>
   );
 }
 

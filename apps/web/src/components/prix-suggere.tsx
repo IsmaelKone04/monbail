@@ -36,10 +36,10 @@ interface Props {
 }
 
 const VERDICT_TONE: Record<string, string> = {
-  SOUS_MARCHE: 'text-amber-700',
-  COHERENT: 'text-emerald-700',
-  AU_DESSUS: 'text-amber-700',
-  TRES_AU_DESSUS: 'text-red-700',
+  SOUS_MARCHE: 'text-muted',
+  COHERENT: 'text-brand-dark',
+  AU_DESSUS: 'text-premium',
+  TRES_AU_DESSUS: 'text-critical',
 };
 
 /**
@@ -72,7 +72,7 @@ export function PrixSuggere({
 
   if (!enabled) {
     return (
-      <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+      <div className="rounded-sm border border-dashed border-ink/[0.12] p-3 text-xs text-faint">
         Renseignez le type de bien, la commune et la surface pour obtenir une estimation de{' '}
         {transactionType === 'VENTE' ? 'prix' : 'loyer'} d’après le baromètre.
       </div>
@@ -80,12 +80,14 @@ export function PrixSuggere({
   }
 
   if (isLoading) {
-    return <div className="rounded-lg border border-slate-200 p-3 text-xs text-slate-500">Estimation en cours…</div>;
+    return (
+      <div className="rounded-sm bg-sunken p-3 text-xs text-faint">Estimation en cours…</div>
+    );
   }
 
   if (!data || !data.disponible || !data.suggestion) {
     return (
-      <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-500">
+      <div className="rounded-sm bg-sunken p-3 text-xs text-muted">
         {data?.motif ??
           'Pas encore assez d’annonces comparables pour estimer ce bien. Le baromètre se remplit à mesure des publications.'}
       </div>
@@ -96,30 +98,32 @@ export function PrixSuggere({
   const position = montantSaisi > 0 ? positionnerPrix(montantSaisi, s) : null;
 
   return (
-    <div className="space-y-2 rounded-lg border border-brand/30 bg-brand/5 p-3 text-sm">
+    <div className="space-y-2 rounded-sm bg-brand-light p-3 text-sm ring-1 ring-inset ring-brand/15">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-semibold text-slate-800">
+        <span className="font-medium text-ink">
           {transactionType === 'VENTE' ? 'Prix conseillé' : 'Loyer conseillé'} :{' '}
-          {formatXOF(s.montantSuggere)}
-          {transactionType === 'LOCATION' && '/mois'}
+          <span className="tabular font-semibold text-brand-dark">
+            {formatXOF(s.montantSuggere)}
+            {transactionType === 'LOCATION' && '/mois'}
+          </span>
         </span>
         <button
           type="button"
           onClick={() => onUse(s.montantSuggere)}
-          className="shrink-0 rounded-md border border-brand px-2.5 py-1 text-xs font-medium text-brand hover:bg-brand hover:text-white"
+          className="shrink-0 rounded-full px-2.5 py-1 text-xs font-medium text-brand-dark ring-1 ring-inset ring-brand/30 transition-colors duration-fast ease-out hover:bg-brand hover:text-white"
         >
           Utiliser ce montant
         </button>
       </div>
-      <p className="text-xs text-slate-600">
+      <p className="text-xs text-muted">
         Fourchette raisonnable : {formatXOF(s.fourchetteBasse)} – {formatXOF(s.fourchetteHaute)} ·{' '}
         {formatXOF(Math.round(s.prixM2Median))}/m².
       </p>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-faint">
         {CONFIANCE_SUGGESTION_LABEL[s.confiance]} — {s.echantillon} {BASE_SUGGESTION_LABEL[s.base]}.
       </p>
       {position && (
-        <p className={`text-xs font-medium ${VERDICT_TONE[position.verdict] ?? 'text-slate-600'}`}>
+        <p className={`text-xs font-medium ${VERDICT_TONE[position.verdict] ?? 'text-muted'}`}>
           Votre {transactionType === 'VENTE' ? 'prix' : 'loyer'} est {VERDICT_PRIX_LABEL[position.verdict]}
           {position.ecartPct !== 0 &&
             ` (${position.ecartPct > 0 ? '+' : ''}${position.ecartPct} % vs estimation)`}

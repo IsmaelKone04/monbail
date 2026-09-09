@@ -4,7 +4,21 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { MobileMoneyOperator } from '@monbail/domain';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  Field,
+  Input,
+  Select,
+  Spinner,
+  Table,
+  TBody,
+  TD,
+  TR,
+} from '@/components/ui';
 import { RequireAuth } from '@/components/require-auth';
 import { MediationPanel } from '@/components/mediation-panel';
 import { useEscrow } from '@/lib/queries';
@@ -37,7 +51,6 @@ function FinancerForm({ escrowId, onDone }: { escrowId: string; onDone: () => vo
         body: JSON.stringify({ escrowId, operator, payerPhone }),
       });
       if (res.redirectUrl) {
-        // PSP à redirection (CinetPay…) : on envoie le payeur vers la page de paiement.
         window.location.href = res.redirectUrl;
         return;
       }
@@ -68,12 +81,12 @@ function FinancerForm({ escrowId, onDone }: { escrowId: string; onDone: () => vo
           placeholder="+2250700000000"
         />
       </Field>
-      <Button type="submit" loading={busy}>
+      <Button type="submit" variant="brand" loading={busy}>
         Payer via Mobile Money
       </Button>
-      <p className="text-xs text-slate-500">
-        Un paiement est simulé : la confirmation de l’opérateur arrive en quelques secondes, puis
-        les fonds sont sécurisés dans le séquestre.
+      <p className="text-xs text-faint">
+        Un paiement est simulé : la confirmation de l’opérateur arrive en quelques secondes, puis les
+        fonds sont sécurisés dans le séquestre.
       </p>
     </form>
   );
@@ -111,7 +124,12 @@ function ConfirmEntreeForm({ escrowId }: { escrowId: string }) {
         />
       </Field>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => submit(true)} loading={busy === 'oui'} disabled={busy !== null}>
+        <Button
+          variant="brand"
+          onClick={() => submit(true)}
+          loading={busy === 'oui'}
+          disabled={busy !== null}
+        >
           Le bien est conforme — libérer l’avance
         </Button>
         <Button
@@ -178,38 +196,62 @@ function LitigeForm({ escrowId }: { escrowId: string }) {
   );
 }
 
+function LigneMontant({
+  terme,
+  valeur,
+  fort = false,
+  separateur = false,
+}: {
+  terme: string;
+  valeur: string;
+  fort?: boolean;
+  separateur?: boolean;
+}) {
+  return (
+    <div
+      className={`flex justify-between ${separateur ? 'border-t border-ink/[0.06] pt-1' : ''} ${
+        fort ? 'font-semibold text-ink' : ''
+      }`}
+    >
+      <dt className={fort ? '' : 'text-muted'}>{terme}</dt>
+      <dd className={`tabular ${fort ? '' : 'font-medium text-ink'}`}>{valeur}</dd>
+    </div>
+  );
+}
+
 function EscrowDetailContent() {
   const params = useParams<{ id: string }>();
   const { data: e, isLoading, error, refetch } = useEscrow(params.id);
   const [litigeOpen, setLitigeOpen] = useState(false);
 
   if (isLoading) {
-    return <main className="mx-auto max-w-2xl px-5 py-12 text-sm text-slate-500">Chargement…</main>;
+    return (
+      <div className="grid place-items-center py-32">
+        <Spinner />
+      </div>
+    );
   }
   if (error || !e) {
     return (
-      <main className="mx-auto max-w-2xl px-5 py-12">
+      <div className="max-w-2xl space-y-4">
         <Alert tone="error">Séquestre introuvable.</Alert>
-        <Link
-          href="/compte/sequestres"
-          className="mt-4 inline-block text-sm text-brand hover:underline"
-        >
+        <Link href="/compte/sequestres" className="text-sm text-brand hover:underline">
           ← Mes séquestres
         </Link>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-5 py-8">
+    <div className="max-w-2xl space-y-5">
       <Link href="/compte/sequestres" className="text-sm text-brand hover:underline">
         ← Mes séquestres
       </Link>
 
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">Séquestre de location</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl font-medium tracking-tight text-ink">Séquestre de location</h1>
+          <p className="text-sm text-muted">
             {e.role === 'LOCATAIRE' ? 'Vous êtes locataire' : 'Vous êtes bailleur'} ·{' '}
             <Link href={`/annonces/${e.listingId}`} className="text-brand hover:underline">
               voir l’annonce
@@ -220,38 +262,31 @@ function EscrowDetailContent() {
       </div>
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-700">Montants</h2>
-        <dl className="mt-2 space-y-1 text-sm text-slate-600">
-          <div className="flex justify-between">
-            <dt>Avance</dt>
-            <dd className="font-medium">{formatXOF(e.avance)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>Caution</dt>
-            <dd className="font-medium">{formatXOF(e.caution)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>Frais de service</dt>
-            <dd className="font-medium">{formatXOF(e.fraisService)}</dd>
-          </div>
-          <div className="flex justify-between border-t border-slate-100 pt-1">
-            <dt className="font-semibold text-slate-700">Total à déposer (locataire)</dt>
-            <dd className="font-semibold">{formatXOF(e.totalADeposer)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>Commission monbail (sur l’avance)</dt>
-            <dd className="font-medium">{formatXOF(e.commission)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>Avance nette versée au bailleur</dt>
-            <dd className="font-medium">{formatXOF(e.netProprietaire)}</dd>
-          </div>
+        <CardTitle>Montants</CardTitle>
+        <dl className="mt-2 space-y-1 text-sm">
+          <LigneMontant terme="Avance" valeur={formatXOF(e.avance)} />
+          <LigneMontant terme="Caution" valeur={formatXOF(e.caution)} />
+          <LigneMontant terme="Frais de service" valeur={formatXOF(e.fraisService)} />
+          <LigneMontant
+            terme="Total à déposer (locataire)"
+            valeur={formatXOF(e.totalADeposer)}
+            fort
+            separateur
+          />
+          <LigneMontant
+            terme="Commission monbail (sur l’avance)"
+            valeur={formatXOF(e.commission)}
+          />
+          <LigneMontant
+            terme="Avance nette versée au bailleur"
+            valeur={formatXOF(e.netProprietaire)}
+          />
         </dl>
       </Card>
 
       {e.role === 'LOCATAIRE' && e.state === 'INITIEE' && (
         <Card>
-          <h2 className="text-sm font-semibold text-slate-700">Déposer les fonds</h2>
+          <CardTitle>Déposer les fonds</CardTitle>
           <div className="mt-3">
             <FinancerForm escrowId={e.id} onDone={() => void refetch()} />
           </div>
@@ -266,8 +301,8 @@ function EscrowDetailContent() {
 
       {e.role === 'LOCATAIRE' && e.state === 'FONDS_SECURISES' && (
         <Card>
-          <h2 className="text-sm font-semibold text-slate-700">Confirmer votre entrée</h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <CardTitle>Confirmer votre entrée</CardTitle>
+          <p className="mt-1 text-xs text-faint">
             Après avoir visité et pris possession du logement, confirmez que tout est conforme pour
             libérer l’avance au bailleur.
             {e.retractationDeadline
@@ -283,14 +318,14 @@ function EscrowDetailContent() {
       {e.role === 'LOCATAIRE' &&
         ['FONDS_SECURISES', 'AVANCE_LIBEREE', 'BAIL_ACTIF'].includes(e.state) && (
           <Card>
-            <h2 className="text-sm font-semibold text-slate-700">Préparer votre emménagement</h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <CardTitle>Préparer votre emménagement</CardTitle>
+            <p className="mt-1 text-xs text-faint">
               Besoin d’aide pour transporter vos biens ou remettre le logement en état ? Estimez un
               déménagement ou un ménage auprès de prestataires référencés.
             </p>
-            <Link href={`/services/demande?escrowId=${e.id}`} className="mt-3 inline-block">
-              <Button variant="secondary">Déménagement & ménage</Button>
-            </Link>
+            <Button asChild variant="secondary" size="sm" className="mt-3">
+              <Link href={`/services/demande?escrowId=${e.id}`}>Déménagement & ménage</Link>
+            </Button>
           </Card>
         )}
 
@@ -299,7 +334,7 @@ function EscrowDetailContent() {
           <button
             type="button"
             onClick={() => setLitigeOpen((o) => !o)}
-            className="text-sm font-medium text-red-600 hover:underline"
+            className="text-sm font-medium text-critical hover:underline"
           >
             {litigeOpen ? 'Fermer' : 'Un problème ? Ouvrir un litige'}
           </button>
@@ -324,16 +359,16 @@ function EscrowDetailContent() {
 
       {e.paiements.length > 0 && (
         <Card>
-          <h2 className="text-sm font-semibold text-slate-700">Paiements</h2>
-          <table className="mt-2 w-full text-sm">
-            <tbody>
+          <CardTitle>Paiements</CardTitle>
+          <Table className="mt-2">
+            <TBody>
               {e.paiements.map((p) => (
-                <tr key={p.id} className="border-b border-slate-100 last:border-0">
-                  <td className="py-1.5 text-slate-600">
-                    {PAYMENT_PURPOSE_LABEL[p.purpose] ?? p.purpose}
-                  </td>
-                  <td className="py-1.5 text-right font-medium">{formatXOF(p.amount)}</td>
-                  <td className="py-1.5 text-right">
+                <TR key={p.id}>
+                  <TD className="text-muted">{PAYMENT_PURPOSE_LABEL[p.purpose] ?? p.purpose}</TD>
+                  <TD numeric className="font-medium">
+                    {formatXOF(p.amount)}
+                  </TD>
+                  <TD className="text-right">
                     <Badge
                       tone={
                         p.status === 'CONFIRME'
@@ -345,26 +380,26 @@ function EscrowDetailContent() {
                     >
                       {PAYMENT_STATUS_LABEL[p.status] ?? p.status}
                     </Badge>
-                  </td>
-                </tr>
+                  </TD>
+                </TR>
               ))}
-            </tbody>
-          </table>
+            </TBody>
+          </Table>
         </Card>
       )}
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-700">Historique</h2>
-        <ol className="mt-2 space-y-1.5 text-sm text-slate-600">
+        <CardTitle>Historique</CardTitle>
+        <ol className="mt-2 space-y-1.5 text-sm text-muted">
           {e.evenements.map((ev, i) => (
             <li key={i} className="flex justify-between gap-2">
               <span>{ev.evenement.replace(/_/g, ' ').toLowerCase()}</span>
-              <span className="text-xs text-slate-400">{formatDate(ev.le)}</span>
+              <span className="text-xs text-faint">{formatDate(ev.le)}</span>
             </li>
           ))}
         </ol>
       </Card>
-    </main>
+    </div>
   );
 }
 

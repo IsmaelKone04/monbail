@@ -3,9 +3,19 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { SupportTicketPriority, SupportTicketStatus, type SupportTicketView } from '@monbail/domain';
-import { AdminNav } from '@/components/admin-nav';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Select } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Field,
+  PageHeader,
+  Select,
+  Spinner,
+  Textarea,
+} from '@/components/ui';
+import { cn } from '@/lib/cn';
 import { useAdminTicket, useAdminTickets } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import {
@@ -58,32 +68,32 @@ function TicketPanel({ id, onChange }: { id: string; onChange: () => void }) {
     <Card className="space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold">{data.sujet}</p>
-          <p className="text-xs text-slate-500">
+          <p className="font-semibold text-ink">{data.sujet}</p>
+          <p className="text-xs text-faint">
             {data.reference} · {SUPPORT_CATEGORY_LABEL[data.categorie]} · {data.demandeurNom}
             {data.entityType && ` · ${data.entityType} ${data.entityId?.slice(0, 8)}`}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1">
           <Badge tone={SUPPORT_STATUS_TONE[data.status]}>{SUPPORT_STATUS_LABEL[data.status]}</Badge>
-          <span className="text-xs text-slate-400">{SUPPORT_PRIORITY_LABEL[data.priorite]}</span>
+          <span className="text-xs text-faint">{SUPPORT_PRIORITY_LABEL[data.priorite]}</span>
         </div>
       </div>
 
-      <div className="max-h-72 space-y-2 overflow-y-auto rounded-lg bg-slate-50 p-3">
+      <div className="max-h-72 space-y-2 overflow-y-auto rounded-sm bg-sunken p-3">
         {data.messages.map((m) => (
           <div
             key={m.id}
             className={
               m.interne
-                ? 'rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm'
+                ? 'rounded-sm bg-premium-wash px-3 py-2 text-sm text-premium ring-1 ring-inset ring-premium/20'
                 : m.fromAgent
-                  ? 'rounded-lg bg-white px-3 py-2 text-sm shadow-sm'
-                  : 'rounded-lg bg-brand-light px-3 py-2 text-sm'
+                  ? 'rounded-sm bg-surface px-3 py-2 text-sm text-ink shadow-xs'
+                  : 'rounded-sm bg-brand-light px-3 py-2 text-sm text-brand-dark'
             }
           >
             <p className="whitespace-pre-wrap break-words">{m.corps}</p>
-            <span className="mt-1 block text-[10px] text-slate-400">
+            <span className="mt-1 block text-[10px] text-faint">
               {m.interne && '🔒 note interne · '}
               {m.auteur ?? 'Usager'} · {formatChatTime(m.createdAt)}
             </span>
@@ -93,16 +103,20 @@ function TicketPanel({ id, onChange }: { id: string; onChange: () => void }) {
 
       {error && <Alert tone="error">{error}</Alert>}
       <form onSubmit={submit} className="space-y-2">
-        <textarea
+        <Textarea
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           rows={3}
           maxLength={5000}
           placeholder="Réponse ou note interne…"
-          className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
         />
-        <label className="flex items-center gap-2 text-xs text-slate-600">
-          <input type="checkbox" checked={interne} onChange={(e) => setInterne(e.target.checked)} />
+        <label className="flex items-center gap-2 text-xs text-muted">
+          <input
+            type="checkbox"
+            className="h-4 w-4 rounded-[5px] border-ink/20 text-brand focus:ring-brand/30"
+            checked={interne}
+            onChange={(e) => setInterne(e.target.checked)}
+          />
           Note interne (invisible de l’usager)
         </label>
         <div className="grid grid-cols-2 gap-2">
@@ -127,7 +141,7 @@ function TicketPanel({ id, onChange }: { id: string; onChange: () => void }) {
             </Select>
           </Field>
         </div>
-        <Button type="submit" loading={busy}>
+        <Button type="submit" variant="brand" loading={busy}>
           Appliquer
         </Button>
       </form>
@@ -143,22 +157,23 @@ function Content() {
   const { data, isLoading } = useAdminTickets(user?.role === 'ADMIN', filter || undefined);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-4 px-5 py-6">
-      <h1 className="text-2xl font-bold">Administration</h1>
-      <AdminNav />
+    <div className="space-y-5">
+      <PageHeader eyebrow="Administration" title="Support" />
 
-      <div className="flex items-center gap-2">
-        <Select value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs">
-          <option value="">Tous les statuts</option>
-          {Object.values(SupportTicketStatus).map((s) => (
-            <option key={s} value={s}>
-              {SUPPORT_STATUS_LABEL[s]}
-            </option>
-          ))}
-        </Select>
-      </div>
+      <Select value={filter} onChange={(e) => setFilter(e.target.value)} className="max-w-xs">
+        <option value="">Tous les statuts</option>
+        {Object.values(SupportTicketStatus).map((s) => (
+          <option key={s} value={s}>
+            {SUPPORT_STATUS_LABEL[s]}
+          </option>
+        ))}
+      </Select>
 
-      {isLoading && <p className="text-sm text-slate-400">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
         <div className="space-y-2">
@@ -167,28 +182,31 @@ function Content() {
               key={t.id}
               type="button"
               onClick={() => setSelected(t.id)}
-              className={
+              className={cn(
+                'w-full rounded-lg p-3 text-left ring-1 ring-inset transition-colors duration-fast ease-out',
                 selected === t.id
-                  ? 'w-full rounded-xl border border-brand bg-brand-light p-3 text-left'
-                  : 'w-full rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand'
-              }
+                  ? 'bg-brand-light ring-brand/20'
+                  : 'bg-surface ring-ink/[0.06] hover:bg-sunken',
+              )}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-sm font-semibold">{t.sujet}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-sm font-semibold text-ink">{t.sujet}</p>
+                  <p className="text-xs text-faint">
                     {t.reference} · {t.demandeurNom}
                   </p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
-                  <Badge tone={SUPPORT_STATUS_TONE[t.status]}>{SUPPORT_STATUS_LABEL[t.status]}</Badge>
+                  <Badge tone={SUPPORT_STATUS_TONE[t.status]}>
+                    {SUPPORT_STATUS_LABEL[t.status]}
+                  </Badge>
                   {t.priorite === 'URGENTE' && <Badge tone="danger">Urgent</Badge>}
                 </div>
               </div>
             </button>
           ))}
           {!isLoading && (data?.length ?? 0) === 0 && (
-            <p className="text-sm text-slate-400">Aucun ticket.</p>
+            <p className="text-sm text-faint">Aucun ticket.</p>
           )}
         </div>
 
@@ -203,12 +221,12 @@ function Content() {
             />
           ) : (
             <Card>
-              <p className="text-sm text-slate-500">Sélectionnez un ticket.</p>
+              <p className="text-sm text-muted">Sélectionnez un ticket.</p>
             </Card>
           )}
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 

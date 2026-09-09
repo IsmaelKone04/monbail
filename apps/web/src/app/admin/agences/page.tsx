@@ -3,9 +3,18 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OrganisationView } from '@monbail/domain';
-import { AdminNav } from '@/components/admin-nav';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Spinner,
+} from '@/components/ui';
 import { useOrgPending } from '@/lib/queries';
 import { DOC_LABEL, formatDate } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
@@ -42,25 +51,34 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
     }
   }
 
-  if (isLoading || !org) return <Card>Chargement…</Card>;
+  if (isLoading || !org) {
+    return (
+      <Card>
+        <p className="text-sm text-faint">Chargement…</p>
+      </Card>
+    );
+  }
 
   return (
     <Card className="space-y-4">
       {error && <Alert tone="error">{error}</Alert>}
       <dl className="space-y-1.5 text-sm">
         <div className="flex justify-between">
-          <dt className="text-slate-500">RCCM</dt>
-          <dd className="font-medium">{org.rccm}</dd>
+          <dt className="text-muted">RCCM</dt>
+          <dd className="font-medium text-ink">{org.rccm}</dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-slate-500">Agrément</dt>
-          <dd className="font-medium">{org.numeroAgrement}</dd>
+          <dt className="text-muted">Agrément</dt>
+          <dd className="font-medium text-ink">{org.numeroAgrement}</dd>
         </div>
       </dl>
-      <ul className="divide-y text-sm">
+      <ul className="text-sm">
         {org.documents.map((doc) => (
-          <li key={doc.id} className="flex items-center justify-between py-2">
-            <span>{DOC_LABEL[doc.type] ?? doc.type}</span>
+          <li
+            key={doc.id}
+            className="flex items-center justify-between border-b border-ink/[0.05] py-2 last:border-0"
+          >
+            <span className="text-muted">{DOC_LABEL[doc.type] ?? doc.type}</span>
             {doc.viewUrl ? (
               <a
                 href={doc.viewUrl}
@@ -79,8 +97,8 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
       <Field label="Motif (obligatoire en cas de rejet)">
         <Input value={motif} onChange={(e) => setMotif(e.target.value)} />
       </Field>
-      <div className="flex gap-2">
-        <Button onClick={() => decide('AGREEE')} loading={busy === 'AGREEE'}>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="brand" onClick={() => decide('AGREEE')} loading={busy === 'AGREEE'}>
           Accorder l’agrément
         </Button>
         <Button variant="danger" onClick={() => decide('REJETEE')} loading={busy === 'REJETEE'}>
@@ -99,27 +117,38 @@ function AdminAgencesInner() {
   const [selected, setSelected] = useState<string | null>(null);
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
-      <h1 className="text-2xl font-bold">Administration</h1>
-      <AdminNav />
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Administration"
+        title={`Agréments d’agences${rows?.length ? ` · ${rows.length}` : ''}`}
+      />
 
-      {isLoading && <p className="text-sm text-slate-500">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
       {error && <Alert tone="error">Chargement impossible.</Alert>}
-      {rows && rows.length === 0 && <Alert tone="success">Aucune demande d’agrément en attente.</Alert>}
+      {rows && rows.length === 0 && (
+        <EmptyState title="Aucune demande d’agrément en attente">
+          Les dossiers déposés par les agences immobilières apparaîtront ici.
+        </EmptyState>
+      )}
 
       {rows && rows.length > 0 && (
-        <ul className="divide-y rounded-xl border border-slate-200 bg-white">
+        <ul className="overflow-hidden rounded-lg bg-surface ring-1 ring-inset ring-ink/[0.06]">
           {rows.map((row) => (
-            <li key={row.id} className="px-4 py-3">
-              <div className="flex items-center justify-between">
+            <li key={row.id} className="border-b border-ink/[0.05] px-4 py-3 last:border-0">
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="font-medium">{row.raisonSociale}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="font-medium text-ink">{row.raisonSociale}</p>
+                  <p className="text-xs text-faint">
                     {row.ownerName} · RCCM {row.rccm} · déposé le {formatDate(row.submittedAt)}
                   </p>
                 </div>
                 <Button
                   variant="secondary"
+                  size="sm"
                   onClick={() => setSelected(selected === row.id ? null : row.id)}
                 >
                   {selected === row.id ? 'Masquer' : 'Examiner'}
@@ -134,7 +163,7 @@ function AdminAgencesInner() {
           ))}
         </ul>
       )}
-    </main>
+    </div>
   );
 }
 

@@ -5,7 +5,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { MyListing } from '@monbail/domain';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card } from '@/components/ui';
+import { Alert, Badge, Button, Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { useMyListings } from '@/lib/queries';
 import {
   COMMUNE_LABEL,
@@ -43,13 +43,13 @@ function Row({ listing }: { listing: MyListing }) {
       {error && <Alert tone="error">{error}</Alert>}
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold">
-            <span className="mr-1 rounded bg-slate-100 px-1 text-[11px] font-semibold text-slate-600">
+          <p className="font-medium text-ink">
+            <span className="mr-1.5 rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium text-muted">
               {TRANSACTION_TYPE_LABEL[listing.transactionType]}
             </span>
             {listing.titre}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-faint">
             {COMMUNE_LABEL[listing.commune]} — {listing.quartier} · {montantAnnonce(listing)}
           </p>
         </div>
@@ -62,26 +62,27 @@ function Row({ listing }: { listing: MyListing }) {
         <Alert tone="warning">Modération : {listing.motifModeration}</Alert>
       )}
       {listing.prixSuggereEcart != null && Math.abs(listing.prixSuggereEcart) >= 10 && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-faint">
           À la publication, votre {listing.transactionType === 'VENTE' ? 'prix' : 'loyer'} était{' '}
           {listing.prixSuggereEcart > 0 ? '+' : ''}
           {listing.prixSuggereEcart} % vs l’estimation monbail
-          {listing.prixSuggere != null && ` (${montantAnnonce(listing)} vs ~${formatXOF(listing.prixSuggere)})`}
+          {listing.prixSuggere != null &&
+            ` (${montantAnnonce(listing)} vs ~${formatXOF(listing.prixSuggere)})`}
           .
         </p>
       )}
       {photosPending > 0 && (
-        <p className="text-xs text-slate-500">{photosPending} photo(s) en cours de filigranage.</p>
+        <p className="text-xs text-faint">{photosPending} photo(s) en cours de filigranage.</p>
       )}
 
-      <div className="flex flex-wrap gap-2 pt-1">
-        <Link href={`/annonces/${listing.id}`} className="text-sm text-brand hover:underline">
+      <div className="flex flex-wrap gap-3 pt-1 text-sm">
+        <Link href={`/annonces/${listing.id}`} className="font-medium text-brand hover:underline">
           Voir
         </Link>
         {listing.modifiable && (
           <Link
             href={`/compte/annonces/${listing.id}/modifier`}
-            className="text-sm text-brand hover:underline"
+            className="font-medium text-brand hover:underline"
           >
             Modifier
           </Link>
@@ -89,7 +90,7 @@ function Row({ listing }: { listing: MyListing }) {
         {listing.status === 'PUBLIEE' && (
           <Link
             href={`/compte/annonces/${listing.id}`}
-            className="text-sm font-medium text-brand hover:underline"
+            className="font-medium text-brand hover:underline"
           >
             ★ Promouvoir
           </Link>
@@ -97,7 +98,7 @@ function Row({ listing }: { listing: MyListing }) {
         {(listing.status === 'REJETEE' || listing.status === 'SUSPENDUE') && (
           <button
             type="button"
-            className="text-sm text-brand hover:underline disabled:opacity-50"
+            className="font-medium text-brand hover:underline disabled:opacity-50"
             disabled={busy !== null}
             onClick={() => action('resoumettre', 're')}
           >
@@ -107,7 +108,7 @@ function Row({ listing }: { listing: MyListing }) {
         {['EN_MODERATION', 'PUBLIEE', 'RESERVEE', 'SUSPENDUE'].includes(listing.status) && (
           <button
             type="button"
-            className="text-sm text-red-600 hover:underline disabled:opacity-50"
+            className="font-medium text-critical hover:underline disabled:opacity-50"
             disabled={busy !== null}
             onClick={() => action('retirer', 'retr')}
           >
@@ -125,18 +126,18 @@ function MesAnnoncesInner() {
   const { data: listings, isLoading } = useMyListings(true);
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-5 py-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Mes annonces</h1>
-        {canPublish && (
-          <Link
-            href="/compte/annonces/nouvelle"
-            className="rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
-          >
-            Publier une annonce
-          </Link>
-        )}
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Votre compte"
+        title="Mes annonces"
+        actions={
+          canPublish ? (
+            <Button asChild variant="brand" size="sm">
+              <Link href="/compte/annonces/nouvelle">Publier une annonce</Link>
+            </Button>
+          ) : undefined
+        }
+      />
 
       {!canPublish && (
         <Alert tone="info">
@@ -154,14 +155,19 @@ function MesAnnoncesInner() {
         </Alert>
       )}
 
-      {isLoading && <p className="text-sm text-slate-500">Chargement…</p>}
-      {listings && listings.length === 0 && (
-        <Alert tone="info">Vous n’avez pas encore d’annonce.</Alert>
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
       )}
-      <div className="space-y-3">
-        {listings?.map((l) => <Row key={l.id} listing={l} />)}
-      </div>
-    </main>
+      {listings && listings.length === 0 && (
+        <EmptyState title="Vous n’avez pas encore d’annonce">
+          Chaque annonce passe en modération avant d’être visible ; les photos sont filigranées
+          automatiquement.
+        </EmptyState>
+      )}
+      <div className="space-y-3">{listings?.map((l) => <Row key={l.id} listing={l} />)}</div>
+    </div>
   );
 }
 

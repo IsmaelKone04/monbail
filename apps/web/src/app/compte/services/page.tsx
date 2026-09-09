@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Badge, Card } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { RequireAuth } from '@/components/require-auth';
 import { useMyServiceRequests } from '@/lib/queries';
 import {
@@ -16,40 +16,46 @@ function Content() {
   const { data, isLoading } = useMyServiceRequests();
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-5 py-8">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Mes demandes de service</h1>
-        <Link
-          href="/services"
-          className="rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:bg-brand-dark"
-        >
-          Nouvelle demande
-        </Link>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="Votre compte"
+        title="Mes demandes de service"
+        actions={
+          <Button asChild variant="brand" size="sm">
+            <Link href="/services">Nouvelle demande</Link>
+          </Button>
+        }
+      />
 
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
       {!isLoading && (data?.length ?? 0) === 0 && (
-        <Card>
-          <p className="text-sm text-slate-600">
-            Vous n’avez aucune demande. Besoin d’un déménagement ou d’un ménage pour votre
-            emménagement ?{' '}
-            <Link href="/services" className="font-medium text-brand hover:underline">
-              Estimez votre prestation
-            </Link>
-            .
-          </p>
-        </Card>
+        <EmptyState
+          title="Aucune demande"
+          action={
+            <Button asChild variant="brand" size="sm">
+              <Link href="/services">Estimer une prestation</Link>
+            </Button>
+          }
+        >
+          Besoin d’un déménagement ou d’un ménage pour votre emménagement ? Estimez votre prestation
+          en quelques secondes.
+        </EmptyState>
       )}
 
       <div className="space-y-2">
         {data?.map((r) => (
-          <Link key={r.id} href={`/compte/services/${r.id}`}>
-            <Card className="transition hover:border-brand">
+          <Link key={r.id} href={`/compte/services/${r.id}`} className="block">
+            <Card interactive>
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="font-semibold">
+                  <p className="font-medium text-ink">
                     {SERVICE_TYPE_LABEL[r.type]} · {r.reference}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-faint">
                     {formatDate(r.createdAt)} ·{' '}
                     {r.montantDevis != null
                       ? `devis ${formatXOF(r.montantDevis)}`
@@ -65,7 +71,7 @@ function Content() {
           </Link>
         ))}
       </div>
-    </main>
+    </div>
   );
 }
 

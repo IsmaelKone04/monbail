@@ -3,13 +3,20 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  MobileMoneyOperator,
-  kycSubmitSchema,
-  type KycDossier,
-} from '@monbail/domain';
+import { MobileMoneyOperator, kycSubmitSchema, type KycDossier } from '@monbail/domain';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Spinner,
+} from '@/components/ui';
 import { useAccount, useKycDossier } from '@/lib/queries';
 import { DOC_LABEL, KYC_LABEL, KYC_TONE, formatDate } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
@@ -29,33 +36,34 @@ function DossierRecap({ dossier }: { dossier: KycDossier }) {
   return (
     <div className="space-y-4">
       <Card>
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-700">Statut du dossier</h2>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle>Statut du dossier</CardTitle>
           <Badge tone={KYC_TONE[dossier.status]}>{KYC_LABEL[dossier.status]}</Badge>
         </div>
         {dossier.status === 'EN_COURS' && (
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-muted">
             Notre équipe examine vos pièces. Vous serez notifié dès la décision.
           </p>
         )}
         {dossier.status === 'VERIFIE' && (
-          <p className="mt-2 text-sm text-slate-600">
+          <p className="mt-2 text-sm text-muted">
             Identité vérifiée. Vous pouvez publier une annonce et engager un séquestre.
           </p>
         )}
         {dossier.submittedAt && (
-          <p className="mt-2 text-xs text-slate-500">
-            Soumis le {formatDate(dossier.submittedAt)}
-          </p>
+          <p className="mt-2 text-xs text-faint">Soumis le {formatDate(dossier.submittedAt)}</p>
         )}
       </Card>
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-700">Pièces transmises</h2>
-        <ul className="mt-3 divide-y text-sm">
+        <CardTitle>Pièces transmises</CardTitle>
+        <ul className="mt-3 text-sm">
           {dossier.documents.map((doc) => (
-            <li key={doc.id} className="flex items-center justify-between py-2">
-              <span>{DOC_LABEL[doc.type] ?? doc.type}</span>
+            <li
+              key={doc.id}
+              className="flex items-center justify-between border-b border-ink/[0.05] py-2 last:border-0"
+            >
+              <span className="text-muted">{DOC_LABEL[doc.type] ?? doc.type}</span>
               <span className="flex items-center gap-2">
                 {doc.viewUrl && (
                   <a
@@ -83,7 +91,7 @@ function DossierRecap({ dossier }: { dossier: KycDossier }) {
           ))}
         </ul>
         {dossier.mobileMoney && (
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-faint">
             Mobile Money : {dossier.mobileMoney.operator} · {dossier.mobileMoney.phone} ·{' '}
             {dossier.mobileMoney.accountName}
             {dossier.mobileMoney.verifiedAt ? ' (vérifié)' : ''}
@@ -153,18 +161,20 @@ function VerificationInner() {
   }
 
   if (isLoading) {
-    return <p className="mx-auto max-w-2xl px-5 py-12 text-sm text-slate-500">Chargement…</p>;
+    return (
+      <div className="grid place-items-center py-32">
+        <Spinner />
+      </div>
+    );
   }
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-5 py-10">
-      <div>
-        <h1 className="text-2xl font-bold">Vérification d’identité</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Elle protège tout le monde : un faux bailleur ne passe pas la vérification. Vos pièces
-          sont chiffrées et ne servent jamais à l’entraînement de nos modèles.
-        </p>
-      </div>
+    <div className="max-w-2xl space-y-6">
+      <PageHeader
+        eyebrow="Votre compte"
+        title="Vérification d’identité"
+        description="Elle protège tout le monde : un faux bailleur ne passe pas la vérification. Vos pièces sont chiffrées et ne servent jamais à l’entraînement de nos modèles."
+      />
 
       {dossier && (readOnly || dossier.documents.length > 0) && <DossierRecap dossier={dossier} />}
 
@@ -192,9 +202,9 @@ function VerificationInner() {
               ))}
             </div>
 
-            <div className="rounded-lg bg-slate-50 p-4">
-              <h3 className="text-sm font-semibold text-slate-700">Compte Mobile Money</h3>
-              <p className="mt-1 text-xs text-slate-500">
+            <div className="rounded-sm bg-sunken p-4">
+              <h3 className="text-sm font-semibold tracking-tight text-ink">Compte Mobile Money</h3>
+              <p className="mt-1 text-xs text-faint">
                 Le nom du compte doit correspondre à votre CNI. Il servira à recevoir/verser les
                 fonds du séquestre.
               </p>
@@ -229,8 +239,8 @@ function VerificationInner() {
               </div>
             </div>
 
-            {progress && <p className="text-sm text-slate-500">{progress}</p>}
-            <Button type="submit" loading={submitting}>
+            {progress && <p className="text-sm text-muted">{progress}</p>}
+            <Button type="submit" variant="brand" loading={submitting}>
               {dossier?.status === 'REJETE' ? 'Renvoyer mon dossier' : 'Soumettre pour vérification'}
             </Button>
           </form>
@@ -240,7 +250,7 @@ function VerificationInner() {
       {account?.kycStatus === 'VERIFIE' && (
         <Alert tone="success">Votre compte est vérifié — rien de plus à faire ici.</Alert>
       )}
-    </main>
+    </div>
   );
 }
 

@@ -10,7 +10,7 @@ import { ABIDJAN_CENTER, type GeoPoint } from '@monbail/domain';
 const PIN = L.divIcon({
   className: 'mb-carte-pin',
   html: `<svg width="30" height="42" viewBox="0 0 30 42" xmlns="http://www.w3.org/2000/svg">
-    <path d="M15 0C6.7 0 0 6.7 0 15c0 10.5 13.4 25.6 14 26.2a1.3 1.3 0 0 0 2 0C16.6 40.6 30 25.5 30 15 30 6.7 23.3 0 15 0z" fill="#0f766e"/>
+    <path d="M15 0C6.7 0 0 6.7 0 15c0 10.5 13.4 25.6 14 26.2a1.3 1.3 0 0 0 2 0C16.6 40.6 30 25.5 30 15 30 6.7 23.3 0 15 0z" fill="#15803D"/>
     <circle cx="15" cy="15" r="6" fill="#fff"/>
   </svg>`,
   iconSize: [30, 42],

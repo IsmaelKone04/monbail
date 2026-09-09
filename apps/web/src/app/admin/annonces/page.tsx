@@ -4,9 +4,18 @@ import Image from 'next/image';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ListingModerationView } from '@monbail/domain';
-import { AdminNav } from '@/components/admin-nav';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Spinner,
+} from '@/components/ui';
 import { useAdminPendingListings } from '@/lib/queries';
 import {
   COMMUNE_LABEL,
@@ -51,42 +60,50 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
     }
   }
 
-  if (isLoading || !data) return <Card>Chargement du dossier…</Card>;
+  if (isLoading || !data) {
+    return (
+      <Card>
+        <p className="text-sm text-faint">Chargement du dossier…</p>
+      </Card>
+    );
+  }
 
   return (
     <Card className="space-y-4">
       {error && <Alert tone="error">{error}</Alert>}
 
-      <div className="grid gap-1 text-sm text-slate-600">
+      <div className="grid gap-1 text-sm text-muted">
         <p>
-          <span className="font-medium text-slate-800">{data.titre}</span> —{' '}
-          {COMMUNE_LABEL[data.commune]} · {data.quartier}
+          <span className="font-medium text-ink">{data.titre}</span> — {COMMUNE_LABEL[data.commune]} ·{' '}
+          {data.quartier}
         </p>
         <p>{data.description}</p>
         <p>
-          <span className="font-medium">{TRANSACTION_TYPE_LABEL[data.transactionType]}</span> ·{' '}
-          {PROPERTY_TYPE_LABEL[data.type]} · {data.surfaceM2} m²
-          {data.nombrePieces != null ? ` · ${data.nombrePieces} pièce(s)` : ''} ·{' '}
-          {montantAnnonce(data)}
+          <span className="font-medium text-ink">
+            {TRANSACTION_TYPE_LABEL[data.transactionType]}
+          </span>{' '}
+          · {PROPERTY_TYPE_LABEL[data.type]} · {data.surfaceM2} m²
+          {data.nombrePieces != null ? ` · ${data.nombrePieces} pièce(s)` : ''} · {montantAnnonce(data)}
           {data.transactionType === 'LOCATION' && data.avanceMois != null
             ? ` · avance ${data.avanceMois} mois · caution ${data.cautionMois ?? 0} mois`
             : ''}
         </p>
         <p>Adresse : {data.adresseDeclaree}</p>
         <p>
-          Propriétaire : KYC <Badge tone={data.proprietaireKyc === 'VERIFIE' ? 'success' : 'danger'}>
+          Propriétaire : KYC{' '}
+          <Badge tone={data.proprietaireKyc === 'VERIFIE' ? 'success' : 'danger'}>
             {KYC_LABEL[data.proprietaireKyc as keyof typeof KYC_LABEL] ?? data.proprietaireKyc}
           </Badge>{' '}
           · {data.proprietairePhone}
         </p>
       </div>
 
-      <div className="rounded-lg bg-slate-50 p-3 text-sm">
-        <p className="font-medium">Rattachement</p>
+      <div className="rounded-sm bg-sunken p-3 text-sm">
+        <p className="font-medium text-ink">Rattachement</p>
         {data.zoneNonDesservie && (
-          <p className="text-amber-700">Quartier déclaré non desservi par la CIE/SODECI.</p>
+          <p className="text-premium">Quartier déclaré non desservi par la CIE/SODECI.</p>
         )}
-        <ul className="text-slate-600">
+        <ul className="text-muted">
           {data.compteurCie && <li>Compteur CIE : {data.compteurCie}</li>}
           {data.compteurSodeci && <li>Compteur SODECI : {data.compteurSodeci}</li>}
           {data.referenceFonciere && <li>Référence foncière : {data.referenceFonciere}</li>}
@@ -97,7 +114,7 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
       </div>
 
       <div>
-        <p className="text-sm font-medium">Photos originales</p>
+        <p className="text-sm font-medium text-ink">Photos originales</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {data.photosOriginales.map((p) => (
             <a key={p.id} href={p.viewUrl} target="_blank" rel="noreferrer" className="block">
@@ -107,7 +124,7 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
                 width={128}
                 height={96}
                 sizes="128px"
-                className="h-24 w-32 rounded border object-cover"
+                className="h-24 w-32 rounded-sm object-cover ring-1 ring-inset ring-ink/[0.08]"
               />
             </a>
           ))}
@@ -119,13 +136,17 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
       </Field>
 
       <div className="flex flex-wrap gap-2">
-        <Button onClick={() => decide('PUBLIER')} loading={busy === 'PUBLIER'}>
+        <Button variant="brand" onClick={() => decide('PUBLIER')} loading={busy === 'PUBLIER'}>
           Publier
         </Button>
         <Button variant="danger" onClick={() => decide('REJETER')} loading={busy === 'REJETER'}>
           Rejeter
         </Button>
-        <Button variant="secondary" onClick={() => decide('SUSPENDRE')} loading={busy === 'SUSPENDRE'}>
+        <Button
+          variant="secondary"
+          onClick={() => decide('SUSPENDRE')}
+          loading={busy === 'SUSPENDRE'}
+        >
           Suspendre
         </Button>
         <Button variant="ghost" type="button" onClick={onDone}>
@@ -141,27 +162,37 @@ function AdminAnnoncesInner() {
   const [selected, setSelected] = useState<string | null>(null);
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
-      <h1 className="text-2xl font-bold">Administration</h1>
-      <AdminNav />
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Administration"
+        title={`Modération des annonces${rows?.length ? ` · ${rows.length}` : ''}`}
+      />
 
-      {isLoading && <p className="text-sm text-slate-500">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
       {error && <Alert tone="error">Chargement impossible.</Alert>}
-      {rows && rows.length === 0 && <Alert tone="success">Aucune annonce en attente. 🎉</Alert>}
+      {rows && rows.length === 0 && (
+        <EmptyState title="Aucune annonce en attente">
+          Les annonces déposées par les bailleurs passent ici avant publication.
+        </EmptyState>
+      )}
 
       {rows && rows.length > 0 && (
-        <ul className="divide-y rounded-xl border border-slate-200 bg-white">
+        <ul className="overflow-hidden rounded-lg bg-surface ring-1 ring-inset ring-ink/[0.06]">
           {rows.map((row) => (
-            <li key={row.id} className="px-4 py-3">
+            <li key={row.id} className="border-b border-ink/[0.05] px-4 py-3 last:border-0">
               <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="font-medium">
-                    <span className="mr-1 rounded bg-slate-100 px-1 text-[11px] font-semibold text-slate-600">
+                <div className="min-w-0">
+                  <p className="font-medium text-ink">
+                    <span className="mr-1.5 rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium text-muted">
                       {TRANSACTION_TYPE_LABEL[row.transactionType]}
                     </span>
                     {row.titre}
                   </p>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-faint">
                     {PROPERTY_TYPE_LABEL[row.type]} · {COMMUNE_LABEL[row.commune]} · {row.quartier} ·{' '}
                     {formatXOF(row.montant)}
                     {row.transactionType === 'LOCATION' ? '/mois' : ''} · {row.nbPhotos} photo(s) ·{' '}
@@ -172,6 +203,7 @@ function AdminAnnoncesInner() {
                 </div>
                 <Button
                   variant="secondary"
+                  size="sm"
                   onClick={() => setSelected(selected === row.id ? null : row.id)}
                 >
                   {selected === row.id ? 'Masquer' : 'Examiner'}
@@ -186,7 +218,7 @@ function AdminAnnoncesInner() {
           ))}
         </ul>
       )}
-    </main>
+    </div>
   );
 }
 

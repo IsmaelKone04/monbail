@@ -1602,3 +1602,72 @@ lint test` 11/11 (api 123 tests) ; image web reconstruite, conteneur sain ;
 
 **Suite** : M19 — espace compte + admin web (tableau de bord asymétrique,
 tableaux épurés, 10 écrans d'administration).
+
+---
+
+## 2026-09-09 — Lot E, jalon M19 : espace compte + administration web à la charte « Silent Luxury » — `__HASH_M19__`
+
+**Contexte** : 3ᵉ des 4 jalons du Lot E. Après les fondations (M17) et les
+parcours publics (M18), refonte de **toutes les pages authentifiées** — les
+~25 écrans de l'espace compte et les 10 écrans d'administration — selon la même
+charte. Axe UX prioritaire du jalon : **remplacer la navigation de compte
+enfouie dans un menu déroulant du header par un rail persistant** (bureau) /
+une barre défilante en tête (mobile), pour « optimiser les flux » comme demandé.
+
+**Coquilles (nouveau)** :
+
+- [apps/web/src/app/compte/layout.tsx](../apps/web/src/app/compte/layout.tsx) —
+  disposition asymétrique : rail de navigation à gauche
+  (`lg:grid-cols-[212px_minmax(0,1fr)]`), colonne de contenu à droite. Le fil de
+  discussion plein écran (`/compte/messages/[id]`) sort du rail et garde sa
+  hauteur propre.
+- [apps/web/src/components/compte-nav.tsx](../apps/web/src/components/compte-nav.tsx)
+  — rail groupé (« suivi » / « paramètres »), items filtrés par rôle
+  (propriétaire/gestionnaire, admin) ; barre de pastilles défilante sur mobile.
+- [apps/web/src/app/admin/layout.tsx](../apps/web/src/app/admin/layout.tsx) +
+  `admin-nav.tsx` réécrit en rail latéral (fini l'onglet `border-b` `slate`).
+  Les pages d'admin ne portent plus leur propre `<h1>Administration</h1>` ni
+  `<AdminNav />` : la coquille s'en charge.
+
+**Primitives ajoutées** (`components/ui/`) :
+
+- `Table` / `THead` / `TBody` / `TR` / `TH` / `TD` — tableau « Silent Luxury »
+  packagé : aucun filet vertical, séparateurs horizontaux à 5 %, en-têtes
+  `faint` en petites capitales espacées, `TH`/`TD` `numeric` pour les colonnes
+  de montants (`tabular` + alignement à droite), conteneur `overflow-x-auto`.
+- `EmptyState` — état vide sobre (cadre pointillé discret, message posé, action
+  facultative), pour homogénéiser la douzaine de « Vous n'avez rien ici ».
+
+**Espace compte** — tableau de bord repensé (identité + statut KYC mis en avant,
+mosaïque d'accès rapides), profil / mot de passe / vérification KYC / score
+(jauge aux couleurs de la charte) / agence, séquestres location & vente (lignes
+de montants tabulaires, tableau des paiements en primitive `Table`), messagerie
+(liste + fil : bulles `bg-brand` / `bg-sunken`, entrée à fond `sunken`),
+réservations, reçus (reçu imprimable en `Table`), services, recherches & alertes,
+annonces (liste + promotion + **formulaire de dépôt** et **modification**).
+
+**Administration** — tableau de bord en mosaïque de `Stat` (cellules d'alerte en
+`critical-wash`), modération KYC / agences / annonces (listes en carte,
+panneaux d'examen), séquestres & litiges (intégrité du grand livre, arbitrage,
+acte notarié), support (liste + panneau, notes internes en `premium-wash`),
+services (demandes + prestataires, pastilles de communes), packs vente, tarifs,
+reçus.
+
+**Composants partagés migrés** : `prix-suggere` (verdicts recolorés :
+`brand`/`premium`/`critical`), `mediation-panel` (bulles, `Textarea`),
+`formulaire-annonce` (pas-à-pas en pastilles, cases à cocher, `Textarea`,
+récapitulatif `sunken`), `carte-position` (+ épingle au vert de la charte).
+
+**Détails** : plus aucun `<textarea>` brut ni case à cocher non stylée dans
+l'espace authentifié ; états de chargement uniformisés en `Spinner` centré ;
+liens `Link` enveloppant un `Button` convertis en `Button asChild`.
+
+**Vérification** : `typecheck` + `lint` (« No ESLint warnings or errors ») +
+`build` web OK (44/44 pages, JS partagé 103 kB inchangé — les coquilles sont des
+layouts, pas des routes) ; `turbo run typecheck lint test` 11/11 (api 123 tests) ;
+image web reconstruite, conteneur sain, les 23 routes compte/admin répondent 200 ;
+**suite E2E complète 11/11**.
+
+**Suite** : M20 — application mobile Expo (barre de navigation transparente
+`expo-blur`, cartes `rounded-2xl`, transitions latérales iOS
+`react-native-reanimated`).

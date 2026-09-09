@@ -23,7 +23,8 @@ import {
 } from '@monbail/domain';
 import { CartePosition } from '@/components/carte/carte-position';
 import { PrixSuggere } from '@/components/prix-suggere';
-import { Alert, Button, Card, Field, Input, Select } from '@/components/ui';
+import { Alert, Button, Card, CardTitle, Field, Input, Select, Textarea } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import { COMMUNE_LABEL, PROPERTY_CATEGORY_LABEL, PROPERTY_TYPE_LABEL, formatXOF } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
@@ -84,6 +85,8 @@ const TRANSACTIONS: { cle: Transaction; label: string }[] = [
   { cle: 'VENTE', label: 'Vendre' },
   { cle: 'COURTE_DUREE', label: 'Courte durée' },
 ];
+
+const CHECKBOX = 'h-4 w-4 shrink-0 rounded-[5px] border-ink/20 text-brand focus:ring-brand/30';
 
 export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolean }) {
   const { authFetch } = useSession();
@@ -324,20 +327,21 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
   return (
     <div className="space-y-5">
       {/* Progression */}
-      <ol className="flex flex-wrap gap-2 text-xs">
+      <ol className="flex flex-wrap gap-1.5 text-xs">
         {plan.etapes.map((e, i) => (
           <li key={e.cle}>
             <button
               type="button"
               onClick={() => i < etape && setEtape(i)}
               disabled={i > etape}
-              className={`rounded-full px-3 py-1 font-medium transition ${
+              className={cn(
+                'rounded-full px-3 py-1 font-medium transition-colors duration-fast ease-out',
                 i === etape
-                  ? 'bg-brand text-white'
+                  ? 'bg-ink text-surface'
                   : i < etape
                     ? 'bg-brand-light text-brand-dark hover:bg-brand-light/70'
-                    : 'bg-slate-100 text-slate-400'
-              }`}
+                    : 'bg-sunken text-faint',
+              )}
             >
               {i + 1}. {e.titre}
             </button>
@@ -348,15 +352,15 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
       {error && <Alert tone="error">{error}</Alert>}
 
       <Card className="space-y-4">
-        <div>
-          <h2 className="text-lg font-semibold">{etapeCourante?.titre}</h2>
-          <p className="text-sm text-slate-500">{etapeCourante?.description}</p>
+        <div className="space-y-1">
+          <h2 className="text-lg font-medium tracking-tight text-ink">{etapeCourante?.titre}</h2>
+          <p className="text-sm text-muted">{etapeCourante?.description}</p>
         </div>
 
         {etapeCourante?.cle === 'nature' && (
           <div className="space-y-4">
             <Field label="Je veux…">
-              <div className="inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 p-1 text-sm">
+              <div className="inline-flex flex-wrap gap-1 rounded-full bg-sunken p-1 text-sm">
                 {TRANSACTIONS.map((t) => (
                   <button
                     key={t.cle}
@@ -367,9 +371,12 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
                         t.cle === 'COURTE_DUREE' ? PropertyCategory.HABITATION : categorie,
                       )
                     }
-                    className={`rounded-md px-4 py-1.5 font-medium transition ${
-                      f.transactionType === t.cle ? 'bg-brand text-white' : 'text-slate-600'
-                    }`}
+                    className={cn(
+                      'rounded-full px-4 py-1.5 font-medium transition-colors duration-fast ease-out',
+                      f.transactionType === t.cle
+                        ? 'bg-surface text-ink shadow-xs'
+                        : 'text-muted hover:text-ink',
+                    )}
                   >
                     {t.label}
                   </button>
@@ -387,13 +394,14 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
                       type="button"
                       disabled={!ok}
                       onClick={() => choisirNature(f.transactionType, cat)}
-                      className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                      className={cn(
+                        'rounded-sm px-3 py-2 text-sm font-medium ring-1 ring-inset transition-colors duration-fast ease-out',
                         categorie === cat && ok
-                          ? 'border-brand bg-brand-light text-brand-dark'
+                          ? 'bg-brand-light text-brand-dark ring-brand/25'
                           : ok
-                            ? 'border-slate-200 text-slate-600 hover:border-brand'
-                            : 'cursor-not-allowed border-slate-100 text-slate-300'
-                      }`}
+                            ? 'bg-surface text-muted ring-ink/[0.09] hover:text-ink hover:ring-ink/[0.16]'
+                            : 'cursor-not-allowed bg-surface text-faint ring-ink/[0.05]',
+                      )}
                     >
                       {PROPERTY_CATEGORY_LABEL[cat]}
                     </button>
@@ -431,8 +439,7 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
               />
             </Field>
             <Field label="Description">
-              <textarea
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+              <Textarea
                 rows={4}
                 value={f.description}
                 onChange={(e) => set('description', e.target.value)}
@@ -449,17 +456,27 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
                 </Field>
               )}
               {plan.meubleAutorise && !plan.meubleForce && (
-                <label className="flex items-center gap-2 pt-6 text-sm text-slate-700">
-                  <input type="checkbox" checked={f.meuble} onChange={(e) => set('meuble', e.target.checked)} />
+                <label className="flex items-center gap-2 pt-6 text-sm text-ink">
+                  <input
+                    type="checkbox"
+                    className={CHECKBOX}
+                    checked={f.meuble}
+                    onChange={(e) => set('meuble', e.target.checked)}
+                  />
                   Meublé
                 </label>
               )}
             </div>
             {plan.meubleForce && (
-              <p className="text-xs text-slate-500">La courte durée est toujours meublée.</p>
+              <p className="text-xs text-muted">La courte durée est toujours meublée.</p>
             )}
-            <label className="flex items-center gap-2 text-sm text-slate-700">
-              <input type="checkbox" checked={f.indivision} onChange={(e) => set('indivision', e.target.checked)} />
+            <label className="flex items-center gap-2 text-sm text-ink">
+              <input
+                type="checkbox"
+                className={CHECKBOX}
+                checked={f.indivision}
+                onChange={(e) => set('indivision', e.target.checked)}
+              />
               Bien détenu en indivision (succession)
             </label>
           </div>
@@ -583,9 +600,10 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
 
         {etapeCourante?.cle === 'rattachement' && (
           <div className="space-y-3">
-            <label className="flex items-center gap-2 text-sm text-slate-700">
+            <label className="flex items-center gap-2 text-sm text-ink">
               <input
                 type="checkbox"
+                className={CHECKBOX}
                 checked={f.zoneNonDesservie}
                 onChange={(e) => set('zoneNonDesservie', e.target.checked)}
               />
@@ -597,7 +615,7 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
                 au niveau « non vérifiée » jusqu’à une visite terrain.
               </Alert>
             ) : (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted">
                 {plan.referenceFonciereObligatoire
                   ? 'Pour une vente, la référence foncière est obligatoire.'
                   : 'Renseignez au moins un identifiant.'}
@@ -634,9 +652,9 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
                 onChange={(e) => setPhotos(Array.from(e.target.files ?? []))}
               />
             </Field>
-            <p className="text-xs text-slate-500">{photos.length} photo(s) sélectionnée(s)</p>
+            <p className="text-xs text-muted">{photos.length} photo(s) sélectionnée(s)</p>
             <Recapitulatif f={f} photos={photos.length} plan={plan} />
-            {progress && <p className="text-sm text-slate-500">{progress}</p>}
+            {progress && <p className="text-sm text-muted">{progress}</p>}
           </div>
         )}
       </Card>
@@ -646,7 +664,7 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
           ← Précédent
         </Button>
         {derniereEtape ? (
-          <Button onClick={envoyer} loading={busy} disabled={!peutPublier}>
+          <Button variant="brand" onClick={envoyer} loading={busy} disabled={!peutPublier}>
             Envoyer en modération
           </Button>
         ) : (
@@ -722,7 +740,7 @@ function BlocSejour({
       </div>
 
       <fieldset className="space-y-1.5">
-        <legend className="text-xs font-medium text-slate-600">Règlement intérieur</legend>
+        <legend className="text-xs font-medium text-muted">Règlement intérieur</legend>
         {(
           [
             ['cdAnimaux', 'Animaux acceptés'],
@@ -731,16 +749,20 @@ function BlocSejour({
             ['cdFetes', 'Fêtes / événements autorisés'],
           ] as const
         ).map(([key, label]) => (
-          <label key={key} className="flex items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" checked={f[key]} onChange={(e) => set(key, e.target.checked)} />
+          <label key={key} className="flex items-center gap-2 text-sm text-ink">
+            <input
+              type="checkbox"
+              className={CHECKBOX}
+              checked={f[key]}
+              onChange={(e) => set(key, e.target.checked)}
+            />
             {label}
           </label>
         ))}
       </fieldset>
 
       <Field label="Règles complémentaires (facultatif)">
-        <textarea
-          className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+        <Textarea
           rows={3}
           value={f.cdRegles}
           onChange={(e) => set('cdRegles', e.target.value)}
@@ -787,13 +809,15 @@ function Recapitulatif({
   lignes.push(['Photos', String(photos)]);
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
-      <p className="mb-1 font-medium text-slate-700">Récapitulatif</p>
-      <dl className="grid grid-cols-2 gap-y-0.5 text-slate-600">
+    <div className="rounded-sm bg-sunken p-4 text-sm">
+      <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-faint">
+        Récapitulatif
+      </p>
+      <dl className="grid grid-cols-2 gap-y-1 text-muted">
         {lignes.map(([k, v]) => (
           <div key={k} className="contents">
             <dt>{k}</dt>
-            <dd className="text-right font-medium">{v}</dd>
+            <dd className="tabular text-right font-medium text-ink">{v}</dd>
           </div>
         ))}
       </dl>

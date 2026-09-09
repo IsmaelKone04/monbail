@@ -4,7 +4,21 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { MobileMoneyOperator } from '@monbail/domain';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  Field,
+  Input,
+  Select,
+  Spinner,
+  Table,
+  TBody,
+  TD,
+  TR,
+} from '@/components/ui';
 import { RequireAuth } from '@/components/require-auth';
 import { useSaleEscrow } from '@/lib/queries';
 import {
@@ -64,7 +78,7 @@ function ArrhesForm({ saleEscrowId }: { saleEscrowId: string }) {
           placeholder="+2250700000000"
         />
       </Field>
-      <Button type="submit" loading={busy}>
+      <Button type="submit" variant="brand" loading={busy}>
         Déposer les arrhes
       </Button>
     </form>
@@ -99,7 +113,7 @@ function CompromisForm({ saleEscrowId }: { saleEscrowId: string }) {
       <Field label="Référence du compromis (facultatif)">
         <Input value={reference} onChange={(e) => setReference(e.target.value)} />
       </Field>
-      <Button type="submit" loading={busy}>
+      <Button type="submit" variant="brand" loading={busy}>
         Enregistrer le compromis signé
       </Button>
     </form>
@@ -145,6 +159,29 @@ function AnnulerForm({ saleEscrowId }: { saleEscrowId: string }) {
   );
 }
 
+function LigneMontant({
+  terme,
+  valeur,
+  fort = false,
+  separateur = false,
+}: {
+  terme: string;
+  valeur: string;
+  fort?: boolean;
+  separateur?: boolean;
+}) {
+  return (
+    <div
+      className={`flex justify-between ${separateur ? 'border-t border-ink/[0.06] pt-1' : ''} ${
+        fort ? 'font-semibold text-ink' : ''
+      }`}
+    >
+      <dt className={fort ? '' : 'text-muted'}>{terme}</dt>
+      <dd className={`tabular ${fort ? '' : 'font-medium text-ink'}`}>{valeur}</dd>
+    </div>
+  );
+}
+
 function SaleEscrowDetailContent() {
   const params = useParams<{ id: string }>();
   const { data: e, isLoading, error } = useSaleEscrow(params.id);
@@ -152,34 +189,35 @@ function SaleEscrowDetailContent() {
   const [annulerOpen, setAnnulerOpen] = useState(false);
 
   if (isLoading) {
-    return <main className="mx-auto max-w-2xl px-5 py-12 text-sm text-slate-500">Chargement…</main>;
+    return (
+      <div className="grid place-items-center py-32">
+        <Spinner />
+      </div>
+    );
   }
   if (error || !e) {
     return (
-      <main className="mx-auto max-w-2xl px-5 py-12">
+      <div className="max-w-2xl space-y-4">
         <Alert tone="error">Séquestre introuvable.</Alert>
-        <Link
-          href="/compte/sequestres"
-          className="mt-4 inline-block text-sm text-brand hover:underline"
-        >
+        <Link href="/compte/sequestres" className="text-sm text-brand hover:underline">
           ← Mes séquestres
         </Link>
-      </main>
+      </div>
     );
   }
 
   const estVendeurOuAdmin = e.role === 'VENDEUR' || user?.role === 'ADMIN';
 
   return (
-    <main className="mx-auto max-w-2xl space-y-5 px-5 py-8">
+    <div className="max-w-2xl space-y-5">
       <Link href="/compte/sequestres" className="text-sm text-brand hover:underline">
         ← Mes séquestres
       </Link>
 
       <div className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold">Séquestre de vente</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-xl font-medium tracking-tight text-ink">Séquestre de vente</h1>
+          <p className="text-sm text-muted">
             {e.role === 'ACHETEUR' ? 'Vous êtes acheteur' : 'Vous êtes vendeur'} ·{' '}
             <Link href={`/annonces/${e.listingId}`} className="text-brand hover:underline">
               voir l’annonce
@@ -190,30 +228,23 @@ function SaleEscrowDetailContent() {
       </div>
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-700">Montants</h2>
-        <dl className="mt-2 space-y-1 text-sm text-slate-600">
-          <div className="flex justify-between">
-            <dt>Prix de vente</dt>
-            <dd className="font-medium">{formatXOF(e.prixVente)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>Arrhes (sécurisent l’engagement)</dt>
-            <dd className="font-medium">{formatXOF(e.arrhes)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>Frais de dossier</dt>
-            <dd className="font-medium">{formatXOF(e.fraisService)}</dd>
-          </div>
-          <div className="flex justify-between border-t border-slate-100 pt-1">
-            <dt className="font-semibold text-slate-700">Total à déposer (acheteur)</dt>
-            <dd className="font-semibold">{formatXOF(e.totalADeposer)}</dd>
-          </div>
-          <div className="flex justify-between">
-            <dt>Solde à régler chez le notaire</dt>
-            <dd className="font-medium">{formatXOF(e.soldeChezNotaire)}</dd>
-          </div>
+        <CardTitle>Montants</CardTitle>
+        <dl className="mt-2 space-y-1 text-sm">
+          <LigneMontant terme="Prix de vente" valeur={formatXOF(e.prixVente)} />
+          <LigneMontant terme="Arrhes (sécurisent l’engagement)" valeur={formatXOF(e.arrhes)} />
+          <LigneMontant terme="Frais de dossier" valeur={formatXOF(e.fraisService)} />
+          <LigneMontant
+            terme="Total à déposer (acheteur)"
+            valeur={formatXOF(e.totalADeposer)}
+            fort
+            separateur
+          />
+          <LigneMontant
+            terme="Solde à régler chez le notaire"
+            valeur={formatXOF(e.soldeChezNotaire)}
+          />
         </dl>
-        <p className="mt-3 text-xs text-slate-500">
+        <p className="mt-3 text-xs text-faint">
           La libération des fonds au vendeur est déclenchée par monbail après constatation de l’acte
           notarié. {e.notaireNom ? `Notaire : ${e.notaireNom}.` : ''}
         </p>
@@ -221,7 +252,7 @@ function SaleEscrowDetailContent() {
 
       {e.role === 'ACHETEUR' && e.state === 'INITIEE' && (
         <Card>
-          <h2 className="text-sm font-semibold text-slate-700">Déposer les arrhes</h2>
+          <CardTitle>Déposer les arrhes</CardTitle>
           <div className="mt-3">
             <ArrhesForm saleEscrowId={e.id} />
           </div>
@@ -234,8 +265,8 @@ function SaleEscrowDetailContent() {
 
       {estVendeurOuAdmin && e.state === 'ARRHES_SECURISEES' && (
         <Card>
-          <h2 className="text-sm font-semibold text-slate-700">Compromis de vente</h2>
-          <p className="mt-1 text-xs text-slate-500">
+          <CardTitle>Compromis de vente</CardTitle>
+          <p className="mt-1 text-xs text-faint">
             Enregistrez la signature du compromis chez le notaire pour poursuivre.
           </p>
           <div className="mt-3">
@@ -256,7 +287,7 @@ function SaleEscrowDetailContent() {
           <button
             type="button"
             onClick={() => setAnnulerOpen((o) => !o)}
-            className="text-sm font-medium text-red-600 hover:underline"
+            className="text-sm font-medium text-critical hover:underline"
           >
             {annulerOpen ? 'Fermer' : 'Annuler la vente'}
           </button>
@@ -270,16 +301,16 @@ function SaleEscrowDetailContent() {
 
       {e.paiements.length > 0 && (
         <Card>
-          <h2 className="text-sm font-semibold text-slate-700">Paiements</h2>
-          <table className="mt-2 w-full text-sm">
-            <tbody>
+          <CardTitle>Paiements</CardTitle>
+          <Table className="mt-2">
+            <TBody>
               {e.paiements.map((p) => (
-                <tr key={p.id} className="border-b border-slate-100 last:border-0">
-                  <td className="py-1.5 text-slate-600">
-                    {PAYMENT_PURPOSE_LABEL[p.purpose] ?? p.purpose}
-                  </td>
-                  <td className="py-1.5 text-right font-medium">{formatXOF(p.amount)}</td>
-                  <td className="py-1.5 text-right">
+                <TR key={p.id}>
+                  <TD className="text-muted">{PAYMENT_PURPOSE_LABEL[p.purpose] ?? p.purpose}</TD>
+                  <TD numeric className="font-medium">
+                    {formatXOF(p.amount)}
+                  </TD>
+                  <TD className="text-right">
                     <Badge
                       tone={
                         p.status === 'CONFIRME'
@@ -291,26 +322,26 @@ function SaleEscrowDetailContent() {
                     >
                       {PAYMENT_STATUS_LABEL[p.status] ?? p.status}
                     </Badge>
-                  </td>
-                </tr>
+                  </TD>
+                </TR>
               ))}
-            </tbody>
-          </table>
+            </TBody>
+          </Table>
         </Card>
       )}
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-700">Historique</h2>
-        <ol className="mt-2 space-y-1.5 text-sm text-slate-600">
+        <CardTitle>Historique</CardTitle>
+        <ol className="mt-2 space-y-1.5 text-sm text-muted">
           {e.evenements.map((ev, i) => (
             <li key={i} className="flex justify-between gap-2">
               <span>{ev.evenement.replace(/_/g, ' ').toLowerCase()}</span>
-              <span className="text-xs text-slate-400">{formatDate(ev.le)}</span>
+              <span className="text-xs text-faint">{formatDate(ev.le)}</span>
             </li>
           ))}
         </ol>
       </Card>
-    </main>
+    </div>
   );
 }
 

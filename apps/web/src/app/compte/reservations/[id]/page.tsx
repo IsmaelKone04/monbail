@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileMoneyOperator, type ReservationDetail } from '@monbail/domain';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import { Alert, Badge, Button, Card, CardTitle, Field, Input, Select, Spinner } from '@/components/ui';
 import { useReservation } from '@/lib/queries';
 import {
   CANCELLATION_POLICY_LABEL,
@@ -53,13 +53,14 @@ function Actions({ r }: { r: ReservationDetail }) {
 
   return (
     <Card className="space-y-3">
-      <h2 className="text-sm font-semibold text-slate-700">Actions</h2>
+      <CardTitle>Actions</CardTitle>
       {error && <Alert tone="error">{error}</Alert>}
       {info && <Alert tone="success">{info}</Alert>}
 
       {estHote && r.status === 'DEMANDE' && (
         <div className="flex flex-wrap gap-2">
           <Button
+            variant="brand"
             loading={busy === 'acc'}
             onClick={() =>
               call('acc', '/reservations/decision', {
@@ -88,9 +89,8 @@ function Actions({ r }: { r: ReservationDetail }) {
 
       {estVoyageur && r.status === 'ACCEPTEE' && (
         <div className="space-y-2">
-          <p className="text-xs text-slate-500">
-            Payez le séjour avant le{' '}
-            {r.paiementEcheanceLe ? formatDate(r.paiementEcheanceLe) : '—'}.
+          <p className="text-xs text-faint">
+            Payez le séjour avant le {r.paiementEcheanceLe ? formatDate(r.paiementEcheanceLe) : '—'}.
           </p>
           <div className="grid grid-cols-2 gap-2">
             <Field label="Opérateur">
@@ -103,10 +103,15 @@ function Actions({ r }: { r: ReservationDetail }) {
               </Select>
             </Field>
             <Field label="Numéro payeur">
-              <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+2250700000000" />
+              <Input
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+2250700000000"
+              />
             </Field>
           </div>
           <Button
+            variant="brand"
             loading={busy === 'pay'}
             onClick={() =>
               call('pay', '/reservations/financer', {
@@ -123,24 +128,23 @@ function Actions({ r }: { r: ReservationDetail }) {
 
       {estVoyageur && r.status === 'CONFIRMEE' && (
         <Button
+          variant="brand"
           loading={busy === 'arr'}
-          onClick={() =>
-            call('arr', '/reservations/confirmer-arrivee', { reservationId: r.id })
-          }
+          onClick={() => call('arr', '/reservations/confirmer-arrivee', { reservationId: r.id })}
         >
           Je suis arrivé(e)
         </Button>
       )}
 
       {['DEMANDE', 'ACCEPTEE', 'CONFIRMEE'].includes(r.status) && (
-        <div className="space-y-2 border-t border-slate-100 pt-3">
+        <div className="space-y-2 border-t border-ink/[0.06] pt-3">
           <Field label={estHote ? 'Motif d’annulation (obligatoire)' : 'Motif (facultatif)'}>
             <Input value={motif} onChange={(e) => setMotif(e.target.value)} />
           </Field>
           {estVoyageur && r.apercuAnnulation && (
-            <p className="text-xs text-slate-500">
-              En annulant maintenant : remboursement de {r.apercuAnnulation.remboursePct}% du séjour
-              ({formatXOF(r.apercuAnnulation.remboursementVoyageur)}), hors frais de service.
+            <p className="text-xs text-faint">
+              En annulant maintenant : remboursement de {r.apercuAnnulation.remboursePct}% du séjour (
+              {formatXOF(r.apercuAnnulation.remboursementVoyageur)}), hors frais de service.
             </p>
           )}
           <Button
@@ -159,16 +163,14 @@ function Actions({ r }: { r: ReservationDetail }) {
       )}
 
       {(r.status === 'CONFIRMEE' || r.status === 'EN_COURS') && (
-        <div className="space-y-2 border-t border-slate-100 pt-3">
+        <div className="space-y-2 border-t border-ink/[0.06] pt-3">
           <Field label="Un problème ? Décrivez-le (litige)">
             <Input value={motif} onChange={(e) => setMotif(e.target.value)} />
           </Field>
           <Button
             variant="secondary"
             loading={busy === 'lit'}
-            onClick={() =>
-              call('lit', '/reservations/litige', { reservationId: r.id, motif })
-            }
+            onClick={() => call('lit', '/reservations/litige', { reservationId: r.id, motif })}
           >
             Ouvrir un litige
           </Button>
@@ -176,7 +178,7 @@ function Actions({ r }: { r: ReservationDetail }) {
       )}
 
       {s === 'SEJOUR_EN_COURS' && r.sequestre?.liberationPrevueLe && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-faint">
           Fonds libérés à l’hôte le {formatDate(r.sequestre.liberationPrevueLe)} sans litige.
         </p>
       )}
@@ -189,31 +191,37 @@ function ReservationContent() {
   const { data: r, isLoading, error } = useReservation(params.id);
 
   if (isLoading) {
-    return <main className="mx-auto max-w-3xl px-5 py-12 text-sm text-slate-500">Chargement…</main>;
+    return (
+      <div className="grid place-items-center py-32">
+        <Spinner />
+      </div>
+    );
   }
   if (error || !r) {
     return (
-      <main className="mx-auto max-w-3xl px-5 py-12">
+      <div className="max-w-3xl space-y-4">
         <Alert tone="error">Réservation introuvable.</Alert>
-        <Link href="/compte/reservations" className="mt-4 inline-block text-sm text-brand hover:underline">
+        <Link href="/compte/reservations" className="text-sm text-brand hover:underline">
           ← Mes réservations
         </Link>
-      </main>
+      </div>
     );
   }
 
   const ri = r.reglementInterieur;
 
   return (
-    <main className="mx-auto max-w-3xl space-y-5 px-5 py-8">
+    <div className="max-w-3xl space-y-5">
       <Link href="/compte/reservations" className="text-sm text-brand hover:underline">
         ← Mes réservations
       </Link>
 
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">{r.listingTitre}</h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <h1 className="text-2xl font-medium tracking-tight text-ink sm:text-[28px]">
+            {r.listingTitre}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
             {formatDate(r.dateArrivee)} → {formatDate(r.dateDepart)} · {r.nbNuits} nuit(s) ·{' '}
             {r.nbVoyageurs} voyageur(s)
           </p>
@@ -226,58 +234,58 @@ function ReservationContent() {
       </Link>
 
       <Card>
-        <h2 className="text-sm font-semibold text-slate-700">Le séjour</h2>
-        <dl className="mt-2 grid grid-cols-2 gap-y-1 text-sm text-slate-600">
+        <CardTitle>Le séjour</CardTitle>
+        <dl className="mt-2 grid grid-cols-2 gap-y-1 text-sm text-muted">
           <dt>Prix du séjour</dt>
-          <dd className="text-right font-medium">{formatXOF(r.montantSejour)}</dd>
+          <dd className="tabular text-right font-medium text-ink">{formatXOF(r.montantSejour)}</dd>
           {r.sequestre && (
             <>
               <dt>Frais de service</dt>
-              <dd className="text-right font-medium">{formatXOF(r.sequestre.fraisService)}</dd>
+              <dd className="tabular text-right font-medium text-ink">
+                {formatXOF(r.sequestre.fraisService)}
+              </dd>
               <dt>Total déposé</dt>
-              <dd className="text-right font-medium">{formatXOF(r.sequestre.totalADeposer)}</dd>
+              <dd className="tabular text-right font-medium text-ink">
+                {formatXOF(r.sequestre.totalADeposer)}
+              </dd>
             </>
           )}
           <dt>Arrivée</dt>
-          <dd className="text-right font-medium">
+          <dd className="text-right font-medium text-ink">
             {r.heureArriveeDebut} – {r.heureArriveeFin}
           </dd>
           <dt>Départ avant</dt>
-          <dd className="text-right font-medium">{r.heureDepart}</dd>
+          <dd className="text-right font-medium text-ink">{r.heureDepart}</dd>
           <dt>Annulation</dt>
-          <dd className="text-right font-medium">
+          <dd className="text-right font-medium text-ink">
             {CANCELLATION_POLICY_LABEL[r.politiqueAnnulation]}
           </dd>
         </dl>
-        <ul className="mt-2 space-y-0.5 text-xs text-slate-600">
+        <ul className="mt-2 space-y-0.5 text-xs text-muted">
           <li>{ri.animauxAutorises ? '✓' : '✕'} Animaux</li>
           <li>{ri.fumeurAutorise ? '✓' : '✕'} Fumeur</li>
           <li>{ri.mineursAutorises ? '✓' : '✕'} Mineurs</li>
           <li>{ri.fetesAutorisees ? '✓' : '✕'} Fêtes / événements</li>
         </ul>
         {ri.reglesComplementaires && (
-          <p className="mt-2 whitespace-pre-line text-xs text-slate-600">
-            {ri.reglesComplementaires}
-          </p>
+          <p className="mt-2 whitespace-pre-line text-xs text-muted">{ri.reglesComplementaires}</p>
         )}
         {r.message && (
-          <p className="mt-2 text-xs text-slate-500">Message du voyageur : « {r.message} »</p>
+          <p className="mt-2 text-xs text-faint">Message du voyageur : « {r.message} »</p>
         )}
-        {r.motifDecision && (
-          <p className="mt-2 text-xs text-slate-500">Motif : {r.motifDecision}</p>
-        )}
+        {r.motifDecision && <p className="mt-2 text-xs text-faint">Motif : {r.motifDecision}</p>}
       </Card>
 
       <Actions r={r} />
 
       {r.sequestre && r.sequestre.paiements.length > 0 && (
         <Card>
-          <h2 className="text-sm font-semibold text-slate-700">Paiements</h2>
-          <ul className="mt-2 space-y-1 text-sm text-slate-600">
+          <CardTitle>Paiements</CardTitle>
+          <ul className="mt-2 space-y-1 text-sm text-muted">
             {r.sequestre.paiements.map((p) => (
               <li key={p.id} className="flex justify-between">
                 <span>{PAYMENT_PURPOSE_LABEL[p.purpose] ?? p.purpose}</span>
-                <span>
+                <span className="tabular">
                   {formatXOF(p.amount)} · {PAYMENT_STATUS_LABEL[p.status] ?? p.status}
                 </span>
               </li>
@@ -285,7 +293,7 @@ function ReservationContent() {
           </ul>
         </Card>
       )}
-    </main>
+    </div>
   );
 }
 

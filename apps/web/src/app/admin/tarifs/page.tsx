@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AdminNav } from '@/components/admin-nav';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button, Card, Field, Input, PageHeader } from '@/components/ui';
 import { useTarifs } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
@@ -65,13 +64,12 @@ function Content() {
   }
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 px-5 py-6">
-      <h1 className="text-2xl font-bold">Administration</h1>
-      <AdminNav />
+    <div className="space-y-5">
+      <PageHeader eyebrow="Administration" title="Tarifs" />
 
       <Card>
-        <h2 className="mb-1 text-sm font-semibold text-slate-700">Barème de la plateforme</h2>
-        <p className="mb-3 text-xs text-slate-500">
+        <h2 className="text-sm font-semibold tracking-tight text-ink">Barème de la plateforme</h2>
+        <p className="mb-3 mt-1 text-xs text-faint">
           Modifiable sans redéploiement. Les fractions sont des taux (0,05 = 5 %).
         </p>
         <form onSubmit={submit} className="space-y-3">
@@ -88,12 +86,12 @@ function Content() {
           ))}
           {error && <Alert tone="error">{error}</Alert>}
           {msg && <Alert tone="success">{msg}</Alert>}
-          <Button type="submit" loading={busy} disabled={user?.role !== 'ADMIN'}>
+          <Button type="submit" variant="brand" loading={busy} disabled={user?.role !== 'ADMIN'}>
             Enregistrer
           </Button>
         </form>
       </Card>
-    </main>
+    </div>
   );
 }
 

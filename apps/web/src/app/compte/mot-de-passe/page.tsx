@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { changePasswordSchema } from '@monbail/domain';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button, Card, Field, Input, PageHeader } from '@/components/ui';
 import { ApiError, useSession } from '@/lib/session';
 
 function ChangePasswordForm() {
@@ -40,12 +40,13 @@ function ChangePasswordForm() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-5 py-10">
-      <h1 className="text-2xl font-bold">Changer mon mot de passe</h1>
-      <p className="mt-1 text-sm text-slate-600">
-        Par sécurité, toutes vos sessions seront fermées après le changement.
-      </p>
-      <Card className="mt-6">
+    <div className="max-w-md space-y-6">
+      <PageHeader
+        eyebrow="Sécurité"
+        title="Changer mon mot de passe"
+        description="Par sécurité, toutes vos sessions seront fermées après le changement."
+      />
+      <Card>
         <form onSubmit={onSubmit} className="space-y-4">
           {error && <Alert tone="error">{error}</Alert>}
           <Field label="Mot de passe actuel">
@@ -67,12 +68,12 @@ function ChangePasswordForm() {
               onChange={(e) => setNewPassword(e.target.value)}
             />
           </Field>
-          <Button type="submit" loading={loading}>
+          <Button type="submit" variant="brand" loading={loading}>
             Mettre à jour
           </Button>
         </form>
       </Card>
-    </main>
+    </div>
   );
 }
 

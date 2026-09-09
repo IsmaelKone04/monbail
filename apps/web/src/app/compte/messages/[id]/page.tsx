@@ -52,7 +52,6 @@ function ThreadContent({ conversationId }: { conversationId: string }) {
     socket?.emit(WS_EVENTS.MESSAGE_READ, { conversationId });
   }, [authFetch, conversationId, queryClient, socket]);
 
-  // Rejoint la room de la conversation dès que le socket est prêt.
   useEffect(() => {
     if (!socket || !connected) return;
     socket.emit('conversation:join', { conversationId });
@@ -138,7 +137,7 @@ function ThreadContent({ conversationId }: { conversationId: string }) {
 
   if (error) {
     return (
-      <main className="mx-auto max-w-2xl px-5 py-8">
+      <main className="mx-auto max-w-2xl px-5 py-10 sm:px-6">
         <Alert tone="error">Conversation introuvable ou inaccessible.</Alert>
         <Link href="/compte/messages" className="mt-3 inline-block text-sm text-brand">
           ← Retour aux messages
@@ -148,29 +147,29 @@ function ThreadContent({ conversationId }: { conversationId: string }) {
   }
 
   return (
-    <main className="mx-auto flex h-[calc(100vh-8rem)] max-w-2xl flex-col px-5 py-6">
-      <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+    <main className="mx-auto flex h-[calc(100vh-8rem)] max-w-2xl flex-col px-5 py-6 sm:px-6">
+      <div className="flex items-center justify-between border-b border-ink/[0.07] pb-3">
         <div>
           <Link href="/compte/messages" className="text-xs text-brand hover:underline">
             ← Messages
           </Link>
-          <h1 className="text-lg font-bold">{autre?.fullName ?? '…'}</h1>
+          <h1 className="text-lg font-medium tracking-tight text-ink">{autre?.fullName ?? '…'}</h1>
           {data && (
             <Link
               href={`/annonces/${data.listingId}`}
-              className="text-xs text-slate-500 hover:underline"
+              className="text-xs text-muted hover:underline"
             >
               {data.listingTitre}
             </Link>
           )}
         </div>
-        <span className="text-xs text-slate-400">{connected ? 'en ligne' : 'reconnexion…'}</span>
+        <span className="text-xs text-faint">{connected ? 'en ligne' : 'reconnexion…'}</span>
       </div>
 
       <div className="flex-1 space-y-2 overflow-y-auto py-4">
-        {isLoading && <p className="text-center text-sm text-slate-400">Chargement…</p>}
+        {isLoading && <p className="text-center text-sm text-faint">Chargement…</p>}
         {data?.aPlusAncien && (
-          <p className="text-center text-xs text-slate-400">
+          <p className="text-center text-xs text-faint">
             Les messages les plus anciens ne sont pas affichés.
           </p>
         )}
@@ -182,7 +181,7 @@ function ThreadContent({ conversationId }: { conversationId: string }) {
                 className={
                   mine
                     ? 'max-w-[80%] rounded-2xl rounded-br-sm bg-brand px-3.5 py-2 text-sm text-white'
-                    : 'max-w-[80%] rounded-2xl rounded-bl-sm bg-slate-100 px-3.5 py-2 text-sm text-slate-800'
+                    : 'max-w-[80%] rounded-2xl rounded-bl-sm bg-sunken px-3.5 py-2 text-sm text-ink'
                 }
               >
                 <p className="whitespace-pre-wrap break-words">{m.body}</p>
@@ -192,7 +191,9 @@ function ThreadContent({ conversationId }: { conversationId: string }) {
                     href={url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={mine ? 'mt-1 block text-xs underline' : 'mt-1 block text-xs text-brand underline'}
+                    className={
+                      mine ? 'mt-1 block text-xs underline' : 'mt-1 block text-xs text-brand underline'
+                    }
                   >
                     Pièce jointe
                   </a>
@@ -201,7 +202,7 @@ function ThreadContent({ conversationId }: { conversationId: string }) {
                   className={
                     mine
                       ? 'mt-1 block text-right text-[10px] text-white/70'
-                      : 'mt-1 block text-right text-[10px] text-slate-400'
+                      : 'mt-1 block text-right text-[10px] text-faint'
                   }
                 >
                   {formatChatTime(m.createdAt)}
@@ -212,21 +213,21 @@ function ThreadContent({ conversationId }: { conversationId: string }) {
           );
         })}
         {autreEcrit && (
-          <p className="text-xs italic text-slate-400">{autre?.fullName ?? 'Votre interlocuteur'} écrit…</p>
+          <p className="text-xs italic text-faint">
+            {autre?.fullName ?? 'Votre interlocuteur'} écrit…
+          </p>
         )}
         <div ref={bottomRef} />
       </div>
 
       <Card className="p-3">
-        <p className="mb-2 text-[11px] text-amber-700">
+        <p className="mb-2 text-[11px] text-premium">
           Ne communiquez jamais votre numéro : ils sont masqués et tout paiement doit passer par le
           séquestre.
         </p>
-        {sendError && (
-          <p className="mb-2 text-xs font-medium text-red-600">{sendError}</p>
-        )}
+        {sendError && <p className="mb-2 text-xs font-medium text-critical">{sendError}</p>}
         {attachments.length > 0 && (
-          <p className="mb-2 text-xs text-slate-500">
+          <p className="mb-2 text-xs text-muted">
             {attachments.length} pièce(s) jointe(s) prête(s)
           </p>
         )}
@@ -243,9 +244,9 @@ function ThreadContent({ conversationId }: { conversationId: string }) {
             rows={1}
             maxLength={2000}
             placeholder="Votre message…"
-            className="max-h-32 flex-1 resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            className="max-h-32 flex-1 resize-none rounded-sm bg-sunken px-3.5 py-2 text-sm text-ink outline-none ring-1 ring-inset ring-transparent transition-[box-shadow,background-color] duration-fast ease-out placeholder:text-faint focus:bg-surface focus:ring-brand/45"
           />
-          <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-xs text-slate-500 hover:bg-slate-50">
+          <label className="cursor-pointer rounded-sm bg-sunken px-3 py-2 text-xs text-muted transition-colors duration-fast ease-out hover:text-ink">
             {uploading ? '…' : '📎'}
             <input
               type="file"
@@ -254,7 +255,7 @@ function ThreadContent({ conversationId }: { conversationId: string }) {
               onChange={(e) => void onPickFile(e.target.files?.[0])}
             />
           </label>
-          <Button type="submit" loading={busy} disabled={!draft.trim()}>
+          <Button type="submit" variant="brand" loading={busy} disabled={!draft.trim()}>
             Envoyer
           </Button>
         </form>

@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { resumeCriteresRecherche, type SavedSearchResults } from '@monbail/domain';
 import { ListingCard } from '@/components/listing-card';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert } from '@/components/ui';
+import { Alert, Spinner } from '@/components/ui';
 import { useSession } from '@/lib/session';
 
 function Inner({ id }: { id: string }) {
@@ -17,23 +17,32 @@ function Inner({ id }: { id: string }) {
   });
 
   return (
-    <main className="mx-auto max-w-5xl px-5 py-8">
+    <div className="space-y-5">
       <Link href="/compte/recherches" className="text-sm text-brand hover:underline">
         ← Mes recherches
       </Link>
 
-      {isLoading && <p className="mt-6 text-sm text-slate-500">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
       {error && <Alert tone="error">Recherche introuvable.</Alert>}
 
       {data && (
         <>
-          <h1 className="mt-2 text-2xl font-bold">{data.recherche.label}</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {resumeCriteresRecherche(data.recherche.criteres)}
+          <div className="space-y-1">
+            <h1 className="text-2xl font-medium tracking-tight text-ink sm:text-[28px]">
+              {data.recherche.label}
+            </h1>
+            <p className="text-sm text-muted">{resumeCriteresRecherche(data.recherche.criteres)}</p>
+          </div>
+          <p className="text-sm text-muted">
+            <span className="tabular font-medium text-ink">{data.items.length}</span> annonce(s)
+            aujourd’hui
           </p>
-          <p className="mt-4 text-sm text-slate-600">{data.items.length} annonce(s) aujourd’hui</p>
           {data.items.length > 0 ? (
-            <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {data.items.map((l) => (
                 <ListingCard key={l.id} listing={l} />
               ))}
@@ -43,7 +52,7 @@ function Inner({ id }: { id: string }) {
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }
 

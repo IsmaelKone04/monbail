@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { MediationThread } from '@monbail/domain';
-import { Alert, Badge, Button, Card } from '@/components/ui';
+import { Alert, Badge, Button, Card, CardTitle, Textarea } from '@/components/ui';
 import { useMediation } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 import { DISPUTE_STATUS_LABEL, formatChatTime } from '@/lib/labels';
@@ -43,18 +43,18 @@ export function MediationPanel({ escrowId, admin = false }: { escrowId: string; 
 
   if (error) return null; // pas de litige sur ce séquestre
   if (isLoading || !data) {
-    return <p className="text-sm text-slate-400">Chargement de la médiation…</p>;
+    return <p className="text-sm text-faint">Chargement de la médiation…</p>;
   }
 
   const clos = data.status === 'CLOS';
 
   return (
     <Card className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-slate-700">Médiation du litige</h3>
+      <div className="flex items-center justify-between gap-3">
+        <CardTitle>Médiation du litige</CardTitle>
         <Badge tone={clos ? 'neutral' : 'warning'}>{DISPUTE_STATUS_LABEL[data.status]}</Badge>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-faint">
         Ouvert par {data.ouvertPar} · {data.motif}
       </p>
 
@@ -65,21 +65,21 @@ export function MediationPanel({ escrowId, admin = false }: { escrowId: string; 
         </Alert>
       )}
 
-      <div className="max-h-64 space-y-2 overflow-y-auto rounded-lg bg-slate-50 p-3">
+      <div className="max-h-64 space-y-2 overflow-y-auto rounded-sm bg-sunken p-3">
         {data.messages.length === 0 && (
-          <p className="text-xs text-slate-400">Aucun message. Décrivez la situation posément.</p>
+          <p className="text-xs text-faint">Aucun message. Décrivez la situation posément.</p>
         )}
         {data.messages.map((m) => (
           <div
             key={m.id}
             className={
               m.fromMediateur
-                ? 'rounded-lg border border-brand/30 bg-brand-light px-3 py-2 text-sm'
-                : 'rounded-lg bg-white px-3 py-2 text-sm shadow-sm'
+                ? 'rounded-sm bg-brand-light px-3 py-2 text-sm text-brand-dark ring-1 ring-inset ring-brand/15'
+                : 'rounded-sm bg-surface px-3 py-2 text-sm text-ink shadow-xs'
             }
           >
             <p className="whitespace-pre-wrap break-words">{m.corps}</p>
-            <span className="mt-1 block text-[10px] text-slate-400">
+            <span className="mt-1 block text-[10px] text-faint">
               {m.fromMediateur ? '⚖️ ' : ''}
               {m.auteur} · {formatChatTime(m.createdAt)}
             </span>
@@ -88,19 +88,18 @@ export function MediationPanel({ escrowId, admin = false }: { escrowId: string; 
       </div>
 
       {clos ? (
-        <p className="text-xs text-slate-400">Le litige est clos, le fil est en lecture seule.</p>
+        <p className="text-xs text-faint">Le litige est clos, le fil est en lecture seule.</p>
       ) : (
         <form onSubmit={send} className="space-y-2">
-          {sendError && <p className="text-xs font-medium text-red-600">{sendError}</p>}
-          <textarea
+          {sendError && <p className="text-xs font-medium text-critical">{sendError}</p>}
+          <Textarea
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             rows={3}
             maxLength={4000}
             placeholder={admin ? 'Message du médiateur…' : 'Votre message…'}
-            className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
-          <Button type="submit" loading={busy} disabled={!message.trim()}>
+          <Button type="submit" variant="brand" loading={busy} disabled={!message.trim()}>
             Envoyer
           </Button>
         </form>

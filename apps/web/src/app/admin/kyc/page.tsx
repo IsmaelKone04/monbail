@@ -3,9 +3,19 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { KycDossier } from '@monbail/domain';
-import { AdminNav } from '@/components/admin-nav';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  EmptyState,
+  Field,
+  Input,
+  PageHeader,
+  Spinner,
+} from '@/components/ui';
 import { useKycPending } from '@/lib/queries';
 import { DOC_LABEL, formatDate } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
@@ -43,18 +53,25 @@ function Review({ userId, onDone }: { userId: string; onDone: () => void }) {
   }
 
   if (isLoading || !dossier) {
-    return <Card>Chargement du dossier…</Card>;
+    return (
+      <Card>
+        <p className="text-sm text-faint">Chargement du dossier…</p>
+      </Card>
+    );
   }
 
   return (
     <Card className="space-y-4">
       {error && <Alert tone="error">{error}</Alert>}
       <div>
-        <h3 className="text-sm font-semibold text-slate-700">Pièces</h3>
-        <ul className="mt-2 divide-y text-sm">
+        <CardTitle>Pièces</CardTitle>
+        <ul className="mt-2 text-sm">
           {dossier.documents.map((doc) => (
-            <li key={doc.id} className="flex items-center justify-between py-2">
-              <span>{DOC_LABEL[doc.type] ?? doc.type}</span>
+            <li
+              key={doc.id}
+              className="flex items-center justify-between border-b border-ink/[0.05] py-2 last:border-0"
+            >
+              <span className="text-muted">{DOC_LABEL[doc.type] ?? doc.type}</span>
               {doc.viewUrl ? (
                 <a
                   href={doc.viewUrl}
@@ -73,13 +90,13 @@ function Review({ userId, onDone }: { userId: string; onDone: () => void }) {
       </div>
 
       {dossier.mobileMoney && (
-        <div className="rounded-lg bg-slate-50 p-3 text-sm">
-          <p className="font-medium">Compte Mobile Money déclaré</p>
-          <p className="text-slate-600">
+        <div className="rounded-sm bg-sunken p-3 text-sm">
+          <p className="font-medium text-ink">Compte Mobile Money déclaré</p>
+          <p className="text-muted">
             {dossier.mobileMoney.operator} · {dossier.mobileMoney.phone} ·{' '}
             {dossier.mobileMoney.accountName}
           </p>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-faint">
             Vérifiez que le nom du compte correspond à la CNI.
           </p>
         </div>
@@ -93,8 +110,8 @@ function Review({ userId, onDone }: { userId: string; onDone: () => void }) {
         />
       </Field>
 
-      <div className="flex gap-2">
-        <Button onClick={() => decide('VERIFIE')} loading={busy === 'VERIFIE'}>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="brand" onClick={() => decide('VERIFIE')} loading={busy === 'VERIFIE'}>
           Valider l’identité
         </Button>
         <Button variant="danger" onClick={() => decide('REJETE')} loading={busy === 'REJETE'}>
@@ -113,30 +130,39 @@ function AdminKycInner() {
   const [selected, setSelected] = useState<string | null>(null);
 
   return (
-    <main className="mx-auto max-w-3xl space-y-6 px-5 py-8">
-      <h1 className="text-2xl font-bold">Administration</h1>
-      <AdminNav />
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Administration"
+        title={`Vérifications KYC${rows?.length ? ` · ${rows.length}` : ''}`}
+      />
 
-      {isLoading && <p className="text-sm text-slate-500">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
       {error && <Alert tone="error">Chargement impossible.</Alert>}
 
       {rows && rows.length === 0 && (
-        <Alert tone="success">Aucun dossier KYC en attente. 🎉</Alert>
+        <EmptyState title="Aucun dossier KYC en attente">
+          Les nouvelles demandes de vérification d’identité apparaîtront ici.
+        </EmptyState>
       )}
 
       {rows && rows.length > 0 && (
-        <ul className="divide-y rounded-xl border border-slate-200 bg-white">
+        <ul className="overflow-hidden rounded-lg bg-surface ring-1 ring-inset ring-ink/[0.06]">
           {rows.map((row) => (
-            <li key={row.userId} className="px-4 py-3">
-              <div className="flex items-center justify-between">
+            <li key={row.userId} className="border-b border-ink/[0.05] px-4 py-3 last:border-0">
+              <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="font-medium">{row.fullName}</p>
-                  <p className="text-xs text-slate-500">
+                  <p className="font-medium text-ink">{row.fullName}</p>
+                  <p className="text-xs text-faint">
                     {row.phone} · soumis le {formatDate(row.submittedAt)}
                   </p>
                 </div>
                 <Button
                   variant="secondary"
+                  size="sm"
                   onClick={() => setSelected(selected === row.userId ? null : row.userId)}
                 >
                   {selected === row.userId ? 'Masquer' : 'Examiner'}
@@ -151,7 +177,7 @@ function AdminKycInner() {
           ))}
         </ul>
       )}
-    </main>
+    </div>
   );
 }
 

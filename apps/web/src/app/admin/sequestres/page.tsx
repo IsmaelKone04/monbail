@@ -3,10 +3,19 @@
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { arbitrageSchema } from '@monbail/domain';
-import { AdminNav } from '@/components/admin-nav';
 import { MediationPanel } from '@/components/mediation-panel';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+} from '@/components/ui';
 import { useAdminEscrows, useAdminSaleEscrows, useLedgerIntegrity } from '@/lib/queries';
 import {
   ESCROW_STATE_LABEL,
@@ -55,7 +64,7 @@ function ArbitrageForm({ escrowId, onDone }: { escrowId: string; onDone: () => v
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+    <form onSubmit={submit} className="mt-3 space-y-3 border-t border-ink/[0.06] pt-3">
       {error && <Alert tone="error">{error}</Alert>}
       <Field label="Décision">
         <Select value={issue} onChange={(e) => setIssue(e.target.value)}>
@@ -119,7 +128,7 @@ function ActeNotarieForm({ saleEscrowId, onDone }: { saleEscrowId: string; onDon
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 space-y-3 border-t border-slate-100 pt-3">
+    <form onSubmit={submit} className="mt-3 space-y-3 border-t border-ink/[0.06] pt-3">
       {error && <Alert tone="error">{error}</Alert>}
       <Field label="Notaire (nom)">
         <Input value={notaireNom} onChange={(e) => setNotaireNom(e.target.value)} />
@@ -127,7 +136,7 @@ function ActeNotarieForm({ saleEscrowId, onDone }: { saleEscrowId: string; onDon
       <Field label="Contact du notaire (facultatif)">
         <Input value={notaireContact} onChange={(e) => setNotaireContact(e.target.value)} />
       </Field>
-      <Button type="submit" loading={busy}>
+      <Button type="submit" variant="brand" loading={busy}>
         Constater l’acte → libérer au vendeur
       </Button>
     </form>
@@ -147,13 +156,12 @@ function AdminSequestresContent() {
   };
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-5 py-8">
-      <h1 className="text-2xl font-bold">Séquestres &amp; litiges</h1>
-      <AdminNav />
+    <div className="space-y-6">
+      <PageHeader eyebrow="Administration" title="Séquestres & litiges" />
 
       <Card>
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-700">Intégrité du grand livre</h2>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle>Intégrité du grand livre</CardTitle>
           {integrite.data && (
             <Badge tone={integrite.data.equilibre ? 'success' : 'danger'}>
               {integrite.data.equilibre
@@ -162,12 +170,12 @@ function AdminSequestresContent() {
             </Badge>
           )}
         </div>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-faint">
           Pour chaque transaction, la somme des débits doit égaler la somme des crédits (tolérance
           nulle). Toute anomalie est un incident à geler.
         </p>
         {integrite.data && !integrite.data.equilibre && (
-          <ul className="mt-2 text-xs text-red-600">
+          <ul className="mt-2 text-xs text-critical">
             {integrite.data.anomalies.map((a, i) => (
               <li key={i}>
                 {a.escrowId ?? a.saleEscrowId} : écart {a.ecart}
@@ -178,16 +186,16 @@ function AdminSequestresContent() {
       </Card>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Location</h2>
-        {escrows.data?.length === 0 && <p className="text-sm text-slate-500">Aucun séquestre.</p>}
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint">Location</h2>
+        {escrows.data?.length === 0 && <p className="text-sm text-faint">Aucun séquestre.</p>}
         {escrows.data?.map((e) => (
           <Card key={e.id}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="font-medium">
+                <p className="tabular font-medium text-ink">
                   {formatXOF(e.loyerMensuel)}/mois · dépôt {formatXOF(e.totalADeposer)}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-faint">
                   Ouvert le {formatDate(e.createdAt)} · {e.id.slice(0, 8)}
                 </p>
               </div>
@@ -199,7 +207,7 @@ function AdminSequestresContent() {
                 <button
                   type="button"
                   onClick={() => setOpenArbitrage((o) => (o === e.id ? null : e.id))}
-                  className="text-sm font-medium text-red-600 hover:underline"
+                  className="text-sm font-medium text-critical hover:underline"
                 >
                   {openArbitrage === e.id ? 'Fermer' : 'Trancher ce litige'}
                 </button>
@@ -219,18 +227,18 @@ function AdminSequestresContent() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Vente</h2>
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint">Vente</h2>
         {ventes.data?.length === 0 && (
-          <p className="text-sm text-slate-500">Aucun séquestre de vente.</p>
+          <p className="text-sm text-faint">Aucun séquestre de vente.</p>
         )}
         {ventes.data?.map((e) => (
           <Card key={e.id}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <p className="font-medium">
+                <p className="tabular font-medium text-ink">
                   {formatXOF(e.prixVente)} · arrhes {formatXOF(e.arrhes)}
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-faint">
                   Ouvert le {formatDate(e.createdAt)} · {e.id.slice(0, 8)}
                 </p>
               </div>
@@ -261,7 +269,7 @@ function AdminSequestresContent() {
           </Card>
         ))}
       </section>
-    </main>
+    </div>
   );
 }
 

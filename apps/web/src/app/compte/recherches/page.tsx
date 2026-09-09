@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { resumeCriteresRecherche, type SavedSearchView } from '@monbail/domain';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card } from '@/components/ui';
+import { Alert, Badge, Button, Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { ApiError } from '@/lib/api';
 import { useSavedSearches } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -50,13 +50,13 @@ function Row({ recherche, onChange }: { recherche: SavedSearchView; onChange: ()
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="font-semibold text-slate-800">{recherche.label}</h2>
+            <h2 className="font-medium tracking-tight text-ink">{recherche.label}</h2>
             {recherche.nouveauxResultats > 0 && (
               <Badge tone="brand">{recherche.nouveauxResultats} nouveau(x)</Badge>
             )}
           </div>
-          <p className="mt-1 text-sm text-slate-500">{resumeCriteresRecherche(recherche.criteres)}</p>
-          <p className="mt-1 text-xs text-slate-400">
+          <p className="mt-1 text-sm text-muted">{resumeCriteresRecherche(recherche.criteres)}</p>
+          <p className="mt-1 text-xs text-faint">
             {recherche.derniereVerification
               ? `Dernière vérification le ${formatDate(recherche.derniereVerification)}`
               : 'Pas encore vérifiée'}
@@ -70,18 +70,16 @@ function Row({ recherche, onChange }: { recherche: SavedSearchView; onChange: ()
             Voir les résultats
           </Link>
           <div className="flex gap-2">
-            <Button variant="ghost" onClick={toggleAlerts} loading={busy} type="button">
+            <Button variant="ghost" size="sm" onClick={toggleAlerts} loading={busy} type="button">
               {recherche.alertesActives ? 'Désactiver les alertes' : 'Activer les alertes'}
             </Button>
-            <Button variant="danger" onClick={remove} loading={busy} type="button">
+            <Button variant="danger" size="sm" onClick={remove} loading={busy} type="button">
               Supprimer
             </Button>
           </div>
         </div>
       </div>
-      {err && (
-        <p className="mt-2 text-xs font-medium text-red-600">{err}</p>
-      )}
+      {err && <p className="mt-2 text-xs font-medium text-critical">{err}</p>}
     </Card>
   );
 }
@@ -94,29 +92,38 @@ function Inner() {
   };
 
   return (
-    <main className="mx-auto max-w-3xl space-y-4 px-5 py-10">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Mes recherches</h1>
-        <Link href="/assistant-budget" className="text-sm font-medium text-brand hover:underline">
-          Nouvelle recherche
-        </Link>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Votre compte"
+        title="Mes recherches"
+        actions={
+          <Button asChild variant="secondary" size="sm">
+            <Link href="/assistant-budget">Nouvelle recherche</Link>
+          </Button>
+        }
+      />
 
-      {isLoading && <p className="text-sm text-slate-500">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
       {error && <Alert tone="error">Impossible de charger vos recherches.</Alert>}
       {data && data.length === 0 && (
-        <Alert tone="info">
-          Vous n’avez pas encore de recherche sauvegardée. Depuis l’
-          <Link href="/assistant-budget" className="font-medium underline">
-            assistant budget
-          </Link>
-          , enregistrez une recherche pour être alerté des nouvelles annonces.
-        </Alert>
+        <EmptyState
+          title="Aucune recherche sauvegardée"
+          action={
+            <Button asChild variant="brand" size="sm">
+              <Link href="/assistant-budget">Ouvrir l’assistant budget</Link>
+            </Button>
+          }
+        >
+          Depuis l’assistant budget, enregistrez une recherche pour être alerté des nouvelles
+          annonces qui y correspondent.
+        </EmptyState>
       )}
-      {data?.map((r) => (
-        <Row key={r.id} recherche={r} onChange={refresh} />
-      ))}
-    </main>
+      {data?.map((r) => <Row key={r.id} recherche={r} onChange={refresh} />)}
+    </div>
   );
 }
 

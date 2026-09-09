@@ -9,9 +9,21 @@ import {
   type ServiceProviderView,
   type ServiceRequestView,
 } from '@monbail/domain';
-import { AdminNav } from '@/components/admin-nav';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  Field,
+  Input,
+  PageHeader,
+  Select,
+  Spinner,
+  Textarea,
+} from '@/components/ui';
+import { cn } from '@/lib/cn';
 import {
   useAdminServiceProviders,
   useAdminServiceRequest,
@@ -86,10 +98,10 @@ function DemandePanel({
     <Card className="space-y-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-semibold">
+          <p className="font-semibold text-ink">
             {SERVICE_TYPE_LABEL[data.type]} · {data.reference}
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-faint">
             {data.type === 'DEMENAGEMENT' && data.communeDepart
               ? `${COMMUNE_LABEL[data.communeDepart]} → ${COMMUNE_LABEL[data.commune]}`
               : COMMUNE_LABEL[data.commune]}
@@ -101,9 +113,9 @@ function DemandePanel({
         </Badge>
       </div>
 
-      <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+      <div className="rounded-sm bg-sunken p-3 text-xs text-muted">
         <p>
-          Estimation figée : <strong>{formatXOF(data.montantEstime)}</strong> (
+          Estimation figée : <strong className="text-ink">{formatXOF(data.montantEstime)}</strong> (
           {formatXOF(data.fourchetteBasse)} – {formatXOF(data.fourchetteHaute)})
         </p>
         {data.type === 'DEMENAGEMENT' && data.distance && (
@@ -118,10 +130,10 @@ function DemandePanel({
         {data.dateSouhaitee && <p className="mt-1">Souhaité : {formatDate(data.dateSouhaitee)}</p>}
         {data.escrowId && <p className="mt-1">Séquestre lié : {data.escrowId.slice(0, 8)}</p>}
         {data.noteInterne && (
-          <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-amber-800">🔒 {data.noteInterne}</p>
+          <p className="mt-1 rounded-sm bg-premium-wash px-2 py-1 text-premium">🔒 {data.noteInterne}</p>
         )}
         {data.note != null && (
-          <p className="mt-1 text-amber-600">
+          <p className="mt-1 text-premium">
             Avis usager : {'★'.repeat(data.note)} {data.commentaire && `« ${data.commentaire} »`}
           </p>
         )}
@@ -169,23 +181,21 @@ function DemandePanel({
             />
           </Field>
         </div>
-        <textarea
+        <Textarea
           value={messagePrestataire}
           onChange={(e) => setMessagePrestataire(e.target.value)}
           rows={2}
           maxLength={2000}
           placeholder="Message visible par l’usager (devis, créneau…)"
-          className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
         />
-        <textarea
+        <Textarea
           value={noteInterne}
           onChange={(e) => setNoteInterne(e.target.value)}
           rows={2}
           maxLength={2000}
           placeholder="Note interne (invisible de l’usager)"
-          className="w-full resize-none rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm outline-none focus:border-amber-400"
         />
-        <Button type="submit" loading={busy}>
+        <Button type="submit" variant="brand" loading={busy}>
           Appliquer
         </Button>
       </form>
@@ -245,19 +255,19 @@ function ProvidersTab() {
   }
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+    <div className="grid gap-4 lg:grid-cols-2">
       <div className="space-y-2">
         {data?.map((p) => (
           <Card key={p.id} className="flex items-start justify-between gap-3">
             <div>
-              <p className="font-medium">
-                {p.nom} <span className="text-xs text-slate-400">· {SERVICE_TYPE_LABEL[p.type]}</span>
+              <p className="font-medium text-ink">
+                {p.nom} <span className="text-xs text-faint">· {SERVICE_TYPE_LABEL[p.type]}</span>
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-faint">
                 {p.telephone} · {p.communes.map((c) => COMMUNE_LABEL[c]).join(', ')}
               </p>
               {p.noteMoyenne != null && (
-                <p className="text-xs text-amber-600">
+                <p className="text-xs text-premium">
                   {p.noteMoyenne.toFixed(1)} ★ ({p.nbAvis} avis)
                 </p>
               )}
@@ -272,11 +282,11 @@ function ProvidersTab() {
             </button>
           </Card>
         ))}
-        {(data?.length ?? 0) === 0 && <p className="text-sm text-slate-400">Aucun prestataire.</p>}
+        {(data?.length ?? 0) === 0 && <p className="text-sm text-faint">Aucun prestataire.</p>}
       </div>
 
       <Card className="space-y-3">
-        <h2 className="font-semibold">Référencer un prestataire</h2>
+        <CardTitle>Référencer un prestataire</CardTitle>
         {error && <Alert tone="error">{error}</Alert>}
         <form onSubmit={create} className="space-y-2">
           <Field label="Nom">
@@ -305,25 +315,26 @@ function ProvidersTab() {
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <div>
-            <p className="mb-1 text-sm font-medium text-slate-700">Communes couvertes</p>
+            <p className="mb-1 text-[13px] font-medium text-ink">Communes couvertes</p>
             <div className="flex flex-wrap gap-1.5">
               {Object.values(Commune).map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => toggleCommune(c)}
-                  className={
+                  className={cn(
+                    'rounded-full px-2.5 py-1 text-xs font-medium transition-colors duration-fast ease-out',
                     communes.includes(c)
-                      ? 'rounded-full bg-brand px-2.5 py-1 text-xs font-medium text-white'
-                      : 'rounded-full border border-slate-300 px-2.5 py-1 text-xs text-slate-600'
-                  }
+                      ? 'bg-ink text-surface'
+                      : 'bg-sunken text-muted hover:text-ink',
+                  )}
                 >
                   {COMMUNE_LABEL[c]}
                 </button>
               ))}
             </div>
           </div>
-          <Button type="submit" loading={busy} disabled={communes.length === 0}>
+          <Button type="submit" variant="brand" loading={busy} disabled={communes.length === 0}>
             Ajouter
           </Button>
         </form>
@@ -346,21 +357,19 @@ function Content() {
   const { data: providers } = useAdminServiceProviders(isAdmin);
 
   return (
-    <main className="mx-auto max-w-4xl space-y-4 px-5 py-6">
-      <h1 className="text-2xl font-bold">Administration</h1>
-      <AdminNav />
+    <div className="space-y-4">
+      <PageHeader eyebrow="Administration" title="Services" />
 
-      <div className="flex gap-2">
+      <div className="inline-flex gap-1 rounded-full bg-sunken p-1 text-sm">
         {(['demandes', 'prestataires'] as const).map((t) => (
           <button
             key={t}
             type="button"
             onClick={() => setTab(t)}
-            className={
-              tab === t
-                ? 'rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-white'
-                : 'rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50'
-            }
+            className={cn(
+              'rounded-full px-3.5 py-1.5 font-medium transition-colors duration-fast ease-out',
+              tab === t ? 'bg-surface text-ink shadow-xs' : 'text-muted hover:text-ink',
+            )}
           >
             {t === 'demandes' ? 'Demandes' : 'Prestataires'}
           </button>
@@ -384,7 +393,11 @@ function Content() {
             ))}
           </Select>
 
-          {isLoading && <p className="text-sm text-slate-400">Chargement…</p>}
+          {isLoading && (
+            <div className="grid place-items-center py-24">
+              <Spinner />
+            </div>
+          )}
 
           <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
             <div className="space-y-2">
@@ -393,18 +406,19 @@ function Content() {
                   key={r.id}
                   type="button"
                   onClick={() => setSelected(r.id)}
-                  className={
+                  className={cn(
+                    'w-full rounded-lg p-3 text-left ring-1 ring-inset transition-colors duration-fast ease-out',
                     selected === r.id
-                      ? 'w-full rounded-xl border border-brand bg-brand-light p-3 text-left'
-                      : 'w-full rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-brand'
-                  }
+                      ? 'bg-brand-light ring-brand/20'
+                      : 'bg-surface ring-ink/[0.06] hover:bg-sunken',
+                  )}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="text-sm font-semibold">
+                      <p className="text-sm font-semibold text-ink">
                         {SERVICE_TYPE_LABEL[r.type]} · {r.reference}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-faint">
                         {COMMUNE_LABEL[r.commune]} · {formatDate(r.createdAt)}
                       </p>
                     </div>
@@ -415,7 +429,7 @@ function Content() {
                 </button>
               ))}
               {!isLoading && (demandes?.length ?? 0) === 0 && (
-                <p className="text-sm text-slate-400">Aucune demande.</p>
+                <p className="text-sm text-faint">Aucune demande.</p>
               )}
             </div>
 
@@ -430,14 +444,14 @@ function Content() {
                 />
               ) : (
                 <Card>
-                  <p className="text-sm text-slate-500">Sélectionnez une demande.</p>
+                  <p className="text-sm text-muted">Sélectionnez une demande.</p>
                 </Card>
               )}
             </div>
           </div>
         </>
       )}
-    </main>
+    </div>
   );
 }
 

@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateProfileSchema, type Account } from '@monbail/domain';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Button, Card, Field, Input, PageHeader } from '@/components/ui';
 import { useAccount } from '@/lib/queries';
 import { ApiError, useSession } from '@/lib/session';
 
@@ -59,9 +59,9 @@ function ProfilForm() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-5 py-10">
-      <h1 className="text-2xl font-bold">Mes informations</h1>
-      <Card className="mt-6">
+    <div className="max-w-md space-y-6">
+      <PageHeader eyebrow="Votre compte" title="Mes informations" />
+      <Card>
         <form onSubmit={onSubmit} className="space-y-4">
           {error && <Alert tone="error">{error}</Alert>}
           {done && <Alert tone="success">Modifications enregistrées.</Alert>}
@@ -72,7 +72,7 @@ function ProfilForm() {
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </Field>
           <div className="flex gap-2">
-            <Button type="submit" loading={loading}>
+            <Button type="submit" variant="brand" loading={loading}>
               Enregistrer
             </Button>
             <Button type="button" variant="ghost" onClick={() => router.push('/compte')}>
@@ -81,7 +81,7 @@ function ProfilForm() {
           </div>
         </form>
       </Card>
-    </main>
+    </div>
   );
 }
 

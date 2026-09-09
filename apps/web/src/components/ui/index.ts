@@ -9,6 +9,8 @@ export { Skeleton, SkeletonText } from './skeleton';
 export { Container, PageHeader, Separator } from './layout';
 export { Stat } from './stat';
 export { Spinner } from './spinner';
+export { Table, THead, TBody, TR, TH, TD } from './table';
+export { EmptyState } from './empty-state';
 export {
   Sheet,
   SheetTrigger,

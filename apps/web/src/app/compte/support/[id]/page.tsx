@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { SupportTicketView } from '@monbail/domain';
-import { Alert, Badge, Button, Card } from '@/components/ui';
+import { Alert, Badge, Button, Card, Spinner, Textarea } from '@/components/ui';
 import { RequireAuth } from '@/components/require-auth';
 import { useTicket } from '@/lib/queries';
 import { useSession } from '@/lib/session';
@@ -45,27 +45,31 @@ function Content({ id }: { id: string }) {
 
   if (error) {
     return (
-      <main className="mx-auto max-w-2xl px-5 py-8">
+      <div className="max-w-2xl">
         <Alert tone="error">Ticket introuvable.</Alert>
-      </main>
+      </div>
     );
   }
 
   const ferme = data?.status === 'FERME';
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 px-5 py-8">
+    <div className="max-w-2xl space-y-4">
       <Link href="/compte/support" className="text-sm text-brand hover:underline">
         ← Mes demandes
       </Link>
-      {isLoading && <p className="text-sm text-slate-400">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
 
       {data && (
         <>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl font-bold">{data.sujet}</h1>
-              <p className="text-xs text-slate-500">
+              <h1 className="text-xl font-medium tracking-tight text-ink">{data.sujet}</h1>
+              <p className="text-xs text-faint">
                 {data.reference} · {SUPPORT_CATEGORY_LABEL[data.categorie]}
               </p>
             </div>
@@ -78,7 +82,7 @@ function Content({ id }: { id: string }) {
                 <div
                   className={
                     m.fromAgent
-                      ? 'max-w-[85%] rounded-2xl rounded-bl-sm bg-slate-100 px-3.5 py-2 text-sm'
+                      ? 'max-w-[85%] rounded-2xl rounded-bl-sm bg-sunken px-3.5 py-2 text-sm text-ink'
                       : 'max-w-[85%] rounded-2xl rounded-br-sm bg-brand px-3.5 py-2 text-sm text-white'
                   }
                 >
@@ -86,7 +90,7 @@ function Content({ id }: { id: string }) {
                   <span
                     className={
                       m.fromAgent
-                        ? 'mt-1 block text-[10px] text-slate-400'
+                        ? 'mt-1 block text-[10px] text-faint'
                         : 'mt-1 block text-right text-[10px] text-white/70'
                     }
                   >
@@ -101,17 +105,17 @@ function Content({ id }: { id: string }) {
             <Alert tone="info">Ce ticket est fermé. Ouvrez-en un nouveau si besoin.</Alert>
           ) : (
             <Card className="p-3">
-              {sendError && <p className="mb-2 text-xs font-medium text-red-600">{sendError}</p>}
+              {sendError && <p className="mb-2 text-xs font-medium text-critical">{sendError}</p>}
               <form onSubmit={reply} className="flex items-end gap-2">
-                <textarea
+                <Textarea
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   rows={2}
                   maxLength={5000}
                   placeholder="Votre réponse…"
-                  className="flex-1 resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+                  className="flex-1"
                 />
-                <Button type="submit" loading={busy} disabled={!message.trim()}>
+                <Button type="submit" variant="brand" loading={busy} disabled={!message.trim()}>
                   Envoyer
                 </Button>
               </form>
@@ -119,7 +123,7 @@ function Content({ id }: { id: string }) {
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }
 

@@ -6,7 +6,17 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { BoostOffer, MobileMoneyOperator } from '@monbail/domain';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Input, Select } from '@/components/ui';
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  Field,
+  Input,
+  Select,
+  Spinner,
+} from '@/components/ui';
 import { useListing, useMyBoosts, useSalePack, useTarifs } from '@/lib/queries';
 import { ApiError, useSession } from '@/lib/session';
 import {
@@ -88,7 +98,7 @@ function BoostForm({ listingId }: { listingId: string }) {
         />
       </Field>
       {error && <Alert tone="error">{error}</Alert>}
-      <Button type="submit" loading={busy}>
+      <Button type="submit" variant="brand" loading={busy}>
         Payer {prix ? formatXOF(prix) : ''} et mettre en avant
       </Button>
     </form>
@@ -126,24 +136,24 @@ function PackVenteForm({ listingId }: { listingId: string }) {
     return (
       <div className="space-y-2 text-sm">
         <div className="flex items-center justify-between">
-          <span className="font-medium">Statut</span>
+          <span className="font-medium text-ink">Statut</span>
           <Badge tone={pack.status === 'TERMINE' ? 'success' : 'brand'}>
             {SALE_PACK_STATUS_LABEL[pack.status]}
           </Badge>
         </div>
         <div className="flex items-center justify-between">
-          <span>Vérification foncière</span>
-          <span className="text-slate-500">{SALE_PACK_TASK_LABEL[pack.verifFonciereStatus]}</span>
+          <span className="text-muted">Vérification foncière</span>
+          <span className="text-faint">{SALE_PACK_TASK_LABEL[pack.verifFonciereStatus]}</span>
         </div>
         {pack.verifFonciereNote && (
-          <p className="rounded bg-slate-50 p-2 text-xs text-slate-600">{pack.verifFonciereNote}</p>
+          <p className="rounded-sm bg-sunken p-2 text-xs text-muted">{pack.verifFonciereNote}</p>
         )}
         <div className="flex items-center justify-between">
-          <span>Photos professionnelles</span>
-          <span className="text-slate-500">{SALE_PACK_TASK_LABEL[pack.photosProStatus]}</span>
+          <span className="text-muted">Photos professionnelles</span>
+          <span className="text-faint">{SALE_PACK_TASK_LABEL[pack.photosProStatus]}</span>
         </div>
         {pack.boostExpiresAt && (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-faint">
             Mise en avant incluse jusqu’au {formatDate(pack.boostExpiresAt)}.
           </p>
         )}
@@ -153,9 +163,10 @@ function PackVenteForm({ listingId }: { listingId: string }) {
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <p className="text-sm text-slate-600">
-        {tarifs && <strong>{formatXOF(tarifs.salePackPrice)}</strong>} — vérification du titre foncier
-        par nos équipes, créneau photos professionnelles, et mise en avant 14 jours.
+      <p className="text-sm text-muted">
+        {tarifs && <strong className="text-ink">{formatXOF(tarifs.salePackPrice)}</strong>} —
+        vérification du titre foncier par nos équipes, créneau photos professionnelles, et mise en
+        avant 14 jours.
       </p>
       <Field label="Opérateur Mobile Money">
         <Select value={operator} onChange={(e) => setOperator(e.target.value)}>
@@ -175,7 +186,7 @@ function PackVenteForm({ listingId }: { listingId: string }) {
         />
       </Field>
       {error && <Alert tone="error">{error}</Alert>}
-      <Button type="submit" loading={busy}>
+      <Button type="submit" variant="brand" loading={busy}>
         Souscrire le pack
       </Button>
     </form>
@@ -190,36 +201,38 @@ function Content({ id }: { id: string }) {
 
   if (error) {
     return (
-      <main className="mx-auto max-w-2xl px-5 py-8">
+      <div className="max-w-2xl">
         <Alert tone="error">Annonce introuvable.</Alert>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 px-5 py-8">
+    <div className="max-w-2xl space-y-4">
       <Link href="/compte/annonces" className="text-sm text-brand hover:underline">
         ← Mes annonces
       </Link>
-      {isLoading && <p className="text-sm text-slate-400">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
 
       {listing && (
         <>
           <div>
-            <h1 className="text-xl font-bold">{listing.titre}</h1>
-            <p className="text-xs text-slate-500">Promotion et visibilité de cette annonce.</p>
+            <h1 className="text-xl font-medium tracking-tight text-ink">{listing.titre}</h1>
+            <p className="text-xs text-faint">Promotion et visibilité de cette annonce.</p>
           </div>
 
           <Card>
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-700">Mise en avant</h2>
+            <div className="flex items-center justify-between gap-3">
+              <CardTitle>Mise en avant</CardTitle>
               {boostActif && (
-                <Badge tone="brand">
-                  Active jusqu’au {formatDate(boostActif.expiresAt ?? '')}
-                </Badge>
+                <Badge tone="brand">Active jusqu’au {formatDate(boostActif.expiresAt ?? '')}</Badge>
               )}
             </div>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-faint">
               Une annonce mise en avant remonte en tête des résultats de recherche et affiche un
               badge « En avant ».
             </p>
@@ -227,7 +240,7 @@ function Content({ id }: { id: string }) {
               {listing.status === 'PUBLIEE' ? (
                 <BoostForm listingId={id} />
               ) : (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-muted">
                   Seule une annonce publiée peut être mise en avant.
                 </p>
               )}
@@ -236,7 +249,7 @@ function Content({ id }: { id: string }) {
 
           {listing.transactionType === 'VENTE' && (
             <Card>
-              <h2 className="text-sm font-semibold text-slate-700">Pack vente sécurisée</h2>
+              <CardTitle>Pack vente sécurisée</CardTitle>
               <div className="mt-3">
                 <PackVenteForm listingId={id} />
               </div>
@@ -245,12 +258,15 @@ function Content({ id }: { id: string }) {
 
           {mesBoosts.length > 0 && (
             <Card>
-              <h2 className="mb-2 text-sm font-semibold text-slate-700">Historique des mises en avant</h2>
-              <ul className="divide-y divide-slate-100 text-sm">
+              <CardTitle className="mb-2">Historique des mises en avant</CardTitle>
+              <ul className="text-sm">
                 {mesBoosts.map((b) => (
-                  <li key={b.id} className="flex items-center justify-between py-1.5">
-                    <span>{BOOST_OFFER_LABEL[b.offer]}</span>
-                    <span className="text-slate-500">{BOOST_STATUS_LABEL[b.status]}</span>
+                  <li
+                    key={b.id}
+                    className="flex items-center justify-between border-b border-ink/[0.05] py-1.5 last:border-0"
+                  >
+                    <span className="text-ink">{BOOST_OFFER_LABEL[b.offer]}</span>
+                    <span className="text-muted">{BOOST_STATUS_LABEL[b.status]}</span>
                   </li>
                 ))}
               </ul>
@@ -258,7 +274,7 @@ function Content({ id }: { id: string }) {
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }
 

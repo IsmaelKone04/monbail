@@ -1,9 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { AdminNav } from '@/components/admin-nav';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Card } from '@/components/ui';
+import { Alert, PageHeader, Spinner, Stat } from '@/components/ui';
+import { cn } from '@/lib/cn';
 import { useModerationDashboard } from '@/lib/queries';
 import { useSession } from '@/lib/session';
 
@@ -19,19 +19,17 @@ function Tuile({
   alerte?: boolean;
 }) {
   return (
-    <Link href={href}>
-      <Card
-        className={
-          alerte
-            ? 'border-red-300 transition hover:border-red-400'
-            : 'transition hover:border-brand'
-        }
-      >
-        <p className={alerte ? 'text-2xl font-bold text-red-600' : 'text-2xl font-bold text-brand'}>
-          {value}
-        </p>
-        <p className="mt-1 text-sm font-medium text-slate-700">{label}</p>
-      </Card>
+    <Link
+      href={href}
+      className={cn(
+        'group bg-surface p-5 transition-colors duration-fast ease-out',
+        alerte ? 'hover:bg-critical-wash/60' : 'hover:bg-brand-light/50',
+      )}
+    >
+      <Stat
+        label={label}
+        value={<span className={alerte ? 'text-critical' : undefined}>{value}</span>}
+      />
     </Link>
   );
 }
@@ -41,26 +39,25 @@ function Content() {
   const { data, isLoading, error } = useModerationDashboard(user?.role === 'ADMIN');
 
   return (
-    <main className="mx-auto max-w-4xl space-y-5 px-5 py-6">
-      <h1 className="text-2xl font-bold">Administration</h1>
-      <AdminNav />
+    <div className="space-y-8">
+      <PageHeader eyebrow="Administration" title="Tableau de bord" />
 
       {error && <Alert tone="error">Tableau de bord indisponible.</Alert>}
-      {isLoading && <p className="text-sm text-slate-400">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
 
       {data && (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-px overflow-hidden rounded-lg bg-ink/[0.06] ring-1 ring-inset ring-ink/[0.06] sm:grid-cols-2 lg:grid-cols-3">
           <Tuile label="Vérifications KYC en attente" value={data.kycEnAttente} href="/admin/kyc" />
           <Tuile
             label="Agréments d’agence en attente"
             value={data.agencesEnAttente}
             href="/admin/agences"
           />
-          <Tuile
-            label="Annonces à modérer"
-            value={data.annoncesAModerer}
-            href="/admin/annonces"
-          />
+          <Tuile label="Annonces à modérer" value={data.annoncesAModerer} href="/admin/annonces" />
           <Tuile
             label="Signalements ouverts"
             value={data.signalementsOuverts}
@@ -98,7 +95,7 @@ function Content() {
           />
         </div>
       )}
-    </main>
+    </div>
   );
 }
 

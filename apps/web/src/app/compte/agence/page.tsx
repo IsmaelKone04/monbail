@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { agencyOnboardingSchema, type OrganisationView } from '@monbail/domain';
 import { RequireAuth } from '@/components/require-auth';
-import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input, PageHeader, Spinner } from '@/components/ui';
 import { useAccount, useMyOrganisation } from '@/lib/queries';
 import { DOC_LABEL, ORG_LABEL, formatDate } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
@@ -22,30 +22,38 @@ function OrganisationRecap({ org }: { org: OrganisationView }) {
     org.status === 'AGREEE' ? 'success' : org.status === 'REJETEE' ? 'danger' : 'warning';
   return (
     <Card>
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">{org.raisonSociale}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-medium tracking-tight text-ink">{org.raisonSociale}</h2>
         <Badge tone={tone}>{ORG_LABEL[org.status]}</Badge>
       </div>
       <dl className="mt-3 space-y-1.5 text-sm">
         <div className="flex justify-between">
-          <dt className="text-slate-500">RCCM</dt>
-          <dd className="font-medium">{org.rccm}</dd>
+          <dt className="text-muted">RCCM</dt>
+          <dd className="font-medium text-ink">{org.rccm}</dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-slate-500">Numéro d’agrément</dt>
-          <dd className="font-medium">{org.numeroAgrement}</dd>
+          <dt className="text-muted">Numéro d’agrément</dt>
+          <dd className="font-medium text-ink">{org.numeroAgrement}</dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-slate-500">Déposé le</dt>
-          <dd className="font-medium">{formatDate(org.createdAt)}</dd>
+          <dt className="text-muted">Déposé le</dt>
+          <dd className="font-medium text-ink">{formatDate(org.createdAt)}</dd>
         </div>
       </dl>
-      <ul className="mt-3 divide-y text-sm">
+      <ul className="mt-3 text-sm">
         {org.documents.map((doc) => (
-          <li key={doc.id} className="flex items-center justify-between py-2">
-            <span>{DOC_LABEL[doc.type] ?? doc.type}</span>
+          <li
+            key={doc.id}
+            className="flex items-center justify-between border-b border-ink/[0.05] py-2 last:border-0"
+          >
+            <span className="text-muted">{DOC_LABEL[doc.type] ?? doc.type}</span>
             {doc.viewUrl && (
-              <a href={doc.viewUrl} target="_blank" rel="noreferrer" className="text-brand hover:underline">
+              <a
+                href={doc.viewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-brand hover:underline"
+              >
                 voir
               </a>
             )}
@@ -53,7 +61,7 @@ function OrganisationRecap({ org }: { org: OrganisationView }) {
         ))}
       </ul>
       {org.status === 'EN_ATTENTE' && (
-        <p className="mt-3 text-sm text-slate-600">
+        <p className="mt-3 text-sm text-muted">
           Votre demande est en cours d’examen. Vous pourrez publier au nom de l’agence une fois
           l’agrément accordé.
         </p>
@@ -150,8 +158,8 @@ function OnboardingForm() {
             </Field>
           ))}
         </div>
-        {progress && <p className="text-sm text-slate-500">{progress}</p>}
-        <Button type="submit" loading={submitting}>
+        {progress && <p className="text-sm text-muted">{progress}</p>}
+        <Button type="submit" variant="brand" loading={submitting}>
           Déposer ma demande d’agrément
         </Button>
       </form>
@@ -165,16 +173,18 @@ function AgenceInner() {
   const { data: org, isLoading } = useMyOrganisation(Boolean(account));
 
   return (
-    <main className="mx-auto max-w-2xl space-y-6 px-5 py-10">
-      <div>
-        <h1 className="text-2xl font-bold">Mon agence</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Les agences agréées peuvent publier au nom de propriétaires mandants, avec un niveau de
-          vérification « mandat agence ».
-        </p>
-      </div>
+    <div className="max-w-2xl space-y-6">
+      <PageHeader
+        eyebrow="Votre compte"
+        title="Mon agence"
+        description="Les agences agréées peuvent publier au nom de propriétaires mandants, avec un niveau de vérification « mandat agence »."
+      />
 
-      {isLoading && <p className="text-sm text-slate-500">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
       {org ? (
         <OrganisationRecap org={org} />
       ) : hasOrg ? (
@@ -182,7 +192,7 @@ function AgenceInner() {
       ) : (
         <OnboardingForm />
       )}
-    </main>
+    </div>
   );
 }
 

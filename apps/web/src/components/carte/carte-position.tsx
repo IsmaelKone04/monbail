@@ -18,7 +18,7 @@ import { ApiError, useSession } from '@/lib/session';
 const CartePositionInner = dynamic(() => import('./carte-position-inner'), {
   ssr: false,
   loading: () => (
-    <div className="flex h-64 w-full items-center justify-center rounded-lg bg-slate-100 text-sm text-slate-400">
+    <div className="flex h-64 w-full items-center justify-center rounded-sm bg-sunken text-sm text-faint">
       Chargement de la carte…
     </div>
   ),
@@ -151,7 +151,7 @@ export function CartePosition({ value, onChange, commune }: CartePositionProps) 
 
       <CartePositionInner value={value} onChange={(g) => poser(g)} recentrage={recentrage} />
 
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-faint">
         {value
           ? `Repère posé : ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)} — cliquez ou faites glisser pour ajuster.`
           : 'Cliquez sur la carte pour placer le bien, ou collez un lien Google Maps.'}

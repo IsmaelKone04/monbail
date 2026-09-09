@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ServiceRequestView } from '@monbail/domain';
-import { Alert, Badge, Button, Card } from '@/components/ui';
+import { Alert, Badge, Button, Card, CardTitle, Spinner, Textarea } from '@/components/ui';
 import { RequireAuth } from '@/components/require-auth';
 import { useServiceRequest } from '@/lib/queries';
 import { ApiError, useSession } from '@/lib/session';
@@ -73,9 +73,9 @@ function Content({ id }: { id: string }) {
 
   if (error) {
     return (
-      <main className="mx-auto max-w-2xl px-5 py-8">
+      <div className="max-w-2xl">
         <Alert tone="error">Demande introuvable.</Alert>
-      </main>
+      </div>
     );
   }
 
@@ -84,20 +84,24 @@ function Content({ id }: { id: string }) {
   const etapeActuelle = data ? ETAPES.indexOf(data.status) : -1;
 
   return (
-    <main className="mx-auto max-w-2xl space-y-4 px-5 py-8">
+    <div className="max-w-2xl space-y-4">
       <Link href="/compte/services" className="text-sm text-brand hover:underline">
         ← Mes demandes de service
       </Link>
-      {isLoading && <p className="text-sm text-slate-400">Chargement…</p>}
+      {isLoading && (
+        <div className="grid place-items-center py-24">
+          <Spinner />
+        </div>
+      )}
 
       {data && (
         <>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl font-bold">
+              <h1 className="text-xl font-medium tracking-tight text-ink">
                 {SERVICE_TYPE_LABEL[data.type]} · {data.reference}
               </h1>
-              <p className="text-xs text-slate-500">Déposée le {formatDate(data.createdAt)}</p>
+              <p className="text-xs text-faint">Déposée le {formatDate(data.createdAt)}</p>
             </div>
             <Badge tone={SERVICE_REQUEST_STATUS_TONE[data.status]}>
               {SERVICE_REQUEST_STATUS_LABEL[data.status]}
@@ -108,12 +112,7 @@ function Content({ id }: { id: string }) {
             <Card>
               <ol className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
                 {ETAPES.map((et, i) => (
-                  <li
-                    key={et}
-                    className={
-                      i <= etapeActuelle ? 'font-semibold text-brand' : 'text-slate-400'
-                    }
-                  >
+                  <li key={et} className={i <= etapeActuelle ? 'font-medium text-brand' : 'text-faint'}>
                     {i <= etapeActuelle ? '● ' : '○ '}
                     {SERVICE_REQUEST_STATUS_LABEL[et]}
                   </li>
@@ -124,28 +123,28 @@ function Content({ id }: { id: string }) {
 
           <Card className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span className="text-slate-500">
+              <span className="text-muted">
                 {data.montantDevis != null ? 'Devis ferme' : 'Estimation indicative'}
               </span>
-              <span className="font-semibold">
+              <span className="tabular font-semibold text-ink">
                 {formatXOF(data.montantDevis ?? data.montantEstime)}
               </span>
             </div>
             {data.montantDevis == null && (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-faint">
                 Fourchette {formatXOF(data.fourchetteBasse)} – {formatXOF(data.fourchetteHaute)}
               </p>
             )}
             {data.dateProgrammee && (
               <div className="flex justify-between">
-                <span className="text-slate-500">Intervention prévue</span>
-                <span className="font-medium">{formatDate(data.dateProgrammee)}</span>
+                <span className="text-muted">Intervention prévue</span>
+                <span className="font-medium text-ink">{formatDate(data.dateProgrammee)}</span>
               </div>
             )}
             {data.prestataireNom && (
               <div className="flex justify-between">
-                <span className="text-slate-500">Prestataire</span>
-                <span className="font-medium">
+                <span className="text-muted">Prestataire</span>
+                <span className="font-medium text-ink">
                   {data.prestataireNom}
                   {data.prestataireTelephone ? ` · ${data.prestataireTelephone}` : ''}
                 </span>
@@ -153,43 +152,41 @@ function Content({ id }: { id: string }) {
             )}
           </Card>
 
-          {data.messagePrestataire && (
-            <Alert tone="info">{data.messagePrestataire}</Alert>
-          )}
+          {data.messagePrestataire && <Alert tone="info">{data.messagePrestataire}</Alert>}
 
           <Card className="space-y-1.5 text-sm">
-            <p className="font-semibold text-slate-700">Détails de la demande</p>
-            <p className="text-slate-600">
+            <CardTitle>Détails de la demande</CardTitle>
+            <p className="text-muted">
               {data.type === 'DEMENAGEMENT' && data.communeDepart
                 ? `De ${COMMUNE_LABEL[data.communeDepart]} vers ${COMMUNE_LABEL[data.commune]}`
                 : COMMUNE_LABEL[data.commune]}
               {data.quartier ? ` · ${data.quartier}` : ''}
             </p>
-            <p className="text-slate-600">
+            <p className="text-muted">
               {data.surfaceM2} m² · {data.nombrePieces} pièce(s)
             </p>
             {data.type === 'DEMENAGEMENT' && data.distance && (
-              <p className="text-slate-600">{SERVICE_DISTANCE_LABEL[data.distance]}</p>
+              <p className="text-muted">{SERVICE_DISTANCE_LABEL[data.distance]}</p>
             )}
-            <ul className="mt-1 space-y-0.5 text-xs text-slate-500">
+            <ul className="mt-1 space-y-0.5 text-xs text-faint">
               {data.hypotheses.map((h) => (
                 <li key={h}>• {h}</li>
               ))}
             </ul>
-            {data.notes && <p className="mt-1 text-xs text-slate-500">« {data.notes} »</p>}
+            {data.notes && <p className="mt-1 text-xs text-faint">« {data.notes} »</p>}
           </Card>
 
           {actionError && <Alert tone="error">{actionError}</Alert>}
 
           {annulable && (
-            <Button variant="danger" onClick={cancel} loading={busy}>
+            <Button variant="danger" size="sm" onClick={cancel} loading={busy}>
               Annuler ma demande
             </Button>
           )}
 
           {data.status === 'REALISEE' && data.note == null && (
             <Card className="space-y-3">
-              <p className="font-semibold text-slate-800">Noter la prestation</p>
+              <CardTitle>Noter la prestation</CardTitle>
               <form onSubmit={rate} className="space-y-3">
                 <div className="flex gap-1">
                   {[1, 2, 3, 4, 5].map((n) => (
@@ -197,22 +194,21 @@ function Content({ id }: { id: string }) {
                       key={n}
                       type="button"
                       onClick={() => setNote(n)}
-                      className={n <= note ? 'text-2xl text-amber-500' : 'text-2xl text-slate-300'}
+                      className={n <= note ? 'text-2xl text-premium' : 'text-2xl text-faint'}
                       aria-label={`${n} étoile(s)`}
                     >
                       ★
                     </button>
                   ))}
                 </div>
-                <textarea
+                <Textarea
                   value={commentaire}
                   onChange={(e) => setCommentaire(e.target.value)}
                   rows={2}
                   maxLength={1000}
                   placeholder="Votre commentaire (facultatif)"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
                 />
-                <Button type="submit" loading={busy}>
+                <Button type="submit" variant="brand" loading={busy}>
                   Envoyer mon avis
                 </Button>
               </form>
@@ -221,14 +217,17 @@ function Content({ id }: { id: string }) {
 
           {data.note != null && (
             <Card className="text-sm">
-              <p className="font-semibold text-slate-700">Votre avis</p>
-              <p className="text-amber-500">{'★'.repeat(data.note)}{'☆'.repeat(5 - data.note)}</p>
-              {data.commentaire && <p className="mt-1 text-slate-600">« {data.commentaire} »</p>}
+              <CardTitle>Votre avis</CardTitle>
+              <p className="mt-1 text-premium">
+                {'★'.repeat(data.note)}
+                {'☆'.repeat(5 - data.note)}
+              </p>
+              {data.commentaire && <p className="mt-1 text-muted">« {data.commentaire} »</p>}
             </Card>
           )}
         </>
       )}
-    </main>
+    </div>
   );
 }
 
