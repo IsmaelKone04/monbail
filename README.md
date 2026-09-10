@@ -38,7 +38,11 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > statut faisant foi via `/v1/transfer/check/money`). Libérations et
 > remboursements partent réellement en Mobile Money ; un virement en échec est
 > gelé et régularisable depuis *Administration › Séquestres › Versements*.
-> [docs/SECURITE.md](docs/SECURITE.md) § 7.6.
+> [docs/SECURITE.md](docs/SECURITE.md) § 7.6. **M22 — durcissement** : un
+> versement dont le bénéficiaire n'a pas de compte Mobile Money est lui aussi
+> créé (en échec, motif explicite) et rejoint la file de régularisation — plus
+> aucun virement dû n'est invisible ; suite E2E `tests/e2e/` complète (14
+> scripts) remise au vert.
 > Rappel M11 — place de marché de services (étape 1 : capture d'intérêt).
 > Déménagement + ménage auprès de **prestataires référencés** ; estimation
 > **100 % déterministe** (`POST /services/estimation`, public) ; `POST

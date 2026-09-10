@@ -38,6 +38,7 @@ import { ReceiptService } from '../billing/receipt.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ScoreService } from '../reputation/score.service.js';
 import { LedgerService } from './ledger.service.js';
+import { donneesVersement, MOTIF_VERSEMENT_SANS_COMPTE_MM } from './payout-record.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
 
 type Ctx = { ip: string | null; userAgent: string | null };
@@ -438,6 +439,34 @@ export class EscrowService {
     );
   }
 
+  /**
+   * Un versement a été créé `ECHOUE` d'emblée faute de compte Mobile Money pour
+   * le bénéficiaire (`donneesVersement`). Le `Payment` est déjà en base ; ici on
+   * trace et on alerte l'équipe comme pour un échec PSP.
+   */
+  private async signalerVersementSansCompteMM(args: {
+    paymentId: string;
+    purpose: string;
+    montant: number;
+    contexte: string;
+  }): Promise<void> {
+    await this.audit.record({
+      action: 'ESCROW_VERSEMENT_SANS_COMPTE_MM',
+      entityType: 'Payment',
+      entityId: args.paymentId,
+      metadata: { purpose: args.purpose, montant: args.montant, contexte: args.contexte },
+    });
+    await this.notifyAdmins('ADMIN_VERSEMENT_ECHEC', {
+      paymentId: args.paymentId,
+      purpose: args.purpose,
+      montant: args.montant,
+      motif: MOTIF_VERSEMENT_SANS_COMPTE_MM,
+    });
+    this.logger.error(
+      `Versement ${args.paymentId} (${args.purpose}) sans coordonnées Mobile Money (${args.contexte}) — à régulariser`,
+    );
+  }
+
   // ── Confirmation d'entrée par le locataire ────────────────────────────────
 
   async confirmEntree(userId: string, input: ConfirmEntreeInput, ctx: Ctx): Promise<EscrowView> {
@@ -525,23 +554,19 @@ export class EscrowService {
             motif: `séquestre ${escrow.id}`,
           },
         });
-        if (beneficiaire) {
-          await tx.payment.create({
-            data: {
-              id: payoutId,
-              escrowId: escrow.id,
-              purpose: 'LIBERATION_BAILLEUR',
-              provider: this.provider.name,
-              providerRef: init.providerRef,
-              idempotencyKey: `escrow-payout:${escrow.id}`,
-              operator: beneficiaire.operator,
-              payerPhone: beneficiaire.phone,
-              amount: b.netBailleurAvance,
-              currency: escrow.currency,
-              status: 'EN_ATTENTE',
-            },
-          });
-        }
+        await tx.payment.create({
+          data: donneesVersement({
+            id: payoutId,
+            purpose: 'LIBERATION_BAILLEUR',
+            provider: this.provider.name,
+            idempotencyKey: `escrow-payout:${escrow.id}`,
+            amount: b.netBailleurAvance,
+            currency: escrow.currency,
+            providerRef: init.providerRef,
+            beneficiaire,
+            cible: { escrowId: escrow.id },
+          }),
+        });
       });
 
       await this.audit.record({
@@ -569,9 +594,12 @@ export class EscrowService {
         })
         .catch((e) => this.logger.warn(`Reçu commission non émis : ${(e as Error).message}`));
       if (!beneficiaire) {
-        this.logger.warn(
-          `Séquestre ${escrow.id} : bailleur sans compte Mobile Money vérifié — versement à régulariser`,
-        );
+        await this.signalerVersementSansCompteMM({
+          paymentId: payoutId,
+          purpose: 'LIBERATION_BAILLEUR',
+          montant: b.netBailleurAvance,
+          contexte: `séquestre ${escrow.id}`,
+        });
       }
       return this.view(userId, escrow.id);
     }
@@ -822,21 +850,19 @@ export class EscrowService {
         where: { id: escrow.listingId },
         data: { status: ListingStatus.PUBLIEE },
       });
-      if (beneficiaire && montantBailleur > 0) {
+      if (montantBailleur > 0) {
         await tx.payment.create({
-          data: {
+          data: donneesVersement({
             id: payoutBailleurId,
-            escrowId: escrow.id,
             purpose: 'LIBERATION_BAILLEUR',
             provider: this.provider.name,
-            providerRef: initBailleur.providerRef,
             idempotencyKey: `escrow-arb-payout-bailleur:${escrow.id}`,
-            operator: beneficiaire.operator,
-            payerPhone: beneficiaire.phone,
             amount: montantBailleur,
             currency: escrow.currency,
-            status: 'EN_ATTENTE',
-          },
+            providerRef: initBailleur.providerRef,
+            beneficiaire,
+            cible: { escrowId: escrow.id },
+          }),
         });
       }
       if (deposit?.operator && deposit.payerPhone && montantLocataire > 0) {
@@ -869,6 +895,14 @@ export class EscrowService {
     });
     await this.notifications.push(escrow.locataireId, 'ESCROW_ARBITRE', { escrowId: escrow.id });
     await this.notifications.push(escrow.proprietaireId, 'ESCROW_ARBITRE', { escrowId: escrow.id });
+    if (!beneficiaire && montantBailleur > 0) {
+      await this.signalerVersementSansCompteMM({
+        paymentId: payoutBailleurId,
+        purpose: 'LIBERATION_BAILLEUR',
+        montant: montantBailleur,
+        contexte: `arbitrage du séquestre ${escrow.id}`,
+      });
+    }
 
     // Réputation : le perdant d'un arbitrage encaisse une pénalité, le gagnant un
     // léger bonus. Un partage ne bouge rien.
@@ -967,6 +1001,13 @@ export class EscrowService {
     if (payment.status !== 'ECHOUE' && payment.status !== 'EN_ATTENTE') {
       throw new ConflictException(`Un versement ${payment.status} ne peut pas être relancé`);
     }
+    const operator = override?.operator ?? payment.operator;
+    const payerPhone = override?.payerPhone?.trim() || payment.payerPhone;
+    if (!operator || !payerPhone) {
+      throw new BadRequestException(
+        'Ce versement n’a pas de coordonnées Mobile Money — fournissez l’opérateur et le numéro du bénéficiaire pour le régulariser.',
+      );
+    }
     const base = (payment.rawWebhook ?? {}) as Record<string, unknown>;
     const { transfert: _rejoue, ...resteSuivi } = base;
     void _rejoue;
@@ -975,8 +1016,12 @@ export class EscrowService {
       data: {
         status: 'EN_ATTENTE',
         failureReason: null,
-        operator: override?.operator ?? payment.operator,
-        payerPhone: override?.payerPhone?.trim() || payment.payerPhone,
+        operator,
+        payerPhone,
+        // Un versement gelé faute de compte Mobile Money n'a jamais eu de
+        // référence de rapprochement : on lui attribue son propre id, comme
+        // l'aurait fait `provider.initiate`. Le balayage la retrouvera.
+        providerRef: payment.providerRef ?? paymentId,
         // Remet le compteur de tentatives à zéro : la correction admin justifie
         // un nouveau cycle d'envoi complet.
         rawWebhook: resteSuivi as unknown as Prisma.InputJsonValue,

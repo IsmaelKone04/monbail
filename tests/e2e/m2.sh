@@ -14,7 +14,7 @@ echo "tokens: P=${P:0:8}… L=${L:0:8}… A=${A:0:8}…"
 
 echo "== recherche publique =="
 TOTAL=$(curl -s "$API/listings" | node -pe 'JSON.parse(require("fs").readFileSync(0)).total')
-chk "$TOTAL" "4" "4 annonces publiées au seed"
+chk "$TOTAL" "8" "8 annonces publiées au seed"
 
 FIRST=$(curl -s "$API/listings" | node -pe 'JSON.parse(require("fs").readFileSync(0)).items[0].id')
 chk "$(curl -s -o /dev/null -w '%{http_code}' "$API/listings/$FIRST")" "200" "détail public"
@@ -37,7 +37,7 @@ echo "  keys: $K1 | $K2 | $K3"
 
 mkpayload(){ cat <<EOF
 {"titre":"$1","description":"Bien de test pour la vérification end-to-end du jalon M2.",
-"type":"DEUX_PIECES","commune":"COCODY","quartier":"Riviera","adresseDeclaree":"Îlot 9 lot 4 rue test",
+"transactionType":"LOCATION","type":"DEUX_PIECES","commune":"COCODY","quartier":"Riviera","adresseDeclaree":"Îlot 9 lot 4 rue test",
 "geo":{"lat":$2,"lng":$3},"surfaceM2":45,"nombrePieces":2,"meuble":false,
 "loyerMensuel":100000,"avanceDemandee":$4,"cautionDemandee":200000,"indivision":false,
 "zoneNonDesservie":$5,$6"photos":["$K1","$K2","$K3"]}
@@ -59,19 +59,19 @@ chk "$ST" "EN_MODERATION" "annonce créée en modération"
 echo "== doublon de compteur => 409 =="
 K4=$(sign_put "$P"); K5=$(sign_put "$P"); K6=$(sign_put "$P")
 C=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/listings" -H "authorization: Bearer $P" -H 'content-type: application/json' \
-  -d "{\"titre\":\"Doublon compteur test\",\"description\":\"Description suffisamment longue pour passer la validation.\",\"type\":\"DEUX_PIECES\",\"commune\":\"COCODY\",\"quartier\":\"Riviera\",\"adresseDeclaree\":\"autre adresse test\",\"geo\":{\"lat\":5.40,\"lng\":-3.95},\"surfaceM2\":45,\"nombrePieces\":2,\"meuble\":false,\"loyerMensuel\":100000,\"avanceDemandee\":200000,\"cautionDemandee\":200000,\"indivision\":false,\"zoneNonDesservie\":false,\"compteurCie\":\"E2ECIE001\",\"photos\":[\"$K4\",\"$K5\",\"$K6\"]}")
+  -d "{\"transactionType\":\"LOCATION\",\"titre\":\"Doublon compteur test\",\"description\":\"Description suffisamment longue pour passer la validation.\",\"type\":\"DEUX_PIECES\",\"commune\":\"COCODY\",\"quartier\":\"Riviera\",\"adresseDeclaree\":\"autre adresse test\",\"geo\":{\"lat\":5.40,\"lng\":-3.95},\"surfaceM2\":45,\"nombrePieces\":2,\"meuble\":false,\"loyerMensuel\":100000,\"avanceDemandee\":200000,\"cautionDemandee\":200000,\"indivision\":false,\"zoneNonDesservie\":false,\"compteurCie\":\"E2ECIE001\",\"photos\":[\"$K4\",\"$K5\",\"$K6\"]}")
 chk "$C" "409" "compteur déjà utilisé refusé"
 
 echo "== zone non desservie : doublon géo proche du seed Port-Bouët => 409 =="
 K7=$(sign_put "$P"); K8=$(sign_put "$P"); K9=$(sign_put "$P")
 C=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/listings" -H "authorization: Bearer $P" -H 'content-type: application/json' \
-  -d "{\"titre\":\"Villa proche du seed Port-Bouet\",\"description\":\"Description suffisamment longue pour la validation du schema.\",\"type\":\"VILLA_BASSE\",\"commune\":\"PORT_BOUET\",\"quartier\":\"Gonzagueville\",\"adresseDeclaree\":\"tout proche lot voisin\",\"geo\":{\"lat\":5.256,\"lng\":-3.9},\"surfaceM2\":80,\"nombrePieces\":4,\"meuble\":false,\"loyerMensuel\":90000,\"avanceDemandee\":180000,\"cautionDemandee\":90000,\"indivision\":false,\"zoneNonDesservie\":true,\"photos\":[\"$K7\",\"$K8\",\"$K9\"]}")
+  -d "{\"transactionType\":\"LOCATION\",\"titre\":\"Villa proche du seed Port-Bouet\",\"description\":\"Description suffisamment longue pour la validation du schema.\",\"type\":\"VILLA_BASSE\",\"commune\":\"PORT_BOUET\",\"quartier\":\"Gonzagueville\",\"adresseDeclaree\":\"tout proche lot voisin\",\"geo\":{\"lat\":5.256,\"lng\":-3.9},\"surfaceM2\":80,\"nombrePieces\":4,\"meuble\":false,\"loyerMensuel\":90000,\"avanceDemandee\":180000,\"cautionDemandee\":90000,\"indivision\":false,\"zoneNonDesservie\":true,\"photos\":[\"$K7\",\"$K8\",\"$K9\"]}")
 chk "$C" "409" "doublon géographique zone non desservie refusé"
 
 echo "== zone non desservie : loin => 201 =="
 K10=$(sign_put "$P"); K11=$(sign_put "$P"); K12=$(sign_put "$P")
 C=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/listings" -H "authorization: Bearer $P" -H 'content-type: application/json' \
-  -d "{\"titre\":\"Villa zone non desservie eloignee\",\"description\":\"Description suffisamment longue pour la validation du schema zod.\",\"type\":\"VILLA_BASSE\",\"commune\":\"SONGON\",\"quartier\":\"Songon Kassemblé\",\"adresseDeclaree\":\"nouveau lotissement lot 300\",\"geo\":{\"lat\":5.31,\"lng\":-4.25},\"surfaceM2\":80,\"nombrePieces\":4,\"meuble\":false,\"loyerMensuel\":90000,\"avanceDemandee\":180000,\"cautionDemandee\":90000,\"indivision\":false,\"zoneNonDesservie\":true,\"photos\":[\"$K10\",\"$K11\",\"$K12\"]}")
+  -d "{\"transactionType\":\"LOCATION\",\"titre\":\"Villa zone non desservie eloignee\",\"description\":\"Description suffisamment longue pour la validation du schema zod.\",\"type\":\"VILLA_BASSE\",\"commune\":\"SONGON\",\"quartier\":\"Songon Kassemblé\",\"adresseDeclaree\":\"nouveau lotissement lot 300\",\"geo\":{\"lat\":5.31,\"lng\":-4.25},\"surfaceM2\":80,\"nombrePieces\":4,\"meuble\":false,\"loyerMensuel\":90000,\"avanceDemandee\":180000,\"cautionDemandee\":90000,\"indivision\":false,\"zoneNonDesservie\":true,\"photos\":[\"$K10\",\"$K11\",\"$K12\"]}")
 chk "$C" "201" "annonce zone non desservie éloignée acceptée"
 
 echo "== worker filigrane (attente 6s) =="

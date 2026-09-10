@@ -318,6 +318,11 @@ au-delà de `CINETPAY_TRANSFER_MAX_ATTEMPTS` envois infructueux, le versement es
 gelé et régularisable par un admin (`/admin/escrow/versements` →
 `.../relancer`, numéro / opérateur corrigeables). Endpoints / champs de l'API
 Transfer suivis d'après la doc publique CinetPay, à confirmer en bac à sable.
+**Bénéficiaire sans compte Mobile Money** (M22) : le `Payment` de versement est
+tout de même créé, directement en `ECHOUE` avec un motif explicite, et rejoint la
+même file de régularisation — aucun virement dû n'est invisible. `relancerVersement`
+exige alors la saisie de l'opérateur **et** du numéro avant de repasser le
+versement en attente.
 
 Garde-fous `assertProductionHardening` en production : `PAYMENT_WEBHOOK_SECRET`
 ≥ 32 car. et non par défaut ; **`PAYMENT_PROVIDER=simulator` interdit** ;

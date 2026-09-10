@@ -188,7 +188,7 @@ consommateurs n'a eu besoin d'être touché.
 
 - **Ajoutée le** : 2026-09-07 (audit M12)
 - **Gravité** : moyenne (non-régression non reproductible)
-- **Statut** : **corrigé partiellement** (commit `e45b463`)
+- **Statut** : **corrigé** (commit `e45b463` puis jalon M22)
 
 Chaque jalon avait été validé par un script E2E `curl`/`docker compose` (M2 →
 M11), mais ces scripts vivaient hors dépôt et étaient jetés à la fin du jalon.
@@ -200,13 +200,14 @@ base entre chaque script pour éviter la contamination des agrégats), un
 `tests/e2e/README.md`, et un **job CI `e2e`** qui monte `docker compose`, attend
 la santé de l'API, ensemence et lance la suite.
 
-**Reste (donc « partiellement »)** :
+**Complément M22 (2026-09-10).** `m2`, `m3`, `m4a` réalignés sur le schéma
+d'annonce courant (`transactionType` ajouté aux charges utiles, comptes du seed
+et agrégats du baromètre remis à jour ; `m4a` n'avait besoin d'aucune retouche).
+Les trois repassent dans le run par défaut de `tests/e2e/run.sh` — plus de liste
+`STALE`. Toute la suite (14 scripts) est verte contre `docker compose`.
 
-- **`m2`, `m3`, `m4a` sont désynchronisés** depuis l'élargissement du schéma
-  d'annonce au jalon M4 (`transactionType` / `category` requis, `superRefine`).
-  Ils sont dans le dépôt mais hors du run par défaut (`run.sh --all` les
-  inclut) — à remettre à jour. `m5` → `m11` passent (25 + 50 + 33 + 35 + 29 +
-  20 + 28 assertions).
+**Reste (non bloquant)** :
+
 - Réécriture en `vitest` + `supertest` contre l'app Nest en process (sans
   Docker) : rendrait la suite jouable partout et plus rapide. Souhaitable, non
   bloquant.

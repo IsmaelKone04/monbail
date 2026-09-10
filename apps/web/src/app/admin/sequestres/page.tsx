@@ -152,8 +152,18 @@ function ActeNotarieForm({ saleEscrowId, onDone }: { saleEscrowId: string; onDon
   );
 }
 
+const MOBILE_MONEY_OPERATORS = ['ORANGE', 'MTN', 'MOOV', 'WAVE'] as const;
+const MOBILE_MONEY_OPERATOR_LABEL: Record<string, string> = {
+  ORANGE: 'Orange Money',
+  MTN: 'MTN MoMo',
+  MOOV: 'Moov Money',
+  WAVE: 'Wave',
+};
+
 function RelancerVersementForm({ row, onDone }: { row: AdminPayoutRow; onDone: () => void }) {
   const { authFetch } = useSession();
+  const sansCoordonnees = !row.payerPhone || !row.operator;
+  const [operator, setOperator] = useState(row.operator ?? '');
   const [payerPhone, setPayerPhone] = useState(row.payerPhone ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -163,10 +173,16 @@ function RelancerVersementForm({ row, onDone }: { row: AdminPayoutRow; onDone: (
     setError(null);
     setBusy(true);
     try {
-      const changed = payerPhone.trim() && payerPhone.trim() !== (row.payerPhone ?? '');
+      const body: { operator?: string; payerPhone?: string } = {};
+      if (payerPhone.trim() && payerPhone.trim() !== (row.payerPhone ?? '')) {
+        body.payerPhone = payerPhone.trim();
+      }
+      if (operator && operator !== (row.operator ?? '')) {
+        body.operator = operator;
+      }
       await authFetch(`/admin/escrow/versements/${row.id}/relancer`, {
         method: 'POST',
-        body: JSON.stringify(changed ? { payerPhone: payerPhone.trim() } : {}),
+        body: JSON.stringify(body),
       });
       onDone();
     } catch (err) {
@@ -179,8 +195,31 @@ function RelancerVersementForm({ row, onDone }: { row: AdminPayoutRow; onDone: (
   return (
     <form onSubmit={submit} className="mt-3 space-y-3 border-t border-ink/[0.06] pt-3">
       {error && <Alert tone="error">{error}</Alert>}
-      <Field label="Numéro Mobile Money du bénéficiaire" hint="Corrigez-le si l’échec vient d’un mauvais numéro.">
-        <Input value={payerPhone} onChange={(e) => setPayerPhone(e.target.value)} placeholder="+2250700000000" />
+      {sansCoordonnees && (
+        <p className="text-xs text-faint">
+          Ce versement n’a pas de coordonnées Mobile Money. Saisissez l’opérateur et le numéro du
+          bénéficiaire pour le débloquer.
+        </p>
+      )}
+      <Field label="Opérateur Mobile Money du bénéficiaire">
+        <Select value={operator} onChange={(e) => setOperator(e.target.value)}>
+          <option value="">— choisir —</option>
+          {MOBILE_MONEY_OPERATORS.map((op) => (
+            <option key={op} value={op}>
+              {MOBILE_MONEY_OPERATOR_LABEL[op]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field
+        label="Numéro Mobile Money du bénéficiaire"
+        hint="Corrigez-le si l’échec vient d’un mauvais numéro."
+      >
+        <Input
+          value={payerPhone}
+          onChange={(e) => setPayerPhone(e.target.value)}
+          placeholder="+2250700000000"
+        />
       </Field>
       <Button type="submit" variant="brand" loading={busy}>
         Relancer le versement

@@ -1829,4 +1829,54 @@ sans réseau ; `PaymentWebhookService` — échec de versement → `onPayoutFail
 `tests/e2e/m21-versements.sh` ajouté (échec du virement …9999 → `ECHOUE` → grand
 livre inchangé → relance admin numéro corrigé → `CONFIRME`) et inséré dans la
 suite verte ; **non rejoué** ici (Docker indisponible dans l'environnement de
-dev, comme M20).
+dev, comme M20). *(Rejoué et complété au jalon M22.)*
+
+## 2026-09-10 — Jalon M22 : durcissement — versement sans compte Mobile Money visible + E2E m2/m3/m4a réparés — `<hash>`
+
+Jalon de consolidation, deux volets, pas de nouvelle surface produit.
+
+### Volet 1 — Versement sans compte Mobile Money : rendre visible et régularisable
+
+**Problème.** Aux points de libération (avance bailleur, part bailleur en
+arbitrage, net vendeur, versement hôte ×3 en courte durée), si le bénéficiaire
+n'a **aucun** compte Mobile Money enregistré, le grand livre crédite bien son
+compte interne mais **aucun `Payment` n'était créé** — le virement dû
+n'apparaissait ni dans `GET /admin/escrow/versements`, ni dans la relance ; seul
+un `logger.warn` en gardait trace. (Suite annoncée au jalon M21.)
+
+- **`payments/payout-record.ts`** (module pur) — `donneesVersement(args)`
+  construit les données d'un `Payment` de versement quelle que soit la
+  disponibilité des coordonnées : bénéficiaire connu → `EN_ATTENTE` ; bénéficiaire
+  sans compte → **`ECHOUE` d'emblée** avec `failureReason` explicite
+  (`MOTIF_VERSEMENT_SANS_COMPTE_MM`), coordonnées `null`.
+- Les **6 points de création** de versement (`EscrowService.confirmEntree` +
+  `arbitrer`, `SaleEscrowService.marquerActeNotarie`,
+  `ShortStayEscrowService` × annulation / arbitrage / libération + 24 h) créent
+  désormais le `Payment` **inconditionnellement** via ce helper.
+- Bénéficiaire manquant → à la place du `warn` : `audit.record` (action
+  `*_VERSEMENT_SANS_COMPTE_MM`) + `notifyAdmins('ADMIN_VERSEMENT_ECHEC')`, comme
+  pour un échec PSP. Le grand livre et l'état du séquestre **ne bougent pas** :
+  les fonds restent dus.
+- **`relancerVersement`** : refuse (`400`) si, après application de l'`override`,
+  l'opérateur **ou** le numéro reste absent. L'admin régularise en saisissant les
+  deux → `EN_ATTENTE` (+ `providerRef` = id du paiement, comme l'aurait fait
+  `provider.initiate`) → le balayage (CinetPay Transfer ou simulateur) exécute le
+  virement.
+- Web `/admin/sequestres` : le formulaire de régularisation gagne un `<select>`
+  opérateur (il ne corrigeait que le numéro).
+
+### Volet 2 — Suite E2E m2 / m3 / m4a réparée (clôt C7)
+
+Désynchronisées depuis l'élargissement du schéma d'annonce au jalon M4. `m2` et
+`m3` : ajout de `transactionType` aux charges utiles `POST /listings`, comptes du
+seed (8 annonces publiées) et bornes d'assistant budget réalignés. `m4a` : **rien
+à changer** (déjà écrite pour M4), simplement réintégrée. `tests/e2e/run.sh` : la
+liste `STALE` disparaît, les 14 scripts sont dans le run par défaut. Bug latent
+de `m21-versements.sh` corrigé au passage (`count(*)` → `SUM("amountXof")` sur le
+contrôle du grand livre) et scénario « bénéficiaire sans compte Mobile Money »
+ajouté au script.
+
+**Vérification.** `turbo run typecheck lint test` 11/11 (api **137** tests, +3 :
+`payout-record` — les deux branches + unicité de `providerRef`). Suite E2E
+complète rejouée contre `docker compose` : **14/14 scripts verts**
+(`bash tests/e2e/run.sh`). Migrations inchangées (aucune colonne ajoutée).

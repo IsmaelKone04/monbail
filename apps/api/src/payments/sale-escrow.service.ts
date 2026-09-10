@@ -34,6 +34,7 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { ReceiptService } from '../billing/receipt.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerService } from './ledger.service.js';
+import { donneesVersement, MOTIF_VERSEMENT_SANS_COMPTE_MM } from './payout-record.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
 
 type Ctx = { ip: string | null; userAgent: string | null };
@@ -351,6 +352,36 @@ export class SaleEscrowService {
     );
   }
 
+  /**
+   * Versement créé `ECHOUE` d'emblée faute de compte Mobile Money pour le
+   * vendeur (`donneesVersement`). On trace et on alerte l'équipe.
+   */
+  private async signalerVersementSansCompteMM(args: {
+    paymentId: string;
+    montant: number;
+    saleEscrowId: string;
+  }): Promise<void> {
+    await this.audit.record({
+      action: 'VENTE_VERSEMENT_SANS_COMPTE_MM',
+      entityType: 'Payment',
+      entityId: args.paymentId,
+      metadata: {
+        purpose: 'LIBERATION_VENDEUR',
+        montant: args.montant,
+        saleEscrowId: args.saleEscrowId,
+      },
+    });
+    await this.notifyAdmins('ADMIN_VERSEMENT_ECHEC', {
+      paymentId: args.paymentId,
+      purpose: 'LIBERATION_VENDEUR',
+      montant: args.montant,
+      motif: MOTIF_VERSEMENT_SANS_COMPTE_MM,
+    });
+    this.logger.error(
+      `Versement ${args.paymentId} (vente ${args.saleEscrowId}) sans coordonnées Mobile Money — à régulariser`,
+    );
+  }
+
   private async notifyAdmins(template: string, payload: Prisma.InputJsonValue): Promise<void> {
     const admins = await this.prisma.user.findMany({
       where: { role: 'ADMIN' },
@@ -420,7 +451,8 @@ export class SaleEscrowService {
     }
 
     const b = this.breakdown(sale.prixVente);
-    const mm = sale.vendeur.mobileMoneyAccounts[0] ?? null;
+    const mmRow = sale.vendeur.mobileMoneyAccounts[0] ?? null;
+    const mm = mmRow ? { operator: mmRow.operator, phone: mmRow.phone } : null;
     const payoutId = randomUUID();
     const init = mm
       ? await this.provider.initiate({
@@ -497,23 +529,19 @@ export class SaleEscrowService {
           motif: `vente ${sale.id}`,
         },
       });
-      if (mm) {
-        await tx.payment.create({
-          data: {
-            id: payoutId,
-            saleEscrowId: sale.id,
-            purpose: 'LIBERATION_VENDEUR',
-            provider: this.provider.name,
-            providerRef: init.providerRef,
-            idempotencyKey: `sale-payout:${sale.id}`,
-            operator: mm.operator,
-            payerPhone: mm.phone,
-            amount: b.netVendeurSurArrhes,
-            currency: sale.currency,
-            status: 'EN_ATTENTE',
-          },
-        });
-      }
+      await tx.payment.create({
+        data: donneesVersement({
+          id: payoutId,
+          purpose: 'LIBERATION_VENDEUR',
+          provider: this.provider.name,
+          idempotencyKey: `sale-payout:${sale.id}`,
+          amount: b.netVendeurSurArrhes,
+          currency: sale.currency,
+          providerRef: init.providerRef,
+          beneficiaire: mm,
+          cible: { saleEscrowId: sale.id },
+        }),
+      });
     });
 
     await this.audit.record({
@@ -540,9 +568,11 @@ export class SaleEscrowService {
       })
       .catch((e) => this.logger.warn(`Reçu commission vente non émis : ${(e as Error).message}`));
     if (!mm) {
-      this.logger.warn(
-        `Vente ${sale.id} : vendeur sans compte Mobile Money — versement à régulariser`,
-      );
+      await this.signalerVersementSansCompteMM({
+        paymentId: payoutId,
+        montant: b.netVendeurSurArrhes,
+        saleEscrowId: sale.id,
+      });
     }
     return this.view(adminId, sale.id, true);
   }

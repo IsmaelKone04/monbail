@@ -4,9 +4,8 @@
 # (`docker compose up -d` + un premier `pnpm --filter @monbail/api db:seed`).
 #
 # Usage :
-#   tests/e2e/run.sh                       # la suite verte, dans l'ordre des jalons
+#   tests/e2e/run.sh                       # toute la suite, dans l'ordre des jalons
 #   tests/e2e/run.sh m6-sequestre m7-chat  # un sous-ensemble
-#   tests/e2e/run.sh --all                 # + les scripts encore à réparer (m2, m3, m4a)
 #
 # Entre chaque script, la base est ré-ensemencée (`db:seed`) pour éviter que les
 # données créées par l'un ne faussent les agrégats d'un autre (baromètre…).
@@ -22,10 +21,9 @@ cd "$(dirname "$0")/../.."
 # volontairement la limitation de débit et pose des verrous anti-bruteforce
 # (par IP — or tout tourne sur la même IP en test), ce qui peut faire échouer
 # les inscriptions des scripts suivants.
-GREEN=(m6-sequestre m21-versements m7-chat m8-confiance m9-monetisation m10-prix-suggere m11-services m13-mot-de-passe m14-localisation m15-courte-duree m16-formulaire-annonce m5-security)
-# Écrites pour M2/M3/M4, désynchronisées depuis l'élargissement du schéma d'annonce
-# au jalon M4 (transactionType / category requis, superRefine). À remettre à jour.
-STALE=(m2 m3 m4a)
+# Toutes les suites sont tenues à jour et vertes (m2/m3/m4a réalignées sur le
+# schéma d'annonce courant au jalon M22).
+GREEN=(m2 m3 m4a m6-sequestre m21-versements m7-chat m8-confiance m9-monetisation m10-prix-suggere m11-services m13-mot-de-passe m14-localisation m15-courte-duree m16-formulaire-annonce m5-security)
 
 RESEED=${E2E_RESEED:-1}
 reseed() {
@@ -41,7 +39,7 @@ reseed() {
 }
 
 if [ "${1:-}" = "--all" ]; then
-  SUITE=("${STALE[@]}" "${GREEN[@]}")
+  SUITE=("${GREEN[@]}")
 elif [ "$#" -gt 0 ]; then
   SUITE=("$@")
 else

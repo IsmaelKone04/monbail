@@ -35,6 +35,7 @@ import { ReceiptService } from '../billing/receipt.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ScoreService } from '../reputation/score.service.js';
 import { LedgerService } from './ledger.service.js';
+import { donneesVersement, MOTIF_VERSEMENT_SANS_COMPTE_MM } from './payout-record.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
 
 type Ctx = { ip: string | null; userAgent: string | null };
@@ -350,6 +351,38 @@ export class ShortStayEscrowService {
     );
   }
 
+  /**
+   * Versement créé `ECHOUE` d'emblée faute de compte Mobile Money pour l'hôte
+   * (`donneesVersement`). On trace et on alerte l'équipe.
+   */
+  private async signalerVersementSansCompteMM(args: {
+    paymentId: string;
+    montant: number;
+    reservationEscrowId: string;
+    contexte: string;
+  }): Promise<void> {
+    await this.audit.record({
+      action: 'STAY_VERSEMENT_SANS_COMPTE_MM',
+      entityType: 'Payment',
+      entityId: args.paymentId,
+      metadata: {
+        purpose: 'LIBERATION_HOTE',
+        montant: args.montant,
+        reservationEscrowId: args.reservationEscrowId,
+        contexte: args.contexte,
+      },
+    });
+    await this.notifyAdmins('ADMIN_VERSEMENT_ECHEC', {
+      paymentId: args.paymentId,
+      purpose: 'LIBERATION_HOTE',
+      montant: args.montant,
+      motif: MOTIF_VERSEMENT_SANS_COMPTE_MM,
+    });
+    this.logger.error(
+      `Versement ${args.paymentId} (${args.contexte}) sans coordonnées Mobile Money — à régulariser`,
+    );
+  }
+
   // ── Confirmation d'arrivée par le voyageur ────────────────────────────────
 
   async confirmerArrivee(userId: string, reservationId: string, ctx: Ctx): Promise<ShortStayEscrowLine> {
@@ -590,21 +623,19 @@ export class ShortStayEscrowService {
           },
         });
       }
-      if (beneficiaire && repartition.versementHote > 0) {
+      if (repartition.versementHote > 0) {
         await tx.payment.create({
-          data: {
+          data: donneesVersement({
             id: payoutHoteId,
-            reservationEscrowId: escrow.id,
             purpose: 'LIBERATION_HOTE',
             provider: this.provider.name,
-            providerRef: initHote.providerRef,
             idempotencyKey: `stay-cancel-hote:${escrow.id}`,
-            operator: beneficiaire.operator,
-            payerPhone: beneficiaire.phone,
             amount: repartition.versementHote,
             currency: escrow.currency,
-            status: 'EN_ATTENTE',
-          },
+            providerRef: initHote.providerRef,
+            beneficiaire,
+            cible: { reservationEscrowId: escrow.id },
+          }),
         });
       }
     });
@@ -625,6 +656,14 @@ export class ShortStayEscrowService {
       reservationEscrowId: escrow.id,
       montant: repartition.remboursementVoyageur,
     });
+    if (!beneficiaire && repartition.versementHote > 0) {
+      await this.signalerVersementSansCompteMM({
+        paymentId: payoutHoteId,
+        montant: repartition.versementHote,
+        reservationEscrowId: escrow.id,
+        contexte: `annulation du séjour ${escrow.id}`,
+      });
+    }
     return this.line(escrow.id);
   }
 
@@ -932,21 +971,19 @@ export class ShortStayEscrowService {
       await tx.listingAvailabilityBlock.deleteMany({
         where: { reservationId: escrow.reservationId },
       });
-      if (beneficiaire && montantHote > 0) {
+      if (montantHote > 0) {
         await tx.payment.create({
-          data: {
+          data: donneesVersement({
             id: payoutHoteId,
-            reservationEscrowId: escrow.id,
             purpose: 'LIBERATION_HOTE',
             provider: this.provider.name,
-            providerRef: initHote.providerRef,
             idempotencyKey: `stay-arb-hote:${escrow.id}`,
-            operator: beneficiaire.operator,
-            payerPhone: beneficiaire.phone,
             amount: montantHote,
             currency: escrow.currency,
-            status: 'EN_ATTENTE',
-          },
+            providerRef: initHote.providerRef,
+            beneficiaire,
+            cible: { reservationEscrowId: escrow.id },
+          }),
         });
       }
       if (depot?.operator && depot.payerPhone && montantVoyageur > 0) {
@@ -979,6 +1016,14 @@ export class ShortStayEscrowService {
     });
     await this.notifications.push(escrow.voyageurId, 'STAY_ARBITRE', { reservationEscrowId: escrow.id });
     await this.notifications.push(escrow.hoteId, 'STAY_ARBITRE', { reservationEscrowId: escrow.id });
+    if (!beneficiaire && montantHote > 0) {
+      await this.signalerVersementSansCompteMM({
+        paymentId: payoutHoteId,
+        montant: montantHote,
+        reservationEscrowId: escrow.id,
+        contexte: `arbitrage du séjour ${escrow.id}`,
+      });
+    }
     const fait = `stay-arbitrage:${escrow.id}`;
     if (issue === 'LIBERER_HOTE') {
       await this.score.record(escrow.hoteId, ScoreEventReason.LITIGE_GAGNE, fait);
@@ -1086,23 +1131,19 @@ export class ShortStayEscrowService {
           motif: `séjour ${escrowId}`,
         },
       });
-      if (beneficiaire) {
-        await tx.payment.create({
-          data: {
-            id: payoutId,
-            reservationEscrowId: escrowId,
-            purpose: 'LIBERATION_HOTE',
-            provider: this.provider.name,
-            providerRef: init.providerRef,
-            idempotencyKey: `stay-payout:${escrowId}`,
-            operator: beneficiaire.operator,
-            payerPhone: beneficiaire.phone,
-            amount: b.netHote,
-            currency: b0.currency,
-            status: 'EN_ATTENTE',
-          },
-        });
-      }
+      await tx.payment.create({
+        data: donneesVersement({
+          id: payoutId,
+          purpose: 'LIBERATION_HOTE',
+          provider: this.provider.name,
+          idempotencyKey: `stay-payout:${escrowId}`,
+          amount: b.netHote,
+          currency: b0.currency,
+          providerRef: init.providerRef,
+          beneficiaire,
+          cible: { reservationEscrowId: escrowId },
+        }),
+      });
     });
 
     await this.notifications.push(b0.hoteId, 'STAY_FONDS_LIBERES', { reservationEscrowId: escrowId });
@@ -1122,9 +1163,12 @@ export class ShortStayEscrowService {
       })
       .catch((e) => this.logger.warn(`Reçu séjour non émis : ${(e as Error).message}`));
     if (!beneficiaire) {
-      this.logger.warn(
-        `Séjour ${escrowId} : hôte sans compte Mobile Money vérifié — versement à régulariser`,
-      );
+      await this.signalerVersementSansCompteMM({
+        paymentId: payoutId,
+        montant: b.netHote,
+        reservationEscrowId: escrowId,
+        contexte: `libération du séjour ${escrowId}`,
+      });
     }
   }
 

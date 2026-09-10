@@ -52,6 +52,11 @@ agrège et sort en échec dès qu'une suite tombe.
 | `m9-monetisation.sh` | M9 | barème éditable, boosts d'annonce, pack vente sécurisée, reçus numérotés |
 | `m10-prix-suggere.sh` | M10 | prix suggéré déterministe, affinage quartier / repli commune, écart figé |
 | `m11-services.sh` | M11 | place de marché de services : estimation publique, dépôt, qualification admin, garde-fous, avis |
+| `m13-mot-de-passe.sh` | M13 | réinitialisation de mot de passe : OTP SMS, anti-énumération, rotation des sessions |
+| `m14-localisation.sh` | M14 | `POST /geo/resoudre` : coords d'un lien Maps, garde SSRF, refus audité |
+| `m15-courte-duree.sh` | M15 | meublé courte durée : devis, anti-chevauchement, séquestre sans caution, libération +24 h, barème d'annulation |
+| `m16-formulaire-annonce.sh` | M16 | `POST /listings` de bout en bout pour 5 archétypes de bien + `PATCH` courte durée |
+| `m21-versements.sh` | M21–M22 | versements sortants : échec d'un virement → `ECHOUE` → régularisation admin ; bénéficiaire sans compte Mobile Money |
 
 ## Limites connues
 

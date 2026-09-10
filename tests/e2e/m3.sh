@@ -57,6 +57,7 @@ sign_put(){
 }
 K1=$(sign_put "$P"); K2=$(sign_put "$P"); K3=$(sign_put "$P")
 CREATE=$(curl -s -X POST "$API/listings" -H "authorization: Bearer $P" -H 'content-type: application/json' -d "{
+  \"transactionType\":\"LOCATION\",
   \"titre\":\"Alerte E2E deux pieces Cocody\",\"description\":\"Annonce de test pour l'alerte de recherche sauvegardee du jalon M3.\",
   \"type\":\"DEUX_PIECES\",\"commune\":\"COCODY\",\"quartier\":\"Riviera Palmeraie\",\"adresseDeclaree\":\"Ilot 12 lot 5 rue test alerte\",
   \"geo\":{\"lat\":5.36,\"lng\":-3.98},\"surfaceM2\":48,\"nombrePieces\":2,\"meuble\":false,
