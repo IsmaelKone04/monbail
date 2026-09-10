@@ -1831,7 +1831,7 @@ livre inchangé → relance admin numéro corrigé → `CONFIRME`) et inséré d
 suite verte ; **non rejoué** ici (Docker indisponible dans l'environnement de
 dev, comme M20). *(Rejoué et complété au jalon M22.)*
 
-## 2026-09-10 — Jalon M22 : durcissement — versement sans compte Mobile Money visible + E2E m2/m3/m4a réparés — `<hash>`
+## 2026-09-10 — Jalon M22 : durcissement — versement sans compte Mobile Money visible + E2E m2/m3/m4a réparés — `42d3108`
 
 Jalon de consolidation, deux volets, pas de nouvelle surface produit.
 
