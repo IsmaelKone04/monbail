@@ -1745,7 +1745,7 @@ mobile.
 
 ---
 
-## 2026-09-10 — Jalon M21 : versements sortants CinetPay (API Transfer)
+## 2026-09-10 — Jalon M21 : versements sortants CinetPay (API Transfer) — `70fef70`
 
 **Contexte** : le flux financier n'était bouclé qu'à moitié. Les encaissements
 Mobile Money étaient réels (`CinetPayProvider` → page hébergée + `/v2/payment/check`
