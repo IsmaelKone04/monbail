@@ -479,6 +479,13 @@ export function notificationTexte(
         titre: 'Litige tranché',
         texte: 'L’équipe monbail a rendu sa décision sur le litige de réservation.',
       };
+    case 'ADMIN_VERSEMENT_ECHEC':
+      return {
+        titre: 'Versement sortant en échec',
+        texte:
+          motif ??
+          'Un virement Mobile Money n’a pas abouti. À régulariser depuis Administration › Séquestres › Versements.',
+      };
     default:
       return { titre: template, texte: motif ?? '' };
   }

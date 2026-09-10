@@ -35,8 +35,11 @@ describe('SimulatorProvider', () => {
     expect(SimulatorProvider.issue('+2250700000001', false)).toBe('succeeded');
   });
 
-  it('ne fait jamais échouer un versement', () => {
+  it('fait échouer un versement dont le numéro bénéficiaire se termine par 9999', () => {
+    expect(SimulatorProvider.issue('+2250700009999', true)).toBe('failed');
     expect(SimulatorProvider.issue('+2250700000000', true)).toBe('succeeded');
+    // Le suffixe d'échec d'encaissement ne s'applique pas aux versements.
+    expect(SimulatorProvider.issue('+2250700000000', false)).toBe('failed');
   });
 });
 

@@ -278,6 +278,51 @@ export function useLedgerIntegrity(enabled: boolean): UseQueryResult<LedgerInteg
   });
 }
 
+export interface AdminPayoutRow {
+  id: string;
+  purpose: string;
+  provider: string;
+  status: string;
+  amount: number;
+  currency: string;
+  operator: string | null;
+  payerPhone: string | null;
+  failureReason: string | null;
+  initiatedAt: string;
+  escrowId: string | null;
+  saleEscrowId: string | null;
+  reservationEscrowId: string | null;
+  tentatives: number;
+}
+
+export function useAdminPayouts(enabled: boolean): UseQueryResult<AdminPayoutRow[]> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'escrow', 'versements'],
+    queryFn: () => authFetch<AdminPayoutRow[]>('/admin/escrow/versements'),
+    enabled,
+    refetchInterval: 10_000,
+  });
+}
+
+export function useCinetPayBalance(
+  enabled: boolean,
+): UseQueryResult<
+  { configure: false } | { configure: true; amount: number; available: number; currency: string }
+> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'escrow', 'solde-cinetpay'],
+    queryFn: () =>
+      authFetch<
+        | { configure: false }
+        | { configure: true; amount: number; available: number; currency: string }
+      >('/admin/escrow/solde-cinetpay'),
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
 export type { LedgerIntegrity };
 
 export function useAdminPendingListings(enabled: boolean): UseQueryResult<ListingModerationRow[]> {

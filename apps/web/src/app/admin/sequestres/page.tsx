@@ -16,10 +16,19 @@ import {
   PageHeader,
   Select,
 } from '@/components/ui';
-import { useAdminEscrows, useAdminSaleEscrows, useLedgerIntegrity } from '@/lib/queries';
+import {
+  useAdminEscrows,
+  useAdminPayouts,
+  useAdminSaleEscrows,
+  useCinetPayBalance,
+  useLedgerIntegrity,
+  type AdminPayoutRow,
+} from '@/lib/queries';
 import {
   ESCROW_STATE_LABEL,
   ESCROW_STATE_TONE,
+  PAYMENT_PURPOSE_LABEL,
+  PAYMENT_STATUS_LABEL,
   SALE_ESCROW_STATE_LABEL,
   SALE_ESCROW_STATE_TONE,
   formatDate,
@@ -140,6 +149,126 @@ function ActeNotarieForm({ saleEscrowId, onDone }: { saleEscrowId: string; onDon
         Constater l’acte → libérer au vendeur
       </Button>
     </form>
+  );
+}
+
+function RelancerVersementForm({ row, onDone }: { row: AdminPayoutRow; onDone: () => void }) {
+  const { authFetch } = useSession();
+  const [payerPhone, setPayerPhone] = useState(row.payerPhone ?? '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent): Promise<void> {
+    e.preventDefault();
+    setError(null);
+    setBusy(true);
+    try {
+      const changed = payerPhone.trim() && payerPhone.trim() !== (row.payerPhone ?? '');
+      await authFetch(`/admin/escrow/versements/${row.id}/relancer`, {
+        method: 'POST',
+        body: JSON.stringify(changed ? { payerPhone: payerPhone.trim() } : {}),
+      });
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Relance impossible');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-3 space-y-3 border-t border-ink/[0.06] pt-3">
+      {error && <Alert tone="error">{error}</Alert>}
+      <Field label="Numéro Mobile Money du bénéficiaire" hint="Corrigez-le si l’échec vient d’un mauvais numéro.">
+        <Input value={payerPhone} onChange={(e) => setPayerPhone(e.target.value)} placeholder="+2250700000000" />
+      </Field>
+      <Button type="submit" variant="brand" loading={busy}>
+        Relancer le versement
+      </Button>
+    </form>
+  );
+}
+
+function PayoutsSection() {
+  const queryClient = useQueryClient();
+  const payouts = useAdminPayouts(true);
+  const balance = useCinetPayBalance(true);
+  const [open, setOpen] = useState<string | null>(null);
+
+  const invalidate = (): void => {
+    void queryClient.invalidateQueries({ queryKey: ['admin', 'escrow'] });
+  };
+
+  const rows = payouts.data ?? [];
+  const enEchec = rows.filter((r) => r.status === 'ECHOUE').length;
+
+  return (
+    <section className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint">
+          Versements sortants
+        </h2>
+        {balance.data?.configure && (
+          <span className="tabular text-xs text-faint">
+            Solde CinetPay : {formatXOF(balance.data.available)}
+          </span>
+        )}
+      </div>
+      <p className="text-xs text-faint">
+        Libérations et remboursements en attente d’exécution ou en échec. Un versement en échec
+        (float insuffisant, numéro invalide) est gelé ici jusqu’à régularisation — les fonds restent
+        dus et le grand livre est inchangé.
+        {enEchec > 0 && (
+          <>
+            {' '}
+            <span className="font-medium text-critical">{enEchec} à régulariser.</span>
+          </>
+        )}
+      </p>
+      {rows.length === 0 && <p className="text-sm text-faint">Aucun versement en attente.</p>}
+      {rows.map((r) => (
+        <Card key={r.id}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="tabular font-medium text-ink">
+                {formatXOF(r.amount)} · {PAYMENT_PURPOSE_LABEL[r.purpose] ?? r.purpose}
+              </p>
+              <p className="text-xs text-faint">
+                {r.operator ?? '—'} · {r.payerPhone ?? 'sans numéro'} · initié le{' '}
+                {formatDate(r.initiatedAt)}
+                {r.tentatives > 0 && ` · ${r.tentatives} tentative(s)`}
+              </p>
+              {r.failureReason && (
+                <p className="mt-1 text-xs text-critical">{r.failureReason}</p>
+              )}
+            </div>
+            <Badge tone={r.status === 'ECHOUE' ? 'danger' : 'warning'}>
+              {PAYMENT_STATUS_LABEL[r.status] ?? r.status}
+            </Badge>
+          </div>
+          {r.status === 'ECHOUE' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setOpen((o) => (o === r.id ? null : r.id))}
+                className="mt-2 text-sm font-medium text-brand hover:underline"
+              >
+                {open === r.id ? 'Fermer' : 'Régulariser'}
+              </button>
+              {open === r.id && (
+                <RelancerVersementForm
+                  row={r}
+                  onDone={() => {
+                    setOpen(null);
+                    invalidate();
+                  }}
+                />
+              )}
+            </>
+          )}
+        </Card>
+      ))}
+    </section>
   );
 }
 
@@ -269,6 +398,8 @@ function AdminSequestresContent() {
           </Card>
         ))}
       </section>
+
+      <PayoutsSection />
     </div>
   );
 }

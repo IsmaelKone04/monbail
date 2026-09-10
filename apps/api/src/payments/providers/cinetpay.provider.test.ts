@@ -2,6 +2,7 @@ import { createHmac } from 'node:crypto';
 import { NotImplementedException } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CinetPayProvider, mapOperator } from './cinetpay.provider.js';
+import { mapTransferStatus, splitPhoneCI } from './cinetpay-transfer.client.js';
 
 const CFG: Record<string, string> = {
   CINETPAY_API_KEY: 'apikey-test',
@@ -76,18 +77,20 @@ afterEach(() => {
 });
 
 describe('CinetPayProvider.initiate', () => {
-  it('refuse un versement sortant (API Transfer non branchée)', async () => {
-    await expect(
-      makeProvider().initiate({
-        amount: 1000,
-        currency: 'XOF',
-        operator: 'ORANGE',
-        phone: '+2250700000001',
-        reference: 'p1',
-        purpose: 'LIBERATION_BAILLEUR',
-        payout: true,
-      }),
-    ).rejects.toBeInstanceOf(NotImplementedException);
+  it('attribue une référence pour un versement sortant sans appel réseau (exécuté par le sweep)', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const res = await makeProvider().initiate({
+      amount: 190_000,
+      currency: 'XOF',
+      operator: 'ORANGE',
+      phone: '+2250700000001',
+      reference: 'payout-1',
+      purpose: 'LIBERATION_BAILLEUR',
+      payout: true,
+    });
+    expect(res).toEqual({ providerRef: 'payout-1' });
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('refuse de fonctionner sans clés', async () => {
@@ -163,6 +166,19 @@ describe('CinetPayProvider.parseWebhook', () => {
     expect(res.payload?.event).toBe('payment.failed');
   });
 
+  it('accuse réception d’une notification de virement Transfer sans la dispatcher', async () => {
+    const body = new URLSearchParams({
+      client_transaction_id: 'payout-1',
+      lot: 'L-42',
+      treatment_status: 'VAL',
+      amount: '190000',
+    }).toString();
+    const res = await makeProvider().parseWebhook({ rawBody: body, headers: {} });
+    expect(res.verified).toBe(true);
+    expect(res.ignore).toBe(true);
+    expect(res.payload).toBeUndefined();
+  });
+
   it('ignore un statut non terminal (PENDING)', async () => {
     vi.stubGlobal('fetch', mockFetch(() => ({ code: '662', data: { status: 'PENDING' } })));
     const { body, token } = notif({});
@@ -182,5 +198,24 @@ describe('mapOperator', () => {
     expect(mapOperator('FLOOZ')).toBe('MOOV');
     expect(mapOperator('WAVE_CI')).toBe('WAVE');
     expect(mapOperator('???')).toBeUndefined();
+  });
+});
+
+describe('API Transfer — normalisation', () => {
+  it('mapTransferStatus classe les statuts CinetPay', () => {
+    expect(mapTransferStatus('VAL')).toBe('succeeded');
+    expect(mapTransferStatus('val')).toBe('succeeded');
+    expect(mapTransferStatus('REJEC')).toBe('failed');
+    expect(mapTransferStatus('NO_SERVICE')).toBe('failed');
+    expect(mapTransferStatus('INV_ACCOUNT')).toBe('failed');
+    expect(mapTransferStatus('NEW')).toBe('pending');
+    expect(mapTransferStatus('REC')).toBe('pending');
+    expect(mapTransferStatus('')).toBe('pending');
+  });
+
+  it('splitPhoneCI sépare indicatif et numéro national (zéro initial conservé)', () => {
+    expect(splitPhoneCI('+2250700000001')).toEqual({ prefix: '225', phone: '0700000001' });
+    expect(splitPhoneCI('0700000001')).toEqual({ prefix: '225', phone: '0700000001' });
+    expect(splitPhoneCI('225 07 00 00 00 01')).toEqual({ prefix: '225', phone: '0700000001' });
   });
 });

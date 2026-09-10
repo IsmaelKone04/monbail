@@ -316,6 +316,40 @@ export class ShortStayEscrowService {
     });
   }
 
+  /**
+   * Versement sortant en échec chez le PSP. Les fonds restent dus : ni le grand
+   * livre ni l'état du séquestre ne bougent — le versement passe en `ECHOUE` et
+   * rejoint la file de régularisation admin.
+   */
+  async onPayoutFailed(paymentId: string, reason: string): Promise<void> {
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+    if (!payment || payment.status !== 'EN_ATTENTE') return;
+    await this.prisma.payment.update({
+      where: { id: paymentId },
+      data: { status: 'ECHOUE', failureReason: reason.slice(0, 500) },
+    });
+    await this.audit.record({
+      action: 'STAY_VERSEMENT_ECHEC',
+      entityType: 'Payment',
+      entityId: paymentId,
+      metadata: {
+        purpose: payment.purpose,
+        montant: payment.amount,
+        reservationEscrowId: payment.reservationEscrowId,
+        reason,
+      },
+    });
+    await this.notifyAdmins('ADMIN_VERSEMENT_ECHEC', {
+      paymentId,
+      purpose: payment.purpose,
+      montant: payment.amount,
+      motif: reason,
+    });
+    this.logger.error(
+      `Versement ${paymentId} (${payment.purpose}) en échec : ${reason} — à régulariser`,
+    );
+  }
+
   // ── Confirmation d'arrivée par le voyageur ────────────────────────────────
 
   async confirmerArrivee(userId: string, reservationId: string, ctx: Ctx): Promise<ShortStayEscrowLine> {

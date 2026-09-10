@@ -12,6 +12,8 @@ import { MediationService } from './mediation.service.js';
 import { PaymentWebhookController } from './payment-webhook.controller.js';
 import { PaymentWebhookService } from './payment-webhook.service.js';
 import { CinetPayProvider } from './providers/cinetpay.provider.js';
+import { CinetPayTransferClient } from './providers/cinetpay-transfer.client.js';
+import { CinetPayTransferSweepService } from './providers/cinetpay-transfer-sweep.service.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
 import { SimulatorProvider } from './providers/simulator.provider.js';
 import { SimulatorSweepService } from './providers/simulator-sweep.service.js';
@@ -22,9 +24,10 @@ import { ShortStayEscrowService } from './short-stay-escrow.service.js';
 /**
  * Séquestre (location + vente), grand livre et prestataires de paiement.
  * Le prestataire actif est choisi par `PAYMENT_PROVIDER` : `simulator` (défaut,
- * pleinement fonctionnel) ou `cinetpay` (encaissements Mobile Money réels —
- * `CinetPayProvider`). `bizao` reste à brancher sur le même contrat
- * `PaymentProvider`.
+ * pleinement fonctionnel) ou `cinetpay` — encaissements Mobile Money réels
+ * (`CinetPayProvider`) **et** versements sortants via l'API Transfer
+ * (`CinetPayTransferClient` + `CinetPayTransferSweepService`). `bizao` reste à
+ * brancher sur le même contrat `PaymentProvider`.
  */
 @Module({
   imports: [
@@ -49,6 +52,8 @@ import { ShortStayEscrowService } from './short-stay-escrow.service.js';
     SimulatorProvider,
     SimulatorSweepService,
     CinetPayProvider,
+    CinetPayTransferClient,
+    CinetPayTransferSweepService,
     {
       provide: PAYMENT_PROVIDER,
       useFactory: (

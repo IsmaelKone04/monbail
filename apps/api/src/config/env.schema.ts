@@ -89,6 +89,20 @@ export const envSchema = z.object({
   CINETPAY_API_KEY: z.string().default(''),
   CINETPAY_SITE_ID: z.string().default(''),
   CINETPAY_SECRET_KEY: z.string().default(''),
+  // API *Transfer* de CinetPay (versements sortants : libérations + remboursements).
+  // Hôte distinct de l'API d'encaissement. `CINETPAY_TRANSFER_PASSWORD` est le mot
+  // de passe du compte marchand exigé par `POST /v1/auth/login`.
+  CINETPAY_TRANSFER_BASE_URL: z.string().url().default('https://client.cinetpay.com'),
+  CINETPAY_TRANSFER_PASSWORD: z.string().default(''),
+  // Balayage périodique qui exécute puis pointe les versements sortants CinetPay
+  // (contact + envoi + `check/money` faisant foi). Désactivable en test.
+  CINETPAY_TRANSFER_SWEEP_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  // Nombre de tentatives d'envoi CinetPay avant de geler le versement en ECHOUE
+  // (file de régularisation admin).
+  CINETPAY_TRANSFER_MAX_ATTEMPTS: z.coerce.number().int().positive().default(4),
   ESCROW_SETTLEMENT_DELAY_S: z.coerce.number().int().nonnegative().default(30),
   ESCROW_RETRACTATION_HOURS: z.coerce.number().int().positive().default(24),
 
@@ -276,6 +290,9 @@ export function assertProductionHardening(env: Env): void {
       ['CINETPAY_API_KEY', env.CINETPAY_API_KEY],
       ['CINETPAY_SITE_ID', env.CINETPAY_SITE_ID],
       ['CINETPAY_SECRET_KEY', env.CINETPAY_SECRET_KEY],
+      // Sans ce mot de passe, l'API Transfer est inutilisable : aucune libération
+      // ni aucun remboursement ne pourrait être versé aux bénéficiaires.
+      ['CINETPAY_TRANSFER_PASSWORD', env.CINETPAY_TRANSFER_PASSWORD],
     ] as const) {
       if (!value) problems.push(`${name} est requis quand PAYMENT_PROVIDER=cinetpay`);
     }

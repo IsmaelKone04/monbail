@@ -6,10 +6,12 @@ import {
   arbitrageSchema,
   marquerActeNotarieSchema,
   postMediationMessageSchema,
+  relancerVersementSchema,
   type ArbitrageInput,
   type MarquerActeNotarieInput,
   type MediationThread,
   type PostMediationMessageInput,
+  type RelancerVersementInput,
 } from '@monbail/domain';
 import { ClientInfoParam, type ClientInfo } from '../common/decorators/client-info.decorator.js';
 import { CurrentUser } from '../common/decorators/current-user.decorator.js';
@@ -19,8 +21,13 @@ import { UserRole } from '@monbail/domain';
 import type { RequestUser } from '../common/types/request-user.js';
 import { ArbitrageDto } from './dto/escrow.dto.js';
 import { MarquerActeNotarieDto } from './dto/sale-escrow.dto.js';
-import { EscrowService, type EscrowView } from './escrow.service.js';
+import {
+  EscrowService,
+  type EscrowView,
+  type PayoutSupervisionLine,
+} from './escrow.service.js';
 import { MediationService } from './mediation.service.js';
+import { CinetPayTransferClient } from './providers/cinetpay-transfer.client.js';
 import { SaleEscrowService, type SaleEscrowView } from './sale-escrow.service.js';
 
 @ApiTags('séquestre')
@@ -32,6 +39,7 @@ export class AdminEscrowController {
     private readonly escrow: EscrowService,
     private readonly sales: SaleEscrowService,
     private readonly mediation: MediationService,
+    private readonly transferClient: CinetPayTransferClient,
   ) {}
 
   @Get()
@@ -83,6 +91,35 @@ export class AdminEscrowController {
     @ClientInfoParam() ctx: ClientInfo,
   ): Promise<MediationThread> {
     return this.mediation.postMessage(admin.id, id, dto, true, ctx);
+  }
+
+  @Get('versements')
+  @ApiOperation({
+    summary: '[Admin] File des versements sortants en attente ou en échec (à régulariser)',
+  })
+  versements(): Promise<PayoutSupervisionLine[]> {
+    return this.escrow.versementsEnAttente();
+  }
+
+  @Post('versements/:paymentId/relancer')
+  @ApiOperation({
+    summary: '[Admin] Relancer un versement sortant bloqué (numéro / opérateur corrigeables)',
+  })
+  relancerVersement(
+    @CurrentUser() admin: RequestUser,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+    @Body(new ZodValidationPipe(relancerVersementSchema)) dto: RelancerVersementInput,
+  ): Promise<PayoutSupervisionLine> {
+    return this.escrow.relancerVersement(admin.id, paymentId, dto);
+  }
+
+  @Get('solde-cinetpay')
+  @ApiOperation({ summary: '[Admin] Solde du compte CinetPay Transfer (diagnostic des versements)' })
+  async soldeCinetPay(): Promise<
+    { configure: false } | { configure: true; amount: number; available: number; currency: string }
+  > {
+    if (!this.transferClient.estConfigure()) return { configure: false };
+    return { configure: true, ...(await this.transferClient.balance()) };
   }
 
   @Post('relancer-settlement')

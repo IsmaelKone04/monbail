@@ -317,6 +317,48 @@ export class SaleEscrowService {
     });
   }
 
+  /**
+   * Versement sortant en échec chez le PSP. Les fonds restent dus : ni le grand
+   * livre ni l'état du séquestre ne bougent — le versement passe en `ECHOUE` et
+   * rejoint la file de régularisation admin.
+   */
+  async onPayoutFailed(paymentId: string, reason: string): Promise<void> {
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+    if (!payment || payment.status !== 'EN_ATTENTE') return;
+    await this.prisma.payment.update({
+      where: { id: paymentId },
+      data: { status: 'ECHOUE', failureReason: reason.slice(0, 500) },
+    });
+    await this.audit.record({
+      action: 'VENTE_VERSEMENT_ECHEC',
+      entityType: 'Payment',
+      entityId: paymentId,
+      metadata: {
+        purpose: payment.purpose,
+        montant: payment.amount,
+        saleEscrowId: payment.saleEscrowId,
+        reason,
+      },
+    });
+    await this.notifyAdmins('ADMIN_VERSEMENT_ECHEC', {
+      paymentId,
+      purpose: payment.purpose,
+      montant: payment.amount,
+      motif: reason,
+    });
+    this.logger.error(
+      `Versement ${paymentId} (${payment.purpose}) en échec : ${reason} — à régulariser`,
+    );
+  }
+
+  private async notifyAdmins(template: string, payload: Prisma.InputJsonValue): Promise<void> {
+    const admins = await this.prisma.user.findMany({
+      where: { role: 'ADMIN' },
+      select: { id: true },
+    });
+    await Promise.all(admins.map((a) => this.notifications.push(a.id, template, payload)));
+  }
+
   // ── Étapes notariales ────────────────────────────────────────────────────
 
   async enregistrerCompromis(

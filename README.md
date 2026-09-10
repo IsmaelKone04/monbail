@@ -33,7 +33,11 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > `initiate` renvoie une **URL de page de paiement hébergée** (redirection du
 > web / du mobile) ; le webhook `x-token` est vérifié **puis** le statut est
 > confirmé via `/v2/payment/check`. Le simulateur reste le défaut hors
-> production. Versements sortants (API Transfer) : pas encore branchés.
+> production. **Post-M20 — versements sortants CinetPay (M21)** : l'API *Transfer*
+> est branchée (`CinetPayTransferClient` + balayage `CinetPayTransferSweepService`,
+> statut faisant foi via `/v1/transfer/check/money`). Libérations et
+> remboursements partent réellement en Mobile Money ; un virement en échec est
+> gelé et régularisable depuis *Administration › Séquestres › Versements*.
 > [docs/SECURITE.md](docs/SECURITE.md) § 7.6.
 > Rappel M11 — place de marché de services (étape 1 : capture d'intérêt).
 > Déménagement + ménage auprès de **prestataires référencés** ; estimation
@@ -322,7 +326,7 @@ au pipeline d'entraînement. Détail :
 | Mobile natif     | **React Native (Expo)**                                                   | Partage TS + validation + client d'API avec le web via monorepo ; caméra in-app, push, biométrie, hors-ligne.                                                    |
 | Monorepo         | **pnpm workspaces + Turborepo**                                           | `apps/` (api, web, mobile, admin) + `packages/` (domain, api-client, ui, config).                                                                                |
 | Stockage images  | **S3-compatible** (MinIO en local)                                        | Filigrane + compression multi-résolutions via worker.                                                                                                            |
-| Paiement         | Interface `PrestatairePaiement` + **simulateur Mobile Money fonctionnel** | Connecteurs CinetPay / Bizao / opérateurs documentés et branchables sans toucher à la machine à états.                                                           |
+| Paiement         | Interface `PaymentProvider` + **simulateur** + **CinetPay** (encaissements *et* versements sortants via l'API Transfer) | Prestataire choisi par `PAYMENT_PROVIDER`, sans toucher à la machine à états ; Bizao branchable sur le même contrat.                                              |
 | Conteneurisation | **Docker** multi-étapes + `docker-compose`                                | PostgreSQL, Redis, MinIO, API, Web ; healthchecks DB ; cible de déploiement **VPS unique**.                                                                      |
 
 ## Installation & lancement local

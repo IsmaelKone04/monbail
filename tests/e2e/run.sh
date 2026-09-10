@@ -22,7 +22,7 @@ cd "$(dirname "$0")/../.."
 # volontairement la limitation de débit et pose des verrous anti-bruteforce
 # (par IP — or tout tourne sur la même IP en test), ce qui peut faire échouer
 # les inscriptions des scripts suivants.
-GREEN=(m6-sequestre m7-chat m8-confiance m9-monetisation m10-prix-suggere m11-services m13-mot-de-passe m14-localisation m15-courte-duree m16-formulaire-annonce m5-security)
+GREEN=(m6-sequestre m21-versements m7-chat m8-confiance m9-monetisation m10-prix-suggere m11-services m13-mot-de-passe m14-localisation m15-courte-duree m16-formulaire-annonce m5-security)
 # Écrites pour M2/M3/M4, désynchronisées depuis l'élargissement du schéma d'annonce
 # au jalon M4 (transactionType / category requis, superRefine). À remettre à jour.
 STALE=(m2 m3 m4a)

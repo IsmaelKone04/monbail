@@ -1192,9 +1192,9 @@ un seul contrat).
     **`POST /v2/payment/check`** pour le statut faisant foi (jamais le seul
     webhook). `ACCEPTED` → `payment.succeeded`, `REFUSED` → `payment.failed`,
     non terminal → tracé sans transition.
-  - **Versements sortants** (API Transfer) non branchés : `initiate({ payout })`
-    lève une erreur explicite. Activer CinetPay pour les collectes, traiter les
-    versements via le simulateur ou hors ligne en attendant.
+  - **Versements sortants** (API Transfer) non branchés à ce stade :
+    `initiate({ payout })` lève une erreur explicite. *(Branchés au jalon M21 —
+    voir 2026-09-10.)*
 - **`SimulatorProvider`** : la vérification `timestamp.body` (inchangée) migre
   dans son `parseWebhook`. Le `SimulatorSweepService` reste inerte hors mode
   `simulator`.
@@ -1742,3 +1742,91 @@ API / web / domaine exécuté (précédent M12).
 **Lot E terminé.** La charte « Silent Luxury » couvre désormais l'intégralité
 des surfaces produit — web public, web authentifié, administration, application
 mobile.
+
+---
+
+## 2026-09-10 — Jalon M21 : versements sortants CinetPay (API Transfer)
+
+**Contexte** : le flux financier n'était bouclé qu'à moitié. Les encaissements
+Mobile Money étaient réels (`CinetPayProvider` → page hébergée + `/v2/payment/check`
+faisant foi), mais `initiate({ payout: true })` levait un `NotImplementedException` :
+avec `PAYMENT_PROVIDER=cinetpay`, aucune libération (bailleur / vendeur / hôte) ni
+aucun remboursement ne pouvait être versé. Seul le simulateur savait « payer ».
+
+**Livré** :
+
+- **`CinetPayTransferClient`** — client de l'API *Transfer* de CinetPay (hôte
+  distinct, `CINETPAY_TRANSFER_BASE_URL`) : `auth` (jeton de session ~5 min, mis
+  en cache), `ensureContact` (idempotent, best-effort), `send` (idempotent sur
+  `client_transaction_id` = notre `Payment.id` ; un doublon `724` est traité
+  comme « déjà soumis »), `check` (`/v1/transfer/check/money` — **statut faisant
+  foi**), `balance` (diagnostic admin). `mapTransferStatus` normalise
+  `VAL`/`REJEC`/`NO_SERVICE`/… ; `splitPhoneCI` sépare indicatif et numéro.
+- **`CinetPayProvider.initiate({ payout: true })`** ne fait plus d'appel réseau :
+  il rend seulement la référence de rapprochement (= `Payment.id`), comme le
+  simulateur. La machine à états avance immédiatement ; l'exécution réelle est
+  asynchrone.
+- **`CinetPayTransferSweepService`** — pendant sortant de `SimulatorSweepService`,
+  actif seulement si `PAYMENT_PROVIDER=cinetpay`. À chaque tour (5 s) : reprend
+  les `Payment` de versement `EN_ATTENTE`, interroge `check/money` ; si CinetPay
+  ne connaît pas encore la transaction → `ensureContact` + `send` ; sur statut
+  terminal → réinjecte le résultat dans `PaymentWebhookService`. Au-delà de
+  `CINETPAY_TRANSFER_MAX_ATTEMPTS` envois infructueux (ou montant < 200 FCFA), le
+  versement est **gelé en `ECHOUE`** — file de régularisation admin. Le suivi
+  (tentatives, lot, dernière erreur) est stocké dans `Payment.rawWebhook`, sans
+  migration.
+- **`PaymentWebhookService.ingestPayoutOutcome(payload, reason?)`** — point
+  d'entrée des résultats de virements : pas de signature à vérifier (le
+  `check/money` fait foi), on réutilise déduplication + idempotence + routage.
+- **Gestion de l'échec (nouveau)** : `dispatch` route désormais un
+  `payment.failed` de versement vers **`onPayoutFailed`** (ajouté aux 3 services :
+  location, vente, séjour) au lieu d'appeler toujours `onPayoutConfirmed`.
+  `onPayoutFailed` passe le `Payment` en `ECHOUE` + motif, audite, notifie les
+  admins (`ADMIN_VERSEMENT_ECHEC`) — **sans toucher au grand livre ni à l'état du
+  séquestre** : les fonds restent dus, c'est un incident d'exploitation.
+- **Supervision & régularisation admin** (`/admin/escrow`) :
+  `GET /versements` (file des versements `EN_ATTENTE` / `ECHOUE`, tous flux
+  confondus), `POST /versements/:id/relancer` (numéro / opérateur corrigeables →
+  remise en `EN_ATTENTE`, le balayage retente), `GET /solde-cinetpay`. Section
+  **« Versements sortants »** ajoutée à *Administration › Séquestres & litiges*
+  (web).
+- **Durcissement production** : `CINETPAY_TRANSFER_PASSWORD` devient requis quand
+  `PAYMENT_PROVIDER=cinetpay` (sans lui, aucun versement possible). Nouvelles
+  clés : `CINETPAY_TRANSFER_BASE_URL`, `CINETPAY_TRANSFER_PASSWORD`,
+  `CINETPAY_TRANSFER_SWEEP_ENABLED`, `CINETPAY_TRANSFER_MAX_ATTEMPTS`.
+- **Simulateur** : `SimulatorProvider.issue` fait maintenant échouer aussi un
+  **versement** dont le numéro bénéficiaire se termine par `9999` (pendant du
+  suffixe `0000` côté encaissement) — couvre `onPayoutFailed` + la relance admin
+  sans PSP réel.
+
+**Choix** :
+
+- **`check/money` fait foi**, pas de webhook Transfer — cohérent avec
+  l'encaissement (`/v2/payment/check`) et avec la recommandation CinetPay.
+- **`initiate` sans réseau pour les versements** : un appel réseau avant la
+  `$transaction` de libération aurait pu faire échouer une transition d'état pour
+  une raison purement PSP. Le versement est un effet asynchrone, comme avec le
+  simulateur — la transition et le grand livre priment.
+- **Relance manuelle par l'admin**, pas de reprise automatique avec back-off :
+  un versement en échec traduit presque toujours un problème à corriger (float,
+  numéro), pas une erreur transitoire.
+- Endpoints / champs de l'API Transfer suivis d'après la doc publique CinetPay,
+  **à confirmer en bac à sable** — même posture que l'adaptateur d'encaissement
+  et les fournisseurs SMS/e-mail.
+
+**Connu / suite** : quand le bénéficiaire n'a aucun compte Mobile Money vérifié,
+aucun `Payment` n'est créé (comportement inchangé) — le mouvement au grand livre
+et la transition ont lieu, un avertissement est journalisé. Rendre ce cas visible
+dans la file de régularisation est un correctif court, distinct du branchement
+CinetPay.
+
+**Vérification** : `turbo run typecheck lint test` 11/11 (api **131** tests, +8 :
+`CinetPayTransferClient` — cache du jeton, doublon `724`, `check` unknown /
+VAL / REJEC ; `mapTransferStatus` / `splitPhoneCI` ; `CinetPayProvider` versement
+sans réseau ; `PaymentWebhookService` — échec de versement → `onPayoutFailed`,
+`ingestPayoutOutcome` avec motif ; `simulator.provider` — suffixe `9999` ;
+`env.schema` — `CINETPAY_TRANSFER_PASSWORD` requis). E2E : script
+`tests/e2e/m21-versements.sh` ajouté (échec du virement …9999 → `ECHOUE` → grand
+livre inchangé → relance admin numéro corrigé → `CONFIRME`) et inséré dans la
+suite verte ; **non rejoué** ici (Docker indisponible dans l'environnement de
+dev, comme M20).

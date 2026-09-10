@@ -193,8 +193,10 @@ et suivi de la version de PostCSS d'ici le **2026-11-28**.
       prod) ; `CINETPAY_API_KEY` / `SITE_ID` / `SECRET_KEY` renseignés ;
       `API_PUBLIC_URL` en HTTPS public (compose le `notify_url` CinetPay) ;
       `PAYMENT_WEBHOOK_SECRET` fort ; `PAYMENT_RETURN_URL` = page de suivi du front.
-- [ ] Versements sortants CinetPay (API Transfer) : décider du canal (branché,
-      ou traité hors ligne) avant d'activer les libérations en volume.
+- [ ] Versements sortants CinetPay (API Transfer) : `CINETPAY_TRANSFER_PASSWORD`
+      renseigné, `CINETPAY_TRANSFER_SWEEP_ENABLED=true`, solde du compte Transfer
+      approvisionné ; endpoints confirmés en bac à sable avant les libérations en
+      volume.
 - [ ] Rétention et purge des logs configurées (pas de PII, pas de jeton).
 
 ## 6. Procédure d'incident (résumé)
@@ -305,14 +307,23 @@ comparaison constante), (2) interroge **`POST /v2/payment/check`** pour le statu
 terminaux sont tracés sans transition. Montants XOF arrondis au multiple de 5
 requis par CinetPay (écart ≤ 4 FCFA capté par le contrôle d'intégrité § 7.4).
 **Versements sortants** (libération / remboursement) : via l'API _Transfer_ de
-CinetPay, **non branchée** — `initiate({ payout: true })` lève une erreur
-explicite ; activer CinetPay pour les collectes et traiter les versements hors
-ligne ou via le simulateur en attendant.
+CinetPay (`CinetPayTransferClient`), exécutés de façon asynchrone par
+`CinetPayTransferSweepService` — `initiate({ payout: true })` n'attribue que la
+référence, la transition d'état et le grand livre priment. Le sweep enregistre le
+bénéficiaire, déclenche le virement (idempotent sur `client_transaction_id`) puis
+lit **`POST /v1/transfer/check/money`** pour le statut **faisant foi** (jamais un
+webhook Transfer). Un statut `payment.failed` route vers `onPayoutFailed` (le
+`Payment` passe `ECHOUE`, sans toucher au grand livre ni à l'état du séquestre) ;
+au-delà de `CINETPAY_TRANSFER_MAX_ATTEMPTS` envois infructueux, le versement est
+gelé et régularisable par un admin (`/admin/escrow/versements` →
+`.../relancer`, numéro / opérateur corrigeables). Endpoints / champs de l'API
+Transfer suivis d'après la doc publique CinetPay, à confirmer en bac à sable.
 
 Garde-fous `assertProductionHardening` en production : `PAYMENT_WEBHOOK_SECRET`
 ≥ 32 car. et non par défaut ; **`PAYMENT_PROVIDER=simulator` interdit** ;
-`cinetpay` exige `CINETPAY_API_KEY` / `SITE_ID` / `SECRET_KEY` ; `API_PUBLIC_URL`
-doit être une URL HTTPS publique (elle compose le `notify_url` envoyé au PSP).
+`cinetpay` exige `CINETPAY_API_KEY` / `SITE_ID` / `SECRET_KEY` /
+`CINETPAY_TRANSFER_PASSWORD` ; `API_PUBLIC_URL` doit être une URL HTTPS publique
+(elle compose le `notify_url` envoyé au PSP).
 
 ---
 

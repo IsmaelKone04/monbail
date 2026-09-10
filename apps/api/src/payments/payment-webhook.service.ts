@@ -123,9 +123,32 @@ export class PaymentWebhookService {
     return result;
   }
 
+  /**
+   * Point d'entrée des **résultats de versements sortants** produits par
+   * `CinetPayTransferSweepService` (API Transfer CinetPay). Le sweep obtient le
+   * statut faisant foi via `check/money` : il n'y a pas de signature à vérifier,
+   * on réutilise directement la déduplication, l'idempotence et le routage
+   * métier (`dispatch` → `onPayoutConfirmed` / `onPayoutFailed`).
+   */
+  async ingestPayoutOutcome(
+    payload: PaymentWebhookInput,
+    reason?: string,
+  ): Promise<WebhookIngestResult> {
+    const deja = await this.prisma.paymentEvent.findUnique({
+      where: { providerEventId: payload.eventId },
+    });
+    if (deja) return { status: 'ignore_doublon' };
+
+    const { result } = await this.idempotency.run(`webhook:${payload.eventId}`, 86_400, () =>
+      this.apply(this.provider.name, payload, reason),
+    );
+    return result;
+  }
+
   private async apply(
     provider: string,
     payload: PaymentWebhookInput,
+    reasonOverride?: string,
   ): Promise<WebhookIngestResult> {
     const payment = await this.prisma.payment.findFirst({
       where: { providerRef: payload.providerRef },
@@ -141,7 +164,7 @@ export class PaymentWebhookService {
     const evenement = await this.record(provider, payload, true, 'EN_COURS', payment.id);
 
     try {
-      await this.dispatch(payment, payload);
+      await this.dispatch(payment, payload, reasonOverride);
     } catch (e) {
       await this.prisma.paymentEvent.update({
         where: { id: evenement.id },
@@ -160,9 +183,13 @@ export class PaymentWebhookService {
     return { status: enRevue ? 'en_revue' : 'applique' };
   }
 
-  private async dispatch(payment: Payment, payload: PaymentWebhookInput): Promise<void> {
+  private async dispatch(
+    payment: Payment,
+    payload: PaymentWebhookInput,
+    reasonOverride?: string,
+  ): Promise<void> {
     const echec = payload.event === 'payment.failed';
-    const raison = echec ? 'paiement refusé par l’opérateur' : '';
+    const raison = echec ? (reasonOverride ?? 'paiement refusé par l’opérateur') : '';
 
     switch (payment.purpose) {
       case 'DEPOT_SEQUESTRE':
@@ -178,17 +205,27 @@ export class PaymentWebhookService {
           ? this.stayEscrow.onDepositFailed(payment.id, raison)
           : this.stayEscrow.onDepositConfirmed(payment.id, payload.amount);
       case 'LIBERATION_BAILLEUR':
-        return this.escrow.onPayoutConfirmed(payment.id, 'payout');
+        return echec
+          ? this.escrow.onPayoutFailed(payment.id, raison)
+          : this.escrow.onPayoutConfirmed(payment.id, 'payout');
       case 'LIBERATION_VENDEUR':
-        return this.saleEscrow.onPayoutConfirmed(payment.id, 'payout');
+        return echec
+          ? this.saleEscrow.onPayoutFailed(payment.id, raison)
+          : this.saleEscrow.onPayoutConfirmed(payment.id, 'payout');
       case 'LIBERATION_HOTE':
-        return this.stayEscrow.onPayoutConfirmed(payment.id, 'payout');
-      case 'REMBOURSEMENT':
-        if (payment.saleEscrowId) return this.saleEscrow.onPayoutConfirmed(payment.id, 'refund');
-        if (payment.reservationEscrowId) {
-          return this.stayEscrow.onPayoutConfirmed(payment.id, 'refund');
-        }
-        return this.escrow.onPayoutConfirmed(payment.id, 'refund');
+        return echec
+          ? this.stayEscrow.onPayoutFailed(payment.id, raison)
+          : this.stayEscrow.onPayoutConfirmed(payment.id, 'payout');
+      case 'REMBOURSEMENT': {
+        const service = payment.saleEscrowId
+          ? this.saleEscrow
+          : payment.reservationEscrowId
+            ? this.stayEscrow
+            : this.escrow;
+        return echec
+          ? service.onPayoutFailed(payment.id, raison)
+          : service.onPayoutConfirmed(payment.id, 'refund');
+      }
       case 'BOOST_ANNONCE':
       case 'PACK_VENTE_SECURISEE':
         return this.monetization.onPaid(payment.id, echec);

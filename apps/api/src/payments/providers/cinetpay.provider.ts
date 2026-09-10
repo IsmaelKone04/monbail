@@ -31,9 +31,12 @@ import type {
  *      interne.
  *
  * Les **versements sortants** (libération, remboursement) passent par l'API
- * *Transfer* de CinetPay, non branchée ici : `initiate({ payout: true })` lève
- * une erreur explicite. En pratique, activer CinetPay pour les encaissements et
- * traiter les versements via le simulateur ou manuellement en attendant.
+ * *Transfer* de CinetPay (`CinetPayTransferClient`), exécutée de façon
+ * asynchrone par `CinetPayTransferSweepService`. Ici, `initiate({ payout: true })`
+ * se contente d'attribuer la référence de rapprochement (= notre `Payment.id`) ;
+ * le sweep enregistre le bénéficiaire, déclenche le virement (idempotent sur
+ * `client_transaction_id`) puis lit `POST /v1/transfer/check/money` pour le
+ * statut faisant foi.
  */
 @Injectable()
 export class CinetPayProvider implements PaymentProvider {
@@ -56,9 +59,10 @@ export class CinetPayProvider implements PaymentProvider {
 
   async initiate(input: InitiatePaymentInput): Promise<InitiatePaymentResult> {
     if (input.payout) {
-      throw new NotImplementedException(
-        'Versement sortant via CinetPay non branché (API Transfer). Utilisez PAYMENT_PROVIDER=simulator ou traitez le versement hors ligne.',
-      );
+      // Versement asynchrone : l'exécution réelle (contact + envoi + pointage
+      // du statut via l'API Transfer) est faite par CinetPayTransferSweepService.
+      // On rend seulement la référence de rapprochement, comme le simulateur.
+      return { providerRef: input.reference };
     }
     const { apikey, siteId, base } = this.creds;
 
@@ -99,6 +103,17 @@ export class CinetPayProvider implements PaymentProvider {
 
     const form = new URLSearchParams(rawBody);
     const f = (k: string): string => form.get(k) ?? '';
+
+    // Notification de l'API *Transfer* (versement sortant) : pas de champs
+    // `cpm_*` ni d'`x-token` du même schéma. Le statut faisant foi est lu par
+    // `CinetPayTransferSweepService` via `check/money` — on accuse réception
+    // sans rien dispatcher ici.
+    if (
+      !form.has('cpm_trans_id') &&
+      (form.has('client_transaction_id') || form.has('lot') || form.has('treatment_status'))
+    ) {
+      return { verified: true, ignore: true, reason: 'notification de virement Transfer (statut lu via check/money)' };
+    }
 
     // x-token : HMAC-SHA256 de la concaténation ordonnée des champs de la notif.
     const message = [

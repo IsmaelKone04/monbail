@@ -25,6 +25,7 @@ const prodBase = {
   CINETPAY_API_KEY: 'cp-prod-api-key-123456',
   CINETPAY_SITE_ID: '5885221',
   CINETPAY_SECRET_KEY: 'cp-prod-secret-key-abcdef',
+  CINETPAY_TRANSFER_PASSWORD: 'cp-prod-transfer-pass-abcdef',
   WEB_APP_URL: 'https://monbail.ci',
   SMS_PROVIDER: 'orange',
   ORANGE_SMS_CLIENT_ID: 'orange-client-id',
@@ -162,6 +163,12 @@ describe('assertProductionHardening', () => {
 
   it('refuse cinetpay sans clés', () => {
     expect(() => validateEnv({ ...prodBase, CINETPAY_API_KEY: '' })).toThrow(/CINETPAY_API_KEY/);
+  });
+
+  it('refuse cinetpay sans mot de passe Transfer (versements sortants impossibles)', () => {
+    expect(() => validateEnv({ ...prodBase, CINETPAY_TRANSFER_PASSWORD: '' })).toThrow(
+      /CINETPAY_TRANSFER_PASSWORD/,
+    );
   });
 
   it('refuse une API_PUBLIC_URL non HTTPS / localhost', () => {

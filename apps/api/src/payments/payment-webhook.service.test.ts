@@ -18,16 +18,19 @@ function makeService(overrides: { payment?: Record<string, unknown> | null; seen
     onDepositConfirmed: vi.fn().mockResolvedValue(undefined),
     onDepositFailed: vi.fn().mockResolvedValue(undefined),
     onPayoutConfirmed: vi.fn().mockResolvedValue(undefined),
+    onPayoutFailed: vi.fn().mockResolvedValue(undefined),
   };
   const saleEscrow = {
     onArrhesConfirmed: vi.fn().mockResolvedValue(undefined),
     onArrhesFailed: vi.fn().mockResolvedValue(undefined),
     onPayoutConfirmed: vi.fn().mockResolvedValue(undefined),
+    onPayoutFailed: vi.fn().mockResolvedValue(undefined),
   };
   const stayEscrow = {
     onDepositConfirmed: vi.fn().mockResolvedValue(undefined),
     onDepositFailed: vi.fn().mockResolvedValue(undefined),
     onPayoutConfirmed: vi.fn().mockResolvedValue(undefined),
+    onPayoutFailed: vi.fn().mockResolvedValue(undefined),
   };
   const prisma = {
     paymentEvent: {
@@ -163,6 +166,54 @@ describe('PaymentWebhookService.ingest', () => {
       headers: heads(timestamp, signature),
     });
     expect(res.status).toBe('sans_correspondance');
+  });
+
+  it('route un versement au bailleur en échec vers onPayoutFailed', async () => {
+    const payout = makeService({
+      payment: {
+        id: 'pay-po',
+        purpose: 'LIBERATION_BAILLEUR',
+        providerRef: 'simo_po',
+        saleEscrowId: null,
+        status: 'EN_ATTENTE',
+      },
+    });
+    const { body, timestamp, signature } = signed({
+      ...basePayload,
+      providerRef: 'simo_po',
+      event: 'payment.failed',
+    });
+    await payout.service.ingest({
+      provider: 'simulator',
+      rawBody: body,
+      headers: heads(timestamp, signature),
+    });
+    expect(payout.escrow.onPayoutFailed).toHaveBeenCalledWith('pay-po', expect.any(String));
+    expect(payout.escrow.onPayoutConfirmed).not.toHaveBeenCalled();
+  });
+
+  it('ingestPayoutOutcome applique un résultat de virement CinetPay avec son motif', async () => {
+    const po = makeService({
+      payment: {
+        id: 'pay-cp',
+        purpose: 'LIBERATION_HOTE',
+        providerRef: 'pay-cp',
+        saleEscrowId: null,
+        status: 'EN_ATTENTE',
+      },
+    });
+    await po.service.ingestPayoutOutcome(
+      {
+        eventId: 'cinetpay-transfer:pay-cp:ko',
+        providerRef: 'pay-cp',
+        event: 'payment.failed',
+        amount: 50_000,
+        currency: 'XOF',
+        occurredAt: new Date().toISOString(),
+      },
+      'float insuffisant',
+    );
+    expect(po.stayEscrow.onPayoutFailed).toHaveBeenCalledWith('pay-cp', 'float insuffisant');
   });
 
   it('route un remboursement de vente vers le service de vente', async () => {

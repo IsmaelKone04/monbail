@@ -19,8 +19,11 @@ import type {
  * Le webhook du simulateur est déjà au format interne (`paymentWebhookSchema`),
  * signé en `HMAC-SHA256("<timestamp>.<corps>")` avec `PAYMENT_WEBHOOK_SECRET`.
  *
- * Convention de test : un numéro payeur se terminant par `0000` échoue (webhook
- * `payment.failed`), tout le reste réussit.
+ * Convention de test :
+ *   - encaissement : un numéro payeur se terminant par `0000` échoue ;
+ *   - versement sortant : un numéro bénéficiaire se terminant par `9999` échoue
+ *     (couvre `onPayoutFailed` + la régularisation admin sans PSP réel) ;
+ *   - tout le reste réussit.
  */
 @Injectable()
 export class SimulatorProvider implements PaymentProvider {
@@ -59,7 +62,9 @@ export class SimulatorProvider implements PaymentProvider {
 
   /** Résultat que le simulateur fera « constater » par webhook pour ce paiement. */
   static issue(payerPhone: string | null, payout: boolean): 'succeeded' | 'failed' {
-    if (!payout && payerPhone && payerPhone.replace(/\D/g, '').endsWith('0000')) return 'failed';
+    const digits = payerPhone?.replace(/\D/g, '') ?? '';
+    if (!payout && digits.endsWith('0000')) return 'failed';
+    if (payout && digits.endsWith('9999')) return 'failed';
     return 'succeeded';
   }
 }

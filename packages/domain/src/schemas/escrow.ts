@@ -55,6 +55,22 @@ export const arbitrageSchema = z
 export type ArbitrageInput = z.infer<typeof arbitrageSchema>;
 
 /**
+ * Régularisation admin d'un versement sortant bloqué : on peut corriger le
+ * numéro / l'opérateur Mobile Money du bénéficiaire avant de relancer l'envoi.
+ */
+export const relancerVersementSchema = z
+  .object({
+    operator: z.nativeEnum(MobileMoneyOperator).optional(),
+    payerPhone: z
+      .string()
+      .trim()
+      .regex(/^\+?\d{8,15}$/, 'Numéro Mobile Money invalide')
+      .optional(),
+  })
+  .default({});
+export type RelancerVersementInput = z.infer<typeof relancerVersementSchema>;
+
+/**
  * Charge utile d'un webhook de paiement (simulateur et, à terme, PSP réels après
  * normalisation dans l'adaptateur). Le montant y figure : il est **recalculé et
  * comparé** côté serveur, jamais appliqué tel quel.

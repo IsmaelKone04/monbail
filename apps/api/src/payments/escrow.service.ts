@@ -45,6 +45,37 @@ type Ctx = { ip: string | null; userAgent: string | null };
 /** Contrat partagé avec le web/mobile (voir `@monbail/domain`). */
 export type EscrowView = EscrowDetail;
 
+/** Purposes correspondant à un versement sortant Mobile Money (libération / remboursement). */
+export const PAYOUT_PURPOSES = [
+  'LIBERATION_BAILLEUR',
+  'LIBERATION_VENDEUR',
+  'LIBERATION_HOTE',
+  'REMBOURSEMENT',
+] as const;
+
+/** Ligne de la file de supervision des versements sortants (`/admin/escrow/versements`). */
+export interface PayoutSupervisionLine {
+  id: string;
+  purpose: string;
+  provider: string;
+  status: string;
+  amount: number;
+  currency: string;
+  operator: string | null;
+  payerPhone: string | null;
+  failureReason: string | null;
+  initiatedAt: string;
+  escrowId: string | null;
+  saleEscrowId: string | null;
+  reservationEscrowId: string | null;
+  /** Nombre d'envois CinetPay déjà tentés pour ce versement. */
+  tentatives: number;
+}
+
+function readPayoutTentatives(raw: unknown): number {
+  return Number((raw as { transfert?: { tentatives?: number } } | null)?.transfert?.tentatives ?? 0);
+}
+
 /**
  * Séquestre de **location**. Règles de sécurité :
  *   - tout montant est recalculé serveur depuis l'annonce + la config (jamais lu
@@ -375,6 +406,36 @@ export class EscrowService {
         escrowId: payment.escrow.id,
       });
     }
+  }
+
+  /**
+   * Versement sortant **en échec** chez le PSP (float insuffisant, numéro
+   * invalide, opérateur indisponible…). Les fonds restent dus : on ne touche ni
+   * au grand livre ni à l'état du séquestre — c'est un incident d'exploitation.
+   * Le versement passe en `ECHOUE` et rejoint la file de régularisation admin.
+   */
+  async onPayoutFailed(paymentId: string, reason: string): Promise<void> {
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+    if (!payment || payment.status !== 'EN_ATTENTE') return;
+    await this.prisma.payment.update({
+      where: { id: paymentId },
+      data: { status: 'ECHOUE', failureReason: reason.slice(0, 500) },
+    });
+    await this.audit.record({
+      action: 'ESCROW_VERSEMENT_ECHEC',
+      entityType: 'Payment',
+      entityId: paymentId,
+      metadata: { purpose: payment.purpose, montant: payment.amount, escrowId: payment.escrowId, reason },
+    });
+    await this.notifyAdmins('ADMIN_VERSEMENT_ECHEC', {
+      paymentId,
+      purpose: payment.purpose,
+      montant: payment.amount,
+      motif: reason,
+    });
+    this.logger.error(
+      `Versement ${paymentId} (${payment.purpose}) en échec : ${reason} — à régulariser`,
+    );
   }
 
   // ── Confirmation d'entrée par le locataire ────────────────────────────────
@@ -854,6 +915,103 @@ export class EscrowService {
     return { equilibre: anomalies.length === 0, anomalies };
   }
 
+  // ── Versements sortants : supervision & régularisation (admin) ────────────
+
+  /**
+   * File des versements sortants (libérations + remboursements) encore en
+   * attente ou en échec — tous flux confondus (location, vente, séjour). Sert au
+   * pilotage des virements CinetPay Transfer bloqués.
+   */
+  async versementsEnAttente(): Promise<PayoutSupervisionLine[]> {
+    const rows = await this.prisma.payment.findMany({
+      where: {
+        purpose: { in: [...PAYOUT_PURPOSES] },
+        status: { in: ['EN_ATTENTE', 'ECHOUE'] },
+      },
+      orderBy: [{ status: 'asc' }, { initiatedAt: 'asc' }],
+      take: 200,
+    });
+    return rows.map((p) => ({
+      id: p.id,
+      purpose: p.purpose,
+      provider: p.provider,
+      status: p.status,
+      amount: p.amount,
+      currency: p.currency,
+      operator: p.operator,
+      payerPhone: p.payerPhone,
+      failureReason: p.failureReason,
+      initiatedAt: p.initiatedAt.toISOString(),
+      escrowId: p.escrowId,
+      saleEscrowId: p.saleEscrowId,
+      reservationEscrowId: p.reservationEscrowId,
+      tentatives: readPayoutTentatives(p.rawWebhook),
+    }));
+  }
+
+  /**
+   * Régularise un versement en échec : après correction (float réappprovisionné,
+   * numéro Mobile Money mis à jour), le repasse en `EN_ATTENTE` pour que le
+   * balayage le retente. Un nouveau numéro / opérateur peut être fourni.
+   */
+  async relancerVersement(
+    adminId: string,
+    paymentId: string,
+    override?: { operator?: MobileMoneyOperator; payerPhone?: string },
+  ): Promise<PayoutSupervisionLine> {
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+    if (!payment) throw new NotFoundException('Versement introuvable');
+    if (!(PAYOUT_PURPOSES as readonly string[]).includes(payment.purpose)) {
+      throw new BadRequestException('Ce paiement n’est pas un versement sortant');
+    }
+    if (payment.status !== 'ECHOUE' && payment.status !== 'EN_ATTENTE') {
+      throw new ConflictException(`Un versement ${payment.status} ne peut pas être relancé`);
+    }
+    const base = (payment.rawWebhook ?? {}) as Record<string, unknown>;
+    const { transfert: _rejoue, ...resteSuivi } = base;
+    void _rejoue;
+    await this.prisma.payment.update({
+      where: { id: paymentId },
+      data: {
+        status: 'EN_ATTENTE',
+        failureReason: null,
+        operator: override?.operator ?? payment.operator,
+        payerPhone: override?.payerPhone?.trim() || payment.payerPhone,
+        // Remet le compteur de tentatives à zéro : la correction admin justifie
+        // un nouveau cycle d'envoi complet.
+        rawWebhook: resteSuivi as unknown as Prisma.InputJsonValue,
+      },
+    });
+    await this.audit.record({
+      actorId: adminId,
+      action: 'ESCROW_VERSEMENT_RELANCE',
+      entityType: 'Payment',
+      entityId: paymentId,
+      metadata: {
+        purpose: payment.purpose,
+        montant: payment.amount,
+        numeroChange: Boolean(override?.payerPhone),
+      },
+    });
+    const apres = await this.prisma.payment.findUniqueOrThrow({ where: { id: paymentId } });
+    return {
+      id: apres.id,
+      purpose: apres.purpose,
+      provider: apres.provider,
+      status: apres.status,
+      amount: apres.amount,
+      currency: apres.currency,
+      operator: apres.operator,
+      payerPhone: apres.payerPhone,
+      failureReason: apres.failureReason,
+      initiatedAt: apres.initiatedAt.toISOString(),
+      escrowId: apres.escrowId,
+      saleEscrowId: apres.saleEscrowId,
+      reservationEscrowId: apres.reservationEscrowId,
+      tentatives: 0,
+    };
+  }
+
   // ── Lecture ───────────────────────────────────────────────────────────────
 
   async listMine(userId: string): Promise<EscrowView[]> {
@@ -970,6 +1128,14 @@ export class EscrowService {
     });
     if (!mm) return null;
     return { operator: mm.operator, phone: mm.phone };
+  }
+
+  private async notifyAdmins(template: string, payload: Prisma.InputJsonValue): Promise<void> {
+    const admins = await this.prisma.user.findMany({
+      where: { role: 'ADMIN' },
+      select: { id: true },
+    });
+    await Promise.all(admins.map((a) => this.notifications.push(a.id, template, payload)));
   }
 
   /**
