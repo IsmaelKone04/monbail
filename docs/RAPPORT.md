@@ -1672,7 +1672,7 @@ image web reconstruite, conteneur sain, les 23 routes compte/admin répondent 20
 
 ---
 
-## 2026-09-10 — Lot E, jalon M20 : application mobile Expo à la charte « Silent Luxury » — `__HASH_M20__`
+## 2026-09-10 — Lot E, jalon M20 : application mobile Expo à la charte « Silent Luxury » — `770ddb8`
 
 Dernier des quatre jalons du Lot E. Après le web (M17 fondations, M18 parcours
 publics, M19 espace authentifié), la charte est portée sur **toute
