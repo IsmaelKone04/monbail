@@ -5,8 +5,9 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **jalon M12 — application mobile livrée** (`apps/mobile`,
-> Expo SDK 54 / React Native 0.81 / expo-router 6). L'app couvre le cœur du
+> État d'avancement : **construction M0 → M12 livrée**, puis **lot produit A → E**
+> (voir `docs/RAPPORT.md` pour le détail daté). L'**application mobile** (`apps/mobile`,
+> Expo SDK 54 / React Native 0.81 / expo-router 6) couvre le cœur du
 > parcours locataire / acheteur : **recherche avec assistant budget**, détail
 > d'annonce → **réserver** (séquestre) / **contacter le bailleur**, **suivi des
 > séquestres** (financer Mobile Money, confirmer l'entrée, ouvrir un litige),
@@ -17,6 +18,14 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > le web, vers lequel l'app renvoie. Bundle Metro vérifié, `expo-doctor` 18/18.
 > Lancer : `pnpm --filter @monbail/mobile start`. Voir
 > [apps/mobile/README.md](apps/mobile/README.md).
+> **Lot produit A → E** (post-M12) : réinitialisation de mot de passe (A) ;
+> localisation carte / lien Google Maps (C) ; meublé courte durée — loyer au jour,
+> sans caution (B) ; formulaire de dépôt adaptatif (D) ; **refonte UI/UX
+> transversale « Silent Luxury »** (E) — jetons monochromes, micro-bordures,
+> glassmorphism, transitions liquides, appliquée à **toutes les pages web**
+> (M17–M19) **et à l'application mobile** (M20 : police Inter, barre d'onglets
+> translucide `expo-blur`, cartes arrondies, transitions natives). Détail daté
+> dans [docs/RAPPORT.md](docs/RAPPORT.md).
 > M12 clôt aussi le parcours par un **audit global** → constats C5–C8 dans
 > [docs/CORRECTIONS-A-FAIRE.md](docs/CORRECTIONS-A-FAIRE.md).
 > **Post-M12 — paiement Mobile Money réel** : adaptateur **CinetPay**

@@ -6,18 +6,19 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { WS_EVENTS, type ChatMessage, type ConversationDetail } from '@monbail/domain';
-import { Alert, ErrorNote, Input, Loader } from '@/components/ui';
+import { Alert, ErrorNote, Loader } from '@/components/ui';
 import { useChatEvent } from '@/lib/chat-socket';
 import { useConversation } from '@/hooks/queries';
 import { formatChatTime } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
-import { colors, font, radius, spacing } from '@/theme';
+import { colors, fonts, font, radius, spacing } from '@/theme';
 
 export default function ConversationScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -96,6 +97,8 @@ export default function ConversationScreen() {
     );
   }
 
+  const canSend = draft.trim().length > 0 && !sending;
+
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
       <KeyboardAvoidingView
@@ -108,6 +111,7 @@ export default function ConversationScreen() {
           inverted
           keyExtractor={(m) => m.id}
           contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
           ListFooterComponent={
             <View style={styles.intro}>
               <Text style={styles.introTitle}>{data.listingTitre}</Text>
@@ -124,7 +128,9 @@ export default function ConversationScreen() {
                 <View style={[styles.bubble, mine ? styles.bubbleMine : styles.bubbleTheirs]}>
                   <Text style={[styles.bubbleText, mine && styles.bubbleTextMine]}>{item.body}</Text>
                   {item.avertissementArnaque ? (
-                    <Text style={styles.warn}>⚠︎ Coordonnées retirées de ce message.</Text>
+                    <Text style={[styles.warn, mine && styles.warnMine]}>
+                      ⚠︎ Coordonnées retirées de ce message.
+                    </Text>
                   ) : null}
                   <Text style={[styles.time, mine && styles.timeMine]}>
                     {formatChatTime(item.createdAt)}
@@ -143,17 +149,20 @@ export default function ConversationScreen() {
         ) : null}
 
         <View style={styles.composer}>
-          <Input
+          <TextInput
             style={styles.composerInput}
             placeholder="Votre message…"
+            placeholderTextColor={colors.faint}
+            selectionColor={colors.brand}
             value={draft}
             onChangeText={setDraft}
             multiline
           />
           <Pressable
+            accessibilityRole="button"
             onPress={envoyer}
-            disabled={sending || draft.trim().length === 0}
-            style={[styles.send, (sending || draft.trim().length === 0) && styles.sendDisabled]}
+            disabled={!canSend}
+            style={[styles.send, !canSend && styles.sendDisabled]}
           >
             <Text style={styles.sendText}>Envoyer</Text>
           </Pressable>
@@ -164,46 +173,64 @@ export default function ConversationScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
+  screen: { flex: 1, backgroundColor: colors.canvas },
   flex: { flex: 1 },
   pad: { padding: spacing.lg },
   list: { padding: spacing.lg, gap: spacing.sm },
   intro: { gap: spacing.sm, marginTop: spacing.md },
-  introTitle: { fontSize: font.h3, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  introTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: font.h3,
+    letterSpacing: -0.2,
+    color: colors.ink,
+    textAlign: 'center',
+  },
   bubbleRow: { flexDirection: 'row' },
   bubbleRowMine: { justifyContent: 'flex-end' },
   bubbleRowTheirs: { justifyContent: 'flex-start' },
-  bubble: { maxWidth: '82%', borderRadius: radius.md, padding: spacing.md, gap: 2 },
-  bubbleMine: { backgroundColor: colors.brand, borderBottomRightRadius: 4 },
+  bubble: { maxWidth: '82%', borderRadius: radius.lg, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, gap: 3 },
+  bubbleMine: { backgroundColor: colors.brand, borderBottomRightRadius: radius.xs },
   bubbleTheirs: {
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderBottomLeftRadius: 4,
+    backgroundColor: colors.sunken,
+    borderBottomLeftRadius: radius.xs,
   },
-  bubbleText: { fontSize: font.body, color: colors.text, lineHeight: 20 },
-  bubbleTextMine: { color: '#fff' },
-  warn: { fontSize: font.tiny, color: colors.warning, marginTop: 2 },
-  time: { fontSize: font.tiny, color: colors.textFaint, marginTop: 2 },
+  bubbleText: { fontFamily: fonts.regular, fontSize: font.body, color: colors.ink, lineHeight: 21 },
+  bubbleTextMine: { color: colors.onDark },
+  warn: { fontFamily: fonts.regular, fontSize: font.tiny, color: colors.warning, marginTop: 2 },
+  warnMine: { color: 'rgba(255,255,255,0.85)' },
+  time: { fontFamily: fonts.regular, fontSize: font.tiny, color: colors.faint, marginTop: 2 },
   timeMine: { color: 'rgba(255,255,255,0.8)' },
   composer: {
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: spacing.sm,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    borderTopColor: colors.line,
     backgroundColor: colors.surface,
   },
-  composerInput: { flex: 1, maxHeight: 120 },
+  composerInput: {
+    flex: 1,
+    maxHeight: 120,
+    minHeight: 44,
+    borderRadius: radius.md,
+    backgroundColor: colors.sunken,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    fontFamily: fonts.regular,
+    fontSize: font.body,
+    color: colors.ink,
+  },
   send: {
-    minHeight: 46,
+    minHeight: 44,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     backgroundColor: colors.brand,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  sendDisabled: { opacity: 0.5 },
-  sendText: { color: '#fff', fontWeight: '700', fontSize: font.small },
+  sendDisabled: { opacity: 0.4 },
+  sendText: { color: colors.onDark, fontFamily: fonts.semibold, fontSize: font.small },
 });

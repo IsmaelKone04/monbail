@@ -19,30 +19,33 @@ site web `@monbail/web` — l'app renvoie vers `monbail.ci` quand c'est nécessa
 | Temps réel | **socket.io-client** sur le namespace `/chat` | Réutilise la passerelle WebSocket de l'API ; jeton d'accès passé au handshake. |
 | Session | access token en mémoire + refresh token dans **expo-secure-store** (Keychain / Keystore) | Pas de cookie `httpOnly` sur mobile ; l'API accepte déjà le refresh token dans le corps JSON, sans contrôle CSRF pour les clients sans cookie. |
 | Domaine | **@monbail/domain** (workspace) | Enums, schémas Zod et fonctions pures partagés à l'octet près avec l'API et le web (validation des formulaires de connexion / inscription côté client). |
-| Style | `StyleSheet` + jetons maison (`src/theme.ts`) | Un seul thème clair pour le MVP — évite une classe de bugs de contraste ; charte alignée sur le web (vert `#0f7b5f`). |
+| Style | `StyleSheet` + jetons maison (`src/theme.ts`), police **Inter** (`@expo-google-fonts/inter`) | Charte « Silent Luxury » alignée à l'octet sur les jetons du web (`apps/web/src/app/globals.css`) : monochrome discret, micro-bordures ~7 %, éclats ≤ 5 % (vert sauge `#15803D`, champagne, terracotta, ambre Mobile Money). Un seul thème clair — évite une classe de bugs de contraste. Barre d'onglets translucide (`expo-blur`). |
 
 ## Arborescence
 
 ```
 apps/mobile/
-├── app/                      routes expo-router
-│   ├── _layout.tsx           providers (Query, Session, ChatSocket) + Stack
-│   ├── (tabs)/               barre d'onglets
-│   │   ├── index.tsx         Rechercher (budget + commune + résultats)
-│   │   ├── sequestres.tsx    Mes séquestres
-│   │   ├── messages.tsx      Conversations
-│   │   ├── notifications.tsx Fil d'alertes
-│   │   └── compte.tsx        Profil / déconnexion
-│   ├── annonce/[id].tsx      Détail annonce + « Réserver » / « Contacter »
-│   ├── sequestre/[id].tsx    Détail séquestre + financer / confirmer / litige
-│   ├── conversation/[id].tsx Fil de messagerie temps réel
-│   ├── connexion.tsx         (modale)
-│   └── inscription.tsx       (modale)
+├── app/                        routes expo-router
+│   ├── _layout.tsx             providers + chargement police Inter + Stack (en-têtes à la charte)
+│   ├── (tabs)/                 barre d'onglets translucide (expo-blur)
+│   │   ├── _layout.tsx         BlurView + réserve d'espace bas
+│   │   ├── index.tsx           Rechercher (budget + commune + résultats)
+│   │   ├── sequestres.tsx      Mes séquestres + réservations courte durée
+│   │   ├── messages.tsx        Conversations
+│   │   ├── notifications.tsx   Fil d'alertes
+│   │   └── compte.tsx          Profil / déconnexion
+│   ├── annonce/[id].tsx        Détail annonce + « Réserver » / « Contacter » / devis séjour
+│   ├── sequestre/[id].tsx      Détail séquestre + financer / confirmer / litige
+│   ├── reservation/[id].tsx    Détail réservation courte durée
+│   ├── conversation/[id].tsx   Fil de messagerie temps réel
+│   ├── connexion.tsx           (modale)
+│   ├── inscription.tsx         (modale)
+│   └── mot-de-passe-oublie.tsx (modale, OTP SMS)
 ├── src/
-│   ├── theme.ts              jetons visuels
-│   ├── components/           ui.tsx, listing-card.tsx, auth-gate.tsx
-│   ├── hooks/queries.ts      hooks react-query
-│   └── lib/                  config, api, session, query, chat-socket, labels
+│   ├── theme.ts                jetons « Silent Luxury » + familles Inter
+│   ├── components/             ui.tsx (primitives), listing-card.tsx, auth-gate.tsx
+│   ├── hooks/queries.ts        hooks react-query
+│   └── lib/                    config, api, session, query, chat-socket, labels, tab-bar
 ├── app.json                  config Expo
 ├── metro.config.js           résolution monorepo pnpm
 └── eslint.config.js          eslint-config-expo (flat)

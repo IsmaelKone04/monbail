@@ -2,7 +2,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { AuthGate } from '@/components/auth-gate';
-import { Badge, Body, EmptyState, ErrorNote, Loader, Subtitle, Title } from '@/components/ui';
+import { Badge, EmptyState, ErrorNote, Loader, PageHeader } from '@/components/ui';
 import { useMyEscrows, useMyReservations } from '@/hooks/queries';
 import {
   ESCROW_STATE_LABEL,
@@ -12,7 +12,8 @@ import {
   RESERVATION_STATUS_LABEL,
   RESERVATION_STATUS_TONE,
 } from '@/lib/labels';
-import { colors, font, radius, spacing } from '@/theme';
+import { useTabBarInset } from '@/lib/tab-bar';
+import { cardShadow, colors, fonts, font, radius, spacing } from '@/theme';
 
 export default function SequestresScreen() {
   return (
@@ -25,22 +26,24 @@ export default function SequestresScreen() {
 function SequestresList() {
   const { data, isLoading, isError, error, refetch, isRefetching } = useMyEscrows();
   const reservations = useMyReservations();
+  const bottomInset = useTabBarInset();
 
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
+    <SafeAreaView style={styles.screen} edges={['top']}>
       <FlatList
         data={data ?? []}
         keyExtractor={(e) => e.id}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: bottomInset + spacing.xl }]}
+        showsVerticalScrollIndicator={false}
         onRefresh={refetch}
         refreshing={isRefetching}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Title>Mes séquestres</Title>
-            <Body muted>
-              L’avance et la caution restent bloquées jusqu’à votre entrée dans les lieux. En cas de
-              problème, ouvrez un litige : l’équipe monbail arbitre.
-            </Body>
+            <PageHeader
+              eyebrow="Séquestres"
+              title="Mes séquestres"
+              description="L’avance et la caution restent bloquées jusqu’à votre entrée dans les lieux. En cas de problème, ouvrez un litige : l’équipe monbail arbitre."
+            />
             {isError ? <ErrorNote message={(error as Error).message} /> : null}
             {isLoading ? <Loader label="Chargement…" /> : null}
           </View>
@@ -56,7 +59,7 @@ function SequestresList() {
         ListFooterComponent={
           (reservations.data?.length ?? 0) > 0 ? (
             <View style={styles.footer}>
-              <Subtitle>Réservations courte durée</Subtitle>
+              <Text style={styles.footerTitle}>Réservations courte durée</Text>
               {reservations.data?.map((item) => (
                 <Pressable
                   key={item.id}
@@ -66,7 +69,7 @@ function SequestresList() {
                   style={({ pressed }) => [styles.row, pressed && styles.pressed]}
                 >
                   <View style={styles.rowTop}>
-                    <Text style={styles.rowTitle}>
+                    <Text style={styles.rowTitle} numberOfLines={1}>
                       {item.role === 'VOYAGEUR' ? 'Je réserve' : 'Je loue'} — {item.listingTitre}
                     </Text>
                     <Badge tone={RESERVATION_STATUS_TONE[item.status]}>
@@ -106,21 +109,44 @@ function SequestresList() {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  list: { padding: spacing.lg, gap: spacing.md },
-  header: { gap: spacing.sm, marginBottom: spacing.xs },
-  footer: { gap: spacing.md, marginTop: spacing.lg },
+  screen: { flex: 1, backgroundColor: colors.canvas },
+  list: { paddingHorizontal: 20, paddingTop: spacing.sm, gap: spacing.md },
+  header: { marginBottom: spacing.xs },
+  footer: { gap: spacing.md, marginTop: spacing.xl },
+  footerTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: font.h3,
+    letterSpacing: -0.2,
+    color: colors.ink,
+  },
   row: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    padding: spacing.lg,
-    gap: spacing.xs,
+    borderColor: colors.line,
+    padding: 18,
+    gap: 5,
+    ...cardShadow,
   },
-  pressed: { opacity: 0.9 },
-  rowTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  rowTitle: { fontSize: font.h3, fontWeight: '600', color: colors.text, flexShrink: 1 },
-  rowAmount: { fontSize: font.body, fontWeight: '700', color: colors.brand },
-  rowMeta: { fontSize: font.small, color: colors.textSoft },
+  pressed: { opacity: 0.96, transform: [{ scale: 0.995 }] },
+  rowTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  rowTitle: {
+    fontFamily: fonts.semibold,
+    fontSize: font.h3,
+    letterSpacing: -0.2,
+    color: colors.ink,
+    flexShrink: 1,
+  },
+  rowAmount: {
+    fontFamily: fonts.semibold,
+    fontSize: font.body,
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  rowMeta: { fontFamily: fonts.regular, fontSize: font.small, color: colors.muted },
 });

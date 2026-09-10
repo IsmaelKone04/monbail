@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileMoneyOperator } from '@monbail/domain';
@@ -8,11 +8,12 @@ import {
   Body,
   Button,
   Card,
-  Divider,
+  DataRow,
   ErrorNote,
   Field,
   Input,
   Loader,
+  Pill,
   Screen,
   Subtitle,
   Title,
@@ -26,7 +27,7 @@ import {
   RESERVATION_STATUS_TONE,
 } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
-import { colors, font, radius, spacing } from '@/theme';
+import { spacing } from '@/theme';
 
 const OPERATORS = Object.values(MobileMoneyOperator);
 
@@ -92,17 +93,16 @@ export default function ReservationScreen() {
 
       <Card>
         <Subtitle>Le séjour</Subtitle>
-        <Row label="Prix du séjour" value={formatXOF(r.montantSejour)} />
+        <DataRow label="Prix du séjour" value={formatXOF(r.montantSejour)} />
         {seq ? (
           <>
-            <Row label="Frais de service" value={formatXOF(seq.fraisService)} />
-            <Divider />
-            <Row label="Total déposé" value={formatXOF(seq.totalADeposer)} strong />
+            <DataRow label="Frais de service" value={formatXOF(seq.fraisService)} />
+            <DataRow label="Total déposé" value={formatXOF(seq.totalADeposer)} strong divider />
           </>
         ) : null}
-        <Row label="Arrivée" value={`${r.heureArriveeDebut} – ${r.heureArriveeFin}`} />
-        <Row label="Départ avant" value={r.heureDepart} />
-        <Row label="Annulation" value={CANCELLATION_POLICY_LABEL[r.politiqueAnnulation]} />
+        <DataRow label="Arrivée" value={`${r.heureArriveeDebut} – ${r.heureArriveeFin}`} />
+        <DataRow label="Départ avant" value={r.heureDepart} />
+        <DataRow label="Annulation" value={CANCELLATION_POLICY_LABEL[r.politiqueAnnulation]} />
         {r.motifDecision ? <Body muted>Motif : {r.motifDecision}</Body> : null}
       </Card>
 
@@ -149,19 +149,16 @@ export default function ReservationScreen() {
       {estVoyageur && r.status === 'ACCEPTEE' ? (
         <Card>
           <Subtitle>Payer le séjour</Subtitle>
-          <Body muted>
-            Avant le {r.paiementEcheanceLe ? formatDate(r.paiementEcheanceLe) : '—'}.
-          </Body>
+          <Body muted>Avant le {r.paiementEcheanceLe ? formatDate(r.paiementEcheanceLe) : '—'}.</Body>
           <Field label="Opérateur">
             <View style={styles.opRow}>
               {OPERATORS.map((op) => (
-                <Pressable
+                <Pill
                   key={op}
+                  label={op}
+                  active={operator === op}
                   onPress={() => setOperator(op)}
-                  style={[styles.op, operator === op && styles.opActive]}
-                >
-                  <Text style={[styles.opText, operator === op && styles.opTextActive]}>{op}</Text>
-                </Pressable>
+                />
               ))}
             </View>
           </Field>
@@ -235,7 +232,7 @@ export default function ReservationScreen() {
         </Card>
       ) : null}
 
-      {(r.status === 'CONFIRMEE' || r.status === 'EN_COURS') ? (
+      {r.status === 'CONFIRMEE' || r.status === 'EN_COURS' ? (
         <Card>
           <Subtitle>Un problème ?</Subtitle>
           <Field label="Décrivez le litige">
@@ -260,24 +257,12 @@ export default function ReservationScreen() {
   );
 }
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={[styles.rowValue, strong && styles.rowValueStrong]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, paddingVertical: 2 },
-  rowLabel: { fontSize: font.small, color: colors.textSoft, flexShrink: 1 },
-  rowValue: { fontSize: font.small, color: colors.text, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
-  rowValueStrong: { fontSize: font.body, color: colors.brand },
+  headRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
   opRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  op: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.sm, paddingHorizontal: spacing.sm, paddingVertical: 6 },
-  opActive: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
-  opText: { fontSize: font.small, color: colors.textSoft },
-  opTextActive: { color: colors.brand, fontWeight: '600' },
 });

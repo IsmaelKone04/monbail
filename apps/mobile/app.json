@@ -7,7 +7,8 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "primaryColor": "#0f7b5f",
+    "primaryColor": "#15803D",
+    "backgroundColor": "#F9F9FB",
     "assetBundlePatterns": [
       "**/*"
     ],
@@ -30,7 +31,14 @@
         }
       ],
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F9F9FB",
+          "resizeMode": "contain"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

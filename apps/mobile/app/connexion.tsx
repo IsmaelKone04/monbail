@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { loginSchema } from '@monbail/domain';
-import { Body, Button, ErrorNote, Field, Input, Screen, Title } from '@/components/ui';
+import { Button, ErrorNote, Field, Input, PageHeader, Screen } from '@/components/ui';
 import { ApiError, useSession } from '@/lib/session';
 
 export default function ConnexionScreen() {
@@ -45,8 +45,11 @@ export default function ConnexionScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Screen>
-        <Title>Se connecter</Title>
-        <Body muted>Numéro de téléphone et mot de passe de votre compte monbail.</Body>
+        <PageHeader
+          eyebrow="Connexion"
+          title="Se connecter"
+          description="Numéro de téléphone et mot de passe de votre compte monbail."
+        />
 
         <Field label="Téléphone" error={champErreurs.phone} hint="Format : +225 07 00 00 00 00">
           <Input

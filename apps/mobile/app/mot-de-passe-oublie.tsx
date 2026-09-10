@@ -6,7 +6,7 @@ import {
   resetPasswordSchema,
   verifyResetOtpSchema,
 } from '@monbail/domain';
-import { Alert, Body, Button, ErrorNote, Field, Input, Screen, Title } from '@/components/ui';
+import { Alert, Body, Button, ErrorNote, Field, Input, PageHeader, Screen } from '@/components/ui';
 import { API_URL, ApiError, readApiError } from '@/lib/api';
 
 type Etape = 'demande' | 'otp' | 'motDePasse' | 'termine';
@@ -18,6 +18,13 @@ async function post(path: string, body: unknown): Promise<Response> {
     body: JSON.stringify(body),
   });
 }
+
+const TITRES: Record<Etape, string> = {
+  demande: 'Mot de passe oublié',
+  otp: 'Vérifier le code',
+  motDePasse: 'Nouveau mot de passe',
+  termine: 'Mot de passe réinitialisé',
+};
 
 export default function MotDePasseOublieScreen() {
   const [etape, setEtape] = useState<Etape>('demande');
@@ -98,7 +105,7 @@ export default function MotDePasseOublieScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Screen>
-        <Title>Mot de passe oublié</Title>
+        <PageHeader eyebrow="Sécurité" title={TITRES[etape]} />
 
         {etape === 'demande' && (
           <>

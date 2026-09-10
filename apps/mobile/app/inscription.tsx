@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { registerSchema } from '@monbail/domain';
-import { Body, Button, ErrorNote, Field, Input, Screen, Title } from '@/components/ui';
+import { Button, ErrorNote, Field, Input, PageHeader, Screen } from '@/components/ui';
 import { ApiError, useSession } from '@/lib/session';
-import { colors, font, radius, spacing } from '@/theme';
+import { colors, fonts, font, radius, spacing } from '@/theme';
 
 const ROLES = [
   { value: 'LOCATAIRE', label: 'Je cherche à louer / acheter' },
@@ -61,11 +61,11 @@ export default function InscriptionScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <Screen>
-        <Title>Créer un compte</Title>
-        <Body muted>
-          Le dépôt des pièces d’identité (KYC) et la publication d’annonces se poursuivent ensuite
-          sur le site.
-        </Body>
+        <PageHeader
+          eyebrow="Inscription"
+          title="Créer un compte"
+          description="Le dépôt des pièces d’identité (KYC) et la publication d’annonces se poursuivent ensuite sur le site."
+        />
 
         <Field label="Nom complet" error={champErreurs.fullName}>
           <Input placeholder="Prénom Nom" value={fullName} onChangeText={setFullName} />
@@ -108,21 +108,32 @@ export default function InscriptionScreen() {
 
         <Field label="Vous êtes" error={champErreurs.role}>
           <View style={styles.roles}>
-            {ROLES.map((r) => (
-              <Pressable
-                key={r.value}
-                onPress={() => setRole(r.value)}
-                style={[styles.role, role === r.value && styles.roleActive]}
-              >
-                <Text style={[styles.roleText, role === r.value && styles.roleTextActive]}>
-                  {r.label}
-                </Text>
-              </Pressable>
-            ))}
+            {ROLES.map((r) => {
+              const active = role === r.value;
+              return (
+                <Pressable
+                  key={r.value}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => setRole(r.value)}
+                  style={[styles.role, active && styles.roleActive]}
+                >
+                  <View style={[styles.radio, active && styles.radioOn]}>
+                    {active ? <View style={styles.radioDot} /> : null}
+                  </View>
+                  <Text style={[styles.roleText, active && styles.roleTextActive]}>{r.label}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         </Field>
 
-        <Pressable style={styles.cgu} onPress={() => setCgu((v) => !v)}>
+        <Pressable
+          style={styles.cgu}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: cgu }}
+          onPress={() => setCgu((v) => !v)}
+        >
           <View style={[styles.checkbox, cgu && styles.checkboxOn]}>
             {cgu ? <Text style={styles.checkboxMark}>✓</Text> : null}
           </View>
@@ -143,27 +154,41 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   roles: { gap: spacing.sm },
   role: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    borderRadius: radius.sm,
+    borderColor: colors.line,
+    borderRadius: radius.md,
     padding: spacing.md,
     backgroundColor: colors.surface,
   },
   roleActive: { borderColor: colors.brand, backgroundColor: colors.brandSoft },
-  roleText: { fontSize: font.body, color: colors.textSoft },
-  roleTextActive: { color: colors.brand, fontWeight: '600' },
+  radio: {
+    width: 18,
+    height: 18,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: colors.faint,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioOn: { borderColor: colors.brand },
+  radioDot: { width: 9, height: 9, borderRadius: 999, backgroundColor: colors.brand },
+  roleText: { fontFamily: fonts.regular, fontSize: font.body, color: colors.muted, flexShrink: 1 },
+  roleTextActive: { fontFamily: fonts.medium, color: colors.ink },
   cgu: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   checkbox: {
     width: 22,
     height: 22,
-    borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderRadius: radius.xs,
+    borderWidth: 1.5,
+    borderColor: colors.faint,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
   },
   checkboxOn: { backgroundColor: colors.brand, borderColor: colors.brand },
-  checkboxMark: { color: '#fff', fontSize: font.small, fontWeight: '700' },
-  cguText: { flexShrink: 1, fontSize: font.small, color: colors.textSoft },
+  checkboxMark: { color: colors.onDark, fontFamily: fonts.bold, fontSize: font.small },
+  cguText: { flexShrink: 1, fontFamily: fonts.regular, fontSize: font.small, color: colors.muted },
 });

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileMoneyOperator, type EscrowDetail } from '@monbail/domain';
@@ -9,11 +9,12 @@ import {
   Body,
   Button,
   Card,
-  Divider,
+  DataRow,
   ErrorNote,
   Field,
   Input,
   Loader,
+  Pill,
   Screen,
   Subtitle,
   Title,
@@ -28,7 +29,7 @@ import {
   PAYMENT_STATUS_LABEL,
 } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
-import { colors, font, radius, spacing } from '@/theme';
+import { colors, fonts, font, spacing } from '@/theme';
 
 const OPERATORS = Object.values(MobileMoneyOperator);
 const OPERATOR_LABEL: Record<string, string> = {
@@ -101,18 +102,19 @@ export default function SequestreScreen() {
         <Title>Séquestre</Title>
         <Badge tone={ESCROW_STATE_TONE[escrow.state]}>{ESCROW_STATE_LABEL[escrow.state]}</Badge>
       </View>
-      <Body muted>Ouvert le {formatDate(escrow.createdAt)} · rôle : {estLocataire ? 'locataire' : 'bailleur'}</Body>
+      <Body muted>
+        Ouvert le {formatDate(escrow.createdAt)} · rôle : {estLocataire ? 'locataire' : 'bailleur'}
+      </Body>
 
       <Card>
         <Subtitle>Ventilation</Subtitle>
-        <Row label="Loyer mensuel" value={formatXOF(escrow.loyerMensuel)} />
-        <Row label="Avance" value={formatXOF(escrow.avance)} />
-        <Row label="Caution" value={formatXOF(escrow.caution)} />
-        <Row label="Frais de service" value={formatXOF(escrow.fraisService)} />
-        <Row label="Commission monbail" value={formatXOF(escrow.commission)} />
-        <Divider />
-        <Row label="Total à déposer" value={formatXOF(escrow.totalADeposer)} strong />
-        <Row label="Net bailleur (avance)" value={formatXOF(escrow.netProprietaire)} />
+        <DataRow label="Loyer mensuel" value={formatXOF(escrow.loyerMensuel)} />
+        <DataRow label="Avance" value={formatXOF(escrow.avance)} />
+        <DataRow label="Caution" value={formatXOF(escrow.caution)} />
+        <DataRow label="Frais de service" value={formatXOF(escrow.fraisService)} />
+        <DataRow label="Commission monbail" value={formatXOF(escrow.commission)} />
+        <DataRow label="Total à déposer" value={formatXOF(escrow.totalADeposer)} strong divider />
+        <DataRow label="Net bailleur (avance)" value={formatXOF(escrow.netProprietaire)} />
         {escrow.retractationDeadline ? (
           <Body muted>Rétractation possible jusqu’au {formatDate(escrow.retractationDeadline)}.</Body>
         ) : null}
@@ -128,15 +130,12 @@ export default function SequestreScreen() {
             <Field label="Opérateur">
               <View style={styles.opRow}>
                 {OPERATORS.map((op) => (
-                  <Pressable
+                  <Pill
                     key={op}
+                    label={OPERATOR_LABEL[op] ?? op}
+                    active={operator === op}
                     onPress={() => setOperator(op)}
-                    style={[styles.op, operator === op && styles.opActive]}
-                  >
-                    <Text style={[styles.opText, operator === op && styles.opTextActive]}>
-                      {OPERATOR_LABEL[op] ?? op}
-                    </Text>
-                  </Pressable>
+                  />
                 ))}
               </View>
             </Field>
@@ -228,7 +227,9 @@ export default function SequestreScreen() {
         panel === 'litige' ? (
           <Card>
             <Subtitle>Ouvrir un litige</Subtitle>
-            <Body muted>L’équipe monbail instruit le dossier et arbitre la répartition des fonds.</Body>
+            <Body muted>
+              L’équipe monbail instruit le dossier et arbitre la répartition des fonds.
+            </Body>
             <Field label="Motif" hint="Au moins 10 caractères.">
               <Input multiline value={motif} onChangeText={setMotif} />
             </Field>
@@ -267,7 +268,7 @@ export default function SequestreScreen() {
           <Body muted>Aucun paiement pour l’instant.</Body>
         ) : (
           escrow.paiements.map((p) => (
-            <Row
+            <DataRow
               key={p.id}
               label={`${PAYMENT_PURPOSE_LABEL[p.purpose] ?? p.purpose} · ${
                 PAYMENT_STATUS_LABEL[p.status] ?? p.status
@@ -281,7 +282,7 @@ export default function SequestreScreen() {
       <Card>
         <Subtitle>Journal</Subtitle>
         {escrow.evenements.map((e, i) => (
-          <View key={`${e.le}-${i}`} style={styles.event}>
+          <View key={`${e.le}-${i}`} style={[styles.event, i > 0 && styles.eventDivider]}>
             <Text style={styles.eventLabel}>{e.evenement}</Text>
             <Text style={styles.eventMeta}>
               {e.de} → {e.vers} · {formatDate(e.le)}
@@ -293,42 +294,16 @@ export default function SequestreScreen() {
   );
 }
 
-function Row({
-  label,
-  value,
-  strong,
-}: {
-  label: string;
-  value: string;
-  strong?: boolean;
-}) {
-  return (
-    <View style={styles.row}>
-      <Text style={[styles.rowLabel, strong && styles.rowStrong]}>{label}</Text>
-      <Text style={[styles.rowValue, strong && styles.rowStrong]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
-  rowLabel: { fontSize: font.small, color: colors.textSoft, flexShrink: 1 },
-  rowValue: { fontSize: font.small, color: colors.text, fontWeight: '600', textAlign: 'right', flexShrink: 1 },
-  rowStrong: { color: colors.text, fontWeight: '700', fontSize: font.body },
-  opRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  op: {
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    backgroundColor: colors.surface,
+  headRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
-  opActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  opText: { fontSize: font.small, color: colors.textSoft },
-  opTextActive: { color: '#fff', fontWeight: '600' },
-  event: { paddingVertical: spacing.xs, gap: 2 },
-  eventLabel: { fontSize: font.small, color: colors.text, fontWeight: '600' },
-  eventMeta: { fontSize: font.tiny, color: colors.textFaint },
+  opRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  event: { paddingVertical: 6, gap: 2 },
+  eventDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
+  eventLabel: { fontFamily: fonts.medium, fontSize: font.small, color: colors.ink },
+  eventMeta: { fontFamily: fonts.regular, fontSize: font.tiny, color: colors.faint },
 });

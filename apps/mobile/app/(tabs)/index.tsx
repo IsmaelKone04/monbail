@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Commune, SearchListingsInput, TransactionType } from '@monbail/domain';
 import { ListingCard } from '@/components/listing-card';
-import { Body, EmptyState, ErrorNote, Input, Loader, Title } from '@/components/ui';
+import { Body, EmptyState, ErrorNote, Input, Loader, PageHeader, Pill, Segmented } from '@/components/ui';
 import { useListingSearch } from '@/hooks/queries';
 import { COMMUNE_LABEL } from '@/lib/labels';
-import { colors, font, radius, spacing } from '@/theme';
+import { useTabBarInset } from '@/lib/tab-bar';
+import { colors, spacing } from '@/theme';
 
 const COMMUNES = Object.keys(COMMUNE_LABEL) as Commune[];
 const TRANSACTIONS: { value: TransactionType | 'TOUS'; label: string }[] = [
@@ -19,6 +20,7 @@ export default function RechercheScreen() {
   const [budget, setBudget] = useState('');
   const [transaction, setTransaction] = useState<TransactionType | 'TOUS'>('TOUS');
   const [commune, setCommune] = useState<Commune | null>(null);
+  const bottomInset = useTabBarInset();
 
   const params = useMemo<Partial<SearchListingsInput>>(() => {
     const budgetNum = Number(budget.replace(/\s/g, ''));
@@ -33,21 +35,22 @@ export default function RechercheScreen() {
   const { data, isLoading, isError, error, refetch, isRefetching } = useListingSearch(params);
 
   return (
-    <SafeAreaView style={styles.screen} edges={['bottom']}>
+    <SafeAreaView style={styles.screen} edges={['top']}>
       <FlatList
         data={data?.items ?? []}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <ListingCard item={item} />}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, { paddingBottom: bottomInset + spacing.xl }]}
+        showsVerticalScrollIndicator={false}
         onRefresh={refetch}
         refreshing={isRefetching}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Title>Trouver un logement</Title>
-            <Body muted>
-              Indiquez votre budget mensuel : monbail affiche d’abord les biens à votre prix, puis
-              les annonces proches (± 10 %).
-            </Body>
+            <PageHeader
+              eyebrow="Rechercher"
+              title="Trouver un logement"
+              description="Indiquez votre budget mensuel : monbail affiche d’abord les biens à votre prix, puis les annonces proches (± 10 %)."
+            />
 
             <Input
               placeholder="Budget mensuel (FCFA)"
@@ -56,33 +59,16 @@ export default function RechercheScreen() {
               onChangeText={setBudget}
             />
 
-            <View style={styles.segment}>
-              {TRANSACTIONS.map((t) => (
-                <Pressable
-                  key={t.value}
-                  onPress={() => setTransaction(t.value)}
-                  style={[styles.segmentItem, transaction === t.value && styles.segmentItemActive]}
-                >
-                  <Text
-                    style={[
-                      styles.segmentText,
-                      transaction === t.value && styles.segmentTextActive,
-                    ]}
-                  >
-                    {t.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
+            <Segmented options={TRANSACTIONS} value={transaction} onChange={setTransaction} />
 
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.chips}
             >
-              <Chip label="Toutes communes" active={commune === null} onPress={() => setCommune(null)} />
+              <Pill label="Toutes communes" active={commune === null} onPress={() => setCommune(null)} />
               {COMMUNES.map((c) => (
-                <Chip
+                <Pill
                   key={c}
                   label={COMMUNE_LABEL[c]}
                   active={commune === c}
@@ -93,10 +79,10 @@ export default function RechercheScreen() {
 
             {isError ? <ErrorNote message={(error as Error).message} /> : null}
             {isLoading ? <Loader label="Recherche en cours…" /> : null}
-            {data ? (
-              <Text style={styles.count}>
+            {data && !isLoading ? (
+              <Body muted>
                 {data.total} annonce{data.total > 1 ? 's' : ''}
-              </Text>
+              </Body>
             ) : null}
           </View>
         }
@@ -113,41 +99,9 @@ export default function RechercheScreen() {
   );
 }
 
-function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.bg },
-  list: { padding: spacing.lg, gap: spacing.md },
+  screen: { flex: 1, backgroundColor: colors.canvas },
+  list: { paddingHorizontal: 20, paddingTop: spacing.sm, gap: spacing.md },
   header: { gap: spacing.md, marginBottom: spacing.sm },
-  segment: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: radius.sm,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    overflow: 'hidden',
-  },
-  segmentItem: { flex: 1, paddingVertical: spacing.sm, alignItems: 'center' },
-  segmentItemActive: { backgroundColor: colors.brandSoft },
-  segmentText: { fontSize: font.small, color: colors.textSoft, fontWeight: '600' },
-  segmentTextActive: { color: colors.brand },
-  chips: { gap: spacing.xs, paddingRight: spacing.lg },
-  chip: {
-    borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-  },
-  chipActive: { backgroundColor: colors.brand, borderColor: colors.brand },
-  chipText: { fontSize: font.small, color: colors.textSoft },
-  chipTextActive: { color: '#fff', fontWeight: '600' },
-  count: { fontSize: font.small, color: colors.textFaint },
+  chips: { gap: spacing.xs, paddingRight: 20 },
 });

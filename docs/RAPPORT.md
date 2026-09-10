@@ -1668,6 +1668,77 @@ layouts, pas des routes) ; `turbo run typecheck lint test` 11/11 (api 123 tests)
 image web reconstruite, conteneur sain, les 23 routes compte/admin répondent 200 ;
 **suite E2E complète 11/11**.
 
-**Suite** : M20 — application mobile Expo (barre de navigation transparente
-`expo-blur`, cartes `rounded-2xl`, transitions latérales iOS
-`react-native-reanimated`).
+**Suite** : M20 — application mobile Expo à la charte.
+
+---
+
+## 2026-09-10 — Lot E, jalon M20 : application mobile Expo à la charte « Silent Luxury » — `__HASH_M20__`
+
+Dernier des quatre jalons du Lot E. Après le web (M17 fondations, M18 parcours
+publics, M19 espace authentifié), la charte est portée sur **toute
+l'application mobile** (`apps/mobile`) : les 13 écrans, les primitives, la
+coquille de navigation. Aucune logique métier touchée — seule la présentation
+change. Périmètre : `apps/mobile/**` + `pnpm-lock.yaml`.
+
+**Dépendances ajoutées** : `expo-blur` (barre d'onglets translucide),
+`@expo-google-fonts/inter` + `expo-splash-screen` (police Inter chargée au
+démarrage, écran de démarrage tenu tant qu'elle n'est pas prête, repli police
+système si le chargement échoue).
+
+**Fondations** :
+
+- [apps/mobile/src/theme.ts](../apps/mobile/src/theme.ts) — jetons réalignés sur
+  `apps/web/src/app/globals.css` : surfaces `canvas` `#F9F9FB` / `surface` /
+  `sunken`, filet à ~7–8 %, encre `#14161B`, éclats ≤ 5 % (vert sauge `#15803D`
+  = validation, champagne `#A98B5D` = premium, terracotta `#991B1B` = litige,
+  ambre `#B7791F` = Mobile Money). Rayons portés à 10 / 14 / 18. Objet `fonts`
+  (les polices Google nommées ne réagissent pas à `fontWeight` : on référence
+  explicitement `Inter_400Regular` … `Inter_700Bold`). Ombre de carte « quasi
+  invisible » (`cardShadow`). Les anciennes clés de jetons sont conservées : les
+  écrans qui n'utilisaient que des jetons se mettent à jour tout seuls.
+- [apps/mobile/app/_layout.tsx](../apps/mobile/app/_layout.tsx) — `useFonts` +
+  `SplashScreen` ; en-têtes `Stack` à la charte (fond `canvas`, sans ombre,
+  titre Inter serré, retour minimal, `animation: slide_from_right`). Le
+  `Stack` natif (`react-native-screens`) fournit déjà le glissé latéral iOS et
+  le swipe-back — pas de dépendance de transition ajoutée.
+- [apps/mobile/app/(tabs)/_layout.tsx](../apps/mobile/app/(tabs)/_layout.tsx) —
+  **barre d'onglets translucide** : `position: absolute` + `tabBarBackground`
+  = `BlurView` `expo-blur` (iOS ; surface opaque sur Android où le flou système
+  est moins fiable), filet supérieur à 7 %, teinte active = encre (plus vert
+  criard), libellés Inter. Les écrans d'onglet réservent la hauteur de la barre
+  en bas de leur liste défilante via `src/lib/tab-bar.ts` (`useTabBarInset`,
+  marge de sécurité comprise).
+
+**Primitives** ([src/components/ui.tsx](../apps/mobile/src/components/ui.tsx)) —
+réécriture complète : `PageHeader` (filet supérieur en petites capitales
+espacées + titre serré, API identique au web), `DataRow` (ligne clé/valeur
+tabulaire, séparateur discret pour les totaux — remplace les helpers `Row`
+locaux dupliqués dans 3 écrans), `Segmented` (sélecteur segmenté, conteneur
+`sunken` + option active sur surface claire), `Pill` (pastille sélectionnable,
+active = encre), `Input` avec état focus (fond `sunken` → `surface` + anneau
+vert), `Card` optionnellement pressable, `EmptyState` (cadre pointillé),
+`Button` (`primary`/`brand` = vert sauge, `dark` = encre, `secondary` =
+`sunken`, `ghost`, `danger` = terracotta). Toutes les familles Inter câblées
+explicitement.
+
+**Écrans migrés** — recherche (assistant budget : `PageHeader`, `Segmented`
+transaction, `Pill` communes), détail annonce (galerie arrondie, récap en
+`DataRow`), mes séquestres + détail (ventilation tabulaire, pastilles opérateurs
+Mobile Money, financer / confirmer / litige), réservations courte durée + détail
+(devis, décision hôte, paiement, annulation, litige), messagerie (liste + fil :
+bulles `brand` / `sunken`, composeur à fond `sunken`), fil d'alertes (pastille
+« non lu »), compte, connexion / inscription / mot de passe oublié (modales,
+`PageHeader` par étape), 404, `AuthGate`, `ListingCard` (carte arrondie, ombre
+légère, badge « ★ En avant » en champagne).
+
+**Vérification** : `tsc --noEmit` OK · `eslint app src` — 0 avertissement ·
+`expo-doctor` 18/18 · `expo export --platform android` OK (bundle Hermes 3,67 Mo,
+4 graisses Inter embarquées) · `turbo run typecheck lint test` 11/11 (api 123
+tests, web `lint` « No ESLint warnings or errors »). **Pas lancé sur
+simulateur / appareil** (indisponible dans l'environnement de dev, comme en
+M12). Docker non reconstruit et E2E non rejouée : M20 ne modifie aucun code
+API / web / domaine exécuté (précédent M12).
+
+**Lot E terminé.** La charte « Silent Luxury » couvre désormais l'intégralité
+des surfaces produit — web public, web authentifié, administration, application
+mobile.

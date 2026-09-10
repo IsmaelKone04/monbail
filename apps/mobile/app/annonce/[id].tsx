@@ -15,6 +15,7 @@ import {
   Body,
   Button,
   Card,
+  DataRow,
   Divider,
   ErrorNote,
   Field,
@@ -33,7 +34,7 @@ import {
   PROPERTY_TYPE_LABEL,
 } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
-import { colors, font, radius, spacing } from '@/theme';
+import { colors, fonts, font, radius, spacing } from '@/theme';
 
 export default function AnnonceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -77,9 +78,7 @@ export default function AnnonceScreen() {
       });
       router.push({ pathname: '/conversation/[id]', params: { id: conv.id } });
     } catch (e) {
-      setActionErreur(
-        e instanceof ApiError ? e.message : 'Impossible d’ouvrir la conversation.',
-      );
+      setActionErreur(e instanceof ApiError ? e.message : 'Impossible d’ouvrir la conversation.');
     } finally {
       setAction('idle');
     }
@@ -157,7 +156,12 @@ export default function AnnonceScreen() {
   return (
     <Screen>
       {photos.length > 0 ? (
-        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          style={styles.gallery}
+        >
           {photos.map((p) => (
             <Image key={p.id} source={{ uri: p.url ?? undefined }} style={styles.photo} />
           ))}
@@ -183,19 +187,24 @@ export default function AnnonceScreen() {
         {data.zoneNonDesservie ? <Badge tone="warning">Zone non desservie</Badge> : null}
       </View>
 
-      <Title>{data.titre}</Title>
-      <Text style={styles.price}>{montantAnnonce(data)}</Text>
-      <Body muted>
-        {PROPERTY_TYPE_LABEL[data.type]} · {COMMUNE_LABEL[data.commune]}
-        {data.quartier ? `, ${data.quartier}` : ''} · {data.surfaceM2} m²
-        {data.nombrePieces ? ` · ${data.nombrePieces} pièces` : ''}
-      </Body>
+      <View style={styles.titleBlock}>
+        <Title>{data.titre}</Title>
+        <Text style={styles.price}>{montantAnnonce(data)}</Text>
+        <Body muted>
+          {PROPERTY_TYPE_LABEL[data.type]} · {COMMUNE_LABEL[data.commune]}
+          {data.quartier ? `, ${data.quartier}` : ''} · {data.surfaceM2} m²
+          {data.nombrePieces ? ` · ${data.nombrePieces} pièces` : ''}
+        </Body>
+      </View>
 
       {data.transactionType === 'LOCATION' ? (
         <Card>
           <Subtitle>Conditions d’entrée</Subtitle>
-          <Row label="Avance" value={data.avanceDemandee != null ? formatXOF(data.avanceDemandee) : '—'} />
-          <Row
+          <DataRow
+            label="Avance"
+            value={data.avanceDemandee != null ? formatXOF(data.avanceDemandee) : '—'}
+          />
+          <DataRow
             label="Caution"
             value={data.cautionDemandee != null ? formatXOF(data.cautionDemandee) : '—'}
           />
@@ -209,20 +218,17 @@ export default function AnnonceScreen() {
       {cd ? (
         <Card>
           <Subtitle>Séjour & règlement</Subtitle>
-          <Row label="Tarif / nuitée" value={formatXOF(cd.tarifJournee)} />
-          <Row
-            label="Séjour"
-            value={`${cd.sejourMinNuits} – ${cd.sejourMaxNuits ?? '∞'} nuits`}
-          />
-          <Row label="Arrivée" value={`${cd.heureArriveeDebut} – ${cd.heureArriveeFin}`} />
-          <Row label="Départ avant" value={cd.heureDepart} />
-          <Row label="Capacité" value={`${cd.capaciteVoyageurs} voyageur(s)`} />
-          <Divider />
-          <Row label="Animaux" value={cd.animauxAutorises ? 'Autorisés' : 'Non'} />
-          <Row label="Fumeur" value={cd.fumeurAutorise ? 'Autorisé' : 'Non'} />
-          <Row label="Mineurs" value={cd.mineursAutorises ? 'Acceptés' : 'Non'} />
-          <Row label="Fêtes" value={cd.fetesAutorisees ? 'Autorisées' : 'Non'} />
-          <Row label="Annulation" value={CANCELLATION_POLICY_LABEL[cd.politiqueAnnulation]} />
+          <DataRow label="Tarif / nuitée" value={formatXOF(cd.tarifJournee)} />
+          <DataRow label="Séjour" value={`${cd.sejourMinNuits} – ${cd.sejourMaxNuits ?? '∞'} nuits`} />
+          <DataRow label="Arrivée" value={`${cd.heureArriveeDebut} – ${cd.heureArriveeFin}`} />
+          <DataRow label="Départ avant" value={cd.heureDepart} />
+          <DataRow label="Capacité" value={`${cd.capaciteVoyageurs} voyageur(s)`} />
+          <Divider inset />
+          <DataRow label="Animaux" value={cd.animauxAutorises ? 'Autorisés' : 'Non'} />
+          <DataRow label="Fumeur" value={cd.fumeurAutorise ? 'Autorisé' : 'Non'} />
+          <DataRow label="Mineurs" value={cd.mineursAutorises ? 'Acceptés' : 'Non'} />
+          <DataRow label="Fêtes" value={cd.fetesAutorisees ? 'Autorisées' : 'Non'} />
+          <DataRow label="Annulation" value={CANCELLATION_POLICY_LABEL[cd.politiqueAnnulation]} />
           {cd.reglesComplementaires ? <Body muted>{cd.reglesComplementaires}</Body> : null}
           <Body muted>
             Fonctionnement de type hôtel : aucune caution. Le paiement est conservé par monbail et
@@ -234,13 +240,13 @@ export default function AnnonceScreen() {
       <Card>
         <Subtitle>Description</Subtitle>
         <Body>{data.description}</Body>
-        <Divider />
-        <Row label="Adresse déclarée" value={data.adresseDeclaree} />
-        {data.reperes ? <Row label="Repères" value={data.reperes} /> : null}
+        <Divider inset />
+        <DataRow label="Adresse déclarée" value={data.adresseDeclaree} />
+        {data.reperes ? <DataRow label="Repères" value={data.reperes} /> : null}
         {data.geo ? (
           <Button
             title="Ouvrir dans Google Maps"
-            variant="ghost"
+            variant="secondary"
             onPress={() => {
               if (data.geo) void Linking.openURL(googleMapsSearchUrl(data.geo));
             }}
@@ -283,10 +289,20 @@ export default function AnnonceScreen() {
         <Card>
           <Subtitle>Demander à réserver</Subtitle>
           <Field label="Arrivée (AAAA-MM-JJ)">
-            <Input value={arrivee} onChangeText={setArrivee} placeholder="2026-11-01" autoCapitalize="none" />
+            <Input
+              value={arrivee}
+              onChangeText={setArrivee}
+              placeholder="2026-11-01"
+              autoCapitalize="none"
+            />
           </Field>
           <Field label="Départ (AAAA-MM-JJ)">
-            <Input value={depart} onChangeText={setDepart} placeholder="2026-11-04" autoCapitalize="none" />
+            <Input
+              value={depart}
+              onChangeText={setDepart}
+              placeholder="2026-11-04"
+              autoCapitalize="none"
+            />
           </Field>
           <Button
             title="Calculer le prix"
@@ -297,16 +313,19 @@ export default function AnnonceScreen() {
           />
           {devis ? (
             <>
-              <Divider />
-              <Row
+              <Divider inset />
+              <DataRow
                 label={`${formatXOF(devis.tarifJournee)} × ${devis.nbNuits} nuit(s)`}
                 value={formatXOF(devis.sousTotal)}
               />
               {devis.remiseSejourProlonge > 0 ? (
-                <Row label="Remise séjour prolongé" value={`− ${formatXOF(devis.remiseSejourProlonge)}`} />
+                <DataRow
+                  label="Remise séjour prolongé"
+                  value={`− ${formatXOF(devis.remiseSejourProlonge)}`}
+                />
               ) : null}
-              <Row label="Frais de service" value={formatXOF(devis.fraisService)} />
-              <Row label="Total à payer" value={formatXOF(devis.totalADeposer)} />
+              <DataRow label="Frais de service" value={formatXOF(devis.fraisService)} />
+              <DataRow label="Total à payer" value={formatXOF(devis.totalADeposer)} strong divider />
               <Button
                 title="Demander à réserver"
                 onPress={demanderSejour}
@@ -329,23 +348,25 @@ export default function AnnonceScreen() {
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  photo: { width: 320, height: 200, borderRadius: radius.md, marginRight: spacing.sm, backgroundColor: colors.brandSoft },
-  photoEmpty: { width: '100%', alignItems: 'center', justifyContent: 'center' },
-  photoEmptyText: { color: colors.textFaint, fontSize: font.small },
+  gallery: { marginHorizontal: -20 },
+  photo: {
+    width: 300,
+    height: 200,
+    borderRadius: radius.lg,
+    marginLeft: 20,
+    backgroundColor: colors.sunken,
+  },
+  photoEmpty: { width: '100%', marginLeft: 0, alignItems: 'center', justifyContent: 'center' },
+  photoEmptyText: { fontFamily: fonts.regular, color: colors.faint, fontSize: font.small },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  price: { fontSize: font.h2, fontWeight: '700', color: colors.brand },
-  owner: { fontSize: font.body, fontWeight: '600', color: colors.text },
-  row: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md },
-  rowLabel: { fontSize: font.small, color: colors.textSoft, flexShrink: 1 },
-  rowValue: { fontSize: font.small, color: colors.text, fontWeight: '600', flexShrink: 1, textAlign: 'right' },
+  titleBlock: { gap: spacing.xs },
+  price: {
+    fontFamily: fonts.semibold,
+    fontSize: font.h2,
+    letterSpacing: -0.3,
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  owner: { fontFamily: fonts.semibold, fontSize: font.body, color: colors.ink },
 });

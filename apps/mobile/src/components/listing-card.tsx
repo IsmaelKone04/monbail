@@ -2,7 +2,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import type { ListingSummary } from '@monbail/domain';
 import { COMMUNE_LABEL, montantAnnonce, PROPERTY_TYPE_LABEL } from '@/lib/labels';
-import { colors, font, radius, spacing } from '@/theme';
+import { cardShadow, colors, fonts, font, radius, spacing } from '@/theme';
 import { Badge } from './ui';
 
 export function ListingCard({ item }: { item: ListingSummary }) {
@@ -52,29 +52,35 @@ export function ListingCard({ item }: { item: ListingSummary }) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
+    borderColor: colors.line,
     overflow: 'hidden',
+    ...cardShadow,
   },
-  pressed: { opacity: 0.9 },
+  pressed: { opacity: 0.96, transform: [{ scale: 0.995 }] },
   thumbWrap: { position: 'relative' },
-  thumb: { width: '100%', height: 160, backgroundColor: colors.brandSoft },
+  thumb: { width: '100%', height: 168, backgroundColor: colors.sunken },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
-  thumbEmptyText: { color: colors.textFaint, fontSize: font.small },
+  thumbEmptyText: { fontFamily: fonts.regular, color: colors.faint, fontSize: font.small },
   featured: {
     position: 'absolute',
     top: spacing.sm,
     left: spacing.sm,
-    backgroundColor: colors.brand,
+    backgroundColor: colors.premium,
     borderRadius: radius.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
   },
-  featuredText: { color: '#fff', fontSize: font.tiny, fontWeight: '700' },
-  bodyWrap: { padding: spacing.md, gap: spacing.xs },
-  title: { fontSize: font.h3, fontWeight: '600', color: colors.text },
-  meta: { fontSize: font.small, color: colors.textSoft },
+  featuredText: { color: colors.onDark, fontFamily: fonts.semibold, fontSize: font.tiny },
+  bodyWrap: { padding: spacing.md, paddingTop: spacing.md, gap: 5 },
+  title: {
+    fontFamily: fonts.semibold,
+    fontSize: font.h3,
+    letterSpacing: -0.2,
+    color: colors.ink,
+  },
+  meta: { fontFamily: fonts.regular, fontSize: font.small, color: colors.muted },
   row: {
     marginTop: spacing.xs,
     flexDirection: 'row',
@@ -82,6 +88,11 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  price: { fontSize: font.body, fontWeight: '700', color: colors.brand },
+  price: {
+    fontFamily: fonts.semibold,
+    fontSize: font.body,
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+  },
   badges: { flexDirection: 'row', gap: spacing.xs, flexShrink: 1, justifyContent: 'flex-end' },
 });
