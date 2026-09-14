@@ -1936,7 +1936,7 @@ sur la source la plus large, aucune `processingError`) ; suite E2E complète.
 
 ---
 
-## 2026-09-14 — Jalon C8 : alignement `typescript` / `@types/react` sur Expo SDK 54 — `À_COMPLETER_APRES_COMMIT`
+## 2026-09-14 — Jalon C8 : alignement `typescript` / `@types/react` sur Expo SDK 54 — `4454537`
 
 **Contexte.** Dernier constat ouvert de l'audit M12 : `apps/mobile` (Expo SDK
 54) attend `typescript ~5.9.2` et `@types/react ~19.1.10`, mais le monorepo
