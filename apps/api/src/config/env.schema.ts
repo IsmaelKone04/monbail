@@ -68,8 +68,12 @@ export const envSchema = z.object({
 
   // Filigrane apposé sur les photos d'annonces avant diffusion publique.
   WATERMARK_TEXT: z.string().default('monbail.ci — vérifiez avant de payer'),
-  // Largeur max (px) de la version publique filigranée.
+  // Largeur max (px) de la variante "full" de la version publique filigranée.
   LISTING_PHOTO_WIDTH: z.coerce.number().int().positive().default(1600),
+  // Largeur (px) de la variante "medium" — aperçus de taille moyenne (fiche annonce).
+  LISTING_PHOTO_MEDIUM_WIDTH: z.coerce.number().int().positive().default(900),
+  // Largeur (px) de la variante "thumb" — cartes de recherche, vignettes, listes admin.
+  LISTING_PHOTO_THUMB_WIDTH: z.coerce.number().int().positive().default(480),
   // Traitements de filigranage en parallèle dans le worker.
   PHOTO_WORKER_CONCURRENCY: z.coerce.number().int().positive().default(3),
 

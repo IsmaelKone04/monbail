@@ -832,7 +832,14 @@ model ListingPhoto {
   listingId       String    @db.Uuid
   listing         Listing   @relation(fields: [listingId], references: [id], onDelete: Cascade)
   storageKey      String // original privé
-  watermarkedKey  String? // version filigranée servie publiquement
+  // Trois variantes filigranées servies publiquement (C5) : le stockage objet ne
+  // redimensionne pas à la volée, donc le worker produit chaque taille une fois
+  // pour toutes. `watermarkedKey` reste la variante "full" (compat historique du
+  // nom de champ) ; `thumbnailKey`/`mediumKey` sont absents sur une photo pas
+  // encore traitée, ou traitée avant l'introduction des variantes.
+  watermarkedKey  String? // variante "full" (~LISTING_PHOTO_WIDTH, ex. 1600px)
+  mediumKey       String? // variante "medium" (~LISTING_PHOTO_MEDIUM_WIDTH, ex. 900px)
+  thumbnailKey    String? // variante "thumb" (~LISTING_PHOTO_THUMB_WIDTH, ex. 480px) — cartes, vignettes
   phash           String? // hash perceptuel — détection de photos volées / réutilisées
   ordre           Int       @default(0)
   processedAt     DateTime? // horodatage du filigranage réussi

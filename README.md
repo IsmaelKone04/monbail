@@ -42,7 +42,11 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > versement dont le bénéficiaire n'a pas de compte Mobile Money est lui aussi
 > créé (en échec, motif explicite) et rejoint la file de régularisation — plus
 > aucun virement dû n'est invisible ; suite E2E `tests/e2e/` complète (14
-> scripts) remise au vert.
+> scripts) remise au vert. **C5 — photos** : le worker de filigrane produit
+> trois variantes par photo (thumb/medium/full) que `image-loader.ts` choisit
+> selon la largeur demandée par `next/image`, sans changer l'API ; les 8
+> annonces de démo du seed ont maintenant une vraie photo (pipeline réel,
+> licences CC créditées dans `apps/api/prisma/seed-photos/CREDITS.md`).
 > Rappel M11 — place de marché de services (étape 1 : capture d'intérêt).
 > Déménagement + ménage auprès de **prestataires référencés** ; estimation
 > **100 % déterministe** (`POST /services/estimation`, public) ; `POST

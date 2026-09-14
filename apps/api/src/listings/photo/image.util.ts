@@ -1,12 +1,19 @@
 import sharp from 'sharp';
 
-export interface ProcessedPhoto {
-  /** WebP filigrané, redimensionné. */
+export type PhotoVariantName = 'thumb' | 'medium' | 'full';
+
+export interface ProcessedPhotoVariant {
+  /** WebP filigrané, redimensionné à cette variante. */
   webp: Buffer;
-  /** Hash perceptuel (average hash) sur 64 bits, en hexadécimal. */
-  phash: string;
   width: number;
   height: number;
+}
+
+export interface ProcessedPhoto {
+  /** Les trois tailles servies publiquement (voir C5 — pas de redimensionnement à la volée). */
+  variants: Record<PhotoVariantName, ProcessedPhotoVariant>;
+  /** Hash perceptuel (average hash) sur 64 bits, en hexadécimal — invariant à la taille de sortie. */
+  phash: string;
 }
 
 function escapeXml(value: string): string {
@@ -53,28 +60,42 @@ async function averageHash(input: Buffer): Promise<string> {
 }
 
 /**
- * Prépare une photo d'annonce pour diffusion publique : recadrage à la largeur
- * cible, filigrane diagonal, sortie WebP, et empreinte perceptuelle.
+ * Prépare une photo d'annonce pour diffusion publique : recadrage à trois
+ * largeurs cibles (thumb / medium / full — le stockage objet ne redimensionne
+ * pas à la volée, voir C5), filigrane diagonal sur chacune, sortie WebP, et une
+ * empreinte perceptuelle unique calculée sur l'image orientée d'origine.
  */
 export async function processListingPhoto(
   original: Buffer,
-  opts: { maxWidth: number; watermarkText: string },
+  opts: { widths: Record<PhotoVariantName, number>; watermarkText: string },
 ): Promise<ProcessedPhoto> {
-  const base = sharp(original, { failOn: 'none' }).rotate();
-  const meta = await base.metadata();
-  const targetWidth = Math.min(opts.maxWidth, meta.width ?? opts.maxWidth);
+  // `.rotate()` sans argument applique l'orientation EXIF puis la retire : les
+  // variantes et le hash partent tous de la même image « à l'endroit ».
+  const rotated = await sharp(original, { failOn: 'none' }).rotate().toBuffer();
+  const sourceMeta = await sharp(rotated).metadata();
+  const sourceWidth = sourceMeta.width ?? Math.max(...Object.values(opts.widths));
+  const phash = await averageHash(rotated);
 
-  const resized = await base
-    .resize({ width: targetWidth, withoutEnlargement: true })
-    .toBuffer();
-  const { width, height } = await sharp(resized).metadata();
-  const w = width ?? targetWidth;
-  const h = height ?? targetWidth;
+  async function renderVariant(targetWidth: number): Promise<ProcessedPhotoVariant> {
+    const w = Math.min(targetWidth, sourceWidth);
+    const resized = await sharp(rotated)
+      .resize({ width: w, withoutEnlargement: true })
+      .toBuffer();
+    const { width, height } = await sharp(resized).metadata();
+    const ww = width ?? w;
+    const hh = height ?? w;
+    const webp = await sharp(resized)
+      .composite([{ input: watermarkSvg(ww, hh, opts.watermarkText), top: 0, left: 0 }])
+      .webp({ quality: 80 })
+      .toBuffer();
+    return { webp, width: ww, height: hh };
+  }
 
-  const webp = await sharp(resized)
-    .composite([{ input: watermarkSvg(w, h, opts.watermarkText), top: 0, left: 0 }])
-    .webp({ quality: 80 })
-    .toBuffer();
+  const [thumb, medium, full] = await Promise.all([
+    renderVariant(opts.widths.thumb),
+    renderVariant(opts.widths.medium),
+    renderVariant(opts.widths.full),
+  ]);
 
-  return { webp, phash: await averageHash(resized), width: w, height: h };
+  return { variants: { thumb, medium, full }, phash };
 }

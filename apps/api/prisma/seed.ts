@@ -1,10 +1,23 @@
 /* eslint-disable no-console */
 import { PrismaClient, type Prisma } from '@prisma/client';
 import * as argon2 from 'argon2';
+import { closeSeedPhotoQueue, seedListingPhoto } from './seed-photos.helper.js';
 
 const prisma = new PrismaClient();
 
 const MDP_DEMO = 'monbail123';
+
+/** Une photo de démonstration par annonce (jalon C5) — voir `seed-photos/CREDITS.md`. */
+const PHOTO_PAR_TITRE: Record<string, string> = {
+  'Studio meublé à Cocody Angré': 'studio-cocody.jpg',
+  'Deux pièces à Yopougon Selmer': 'deux-pieces-yopougon.jpg',
+  'Trois pièces à Marcory Résidentiel': 'trois-pieces-marcory.jpg',
+  'Villa basse à Port-Bouët Gonzagueville (quartier non desservi)': 'villa-basse-port-bouet.jpg',
+  'Chambre en cour commune à Abobo Avocatier': 'chambre-cour-commune-abobo.jpg',
+  'Villa 5 pièces à vendre à Cocody Riviera 4': 'villa-cocody-riviera.jpg',
+  'Terrain nu 500 m² à vendre à Bingerville Akandjé': 'terrain-bingerville.jpg',
+  'Magasin 30 m² en location à Adjamé Roxy': 'magasin-adjame.jpg',
+};
 
 async function hash(pw: string): Promise<string> {
   return argon2.hash(pw, { type: argon2.argon2id });
@@ -279,6 +292,8 @@ async function main(): Promise<void> {
       if (existe) continue;
     }
     const listing = await prisma.listing.create({ data });
+    const photo = PHOTO_PAR_TITRE[data.titre];
+    if (photo) await seedListingPhoto(prisma, listing.id, proprietaire.id, photo);
     const montant = data.loyerMensuel ?? data.prixVente ?? null;
     if (montant != null) {
       await prisma.marketSample.create({
@@ -550,6 +565,7 @@ main()
     console.error(err);
     process.exit(1);
   })
-  .finally(() => {
-    void prisma.$disconnect();
+  .finally(async () => {
+    await closeSeedPhotoQueue();
+    await prisma.$disconnect();
   });

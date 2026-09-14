@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import { processListingPhoto } from './image.util.js';
 
+const WIDTHS = { thumb: 480, medium: 900, full: 1600 };
+
 async function solid(color: { r: number; g: number; b: number }, w = 800, h = 600): Promise<Buffer> {
   return sharp({ create: { width: w, height: h, channels: 3, background: color } })
     .jpeg()
@@ -9,26 +11,37 @@ async function solid(color: { r: number; g: number; b: number }, w = 800, h = 60
 }
 
 describe('processListingPhoto', () => {
-  it('produit un WebP filigrané redimensionné à la largeur cible', async () => {
+  it('produit les trois variantes WebP filigranées, chacune à sa largeur cible', async () => {
     const original = await solid({ r: 40, g: 120, b: 90 }, 3000, 2000);
-    const out = await processListingPhoto(original, { maxWidth: 1600, watermarkText: 'monbail' });
+    const out = await processListingPhoto(original, { widths: WIDTHS, watermarkText: 'monbail' });
 
-    const meta = await sharp(out.webp).metadata();
-    expect(meta.format).toBe('webp');
-    expect(meta.width).toBe(1600);
+    for (const [name, width] of Object.entries(WIDTHS) as Array<[keyof typeof WIDTHS, number]>) {
+      const meta = await sharp(out.variants[name].webp).metadata();
+      expect(meta.format).toBe('webp');
+      expect(meta.width).toBe(width);
+      expect(out.variants[name].width).toBe(width);
+    }
     expect(out.phash).toMatch(/^[0-9a-f]{16}$/);
   });
 
-  it('n’agrandit pas une image plus petite que la largeur cible', async () => {
+  it('n’agrandit aucune variante au-delà de la largeur source', async () => {
     const original = await solid({ r: 10, g: 10, b: 10 }, 640, 480);
-    const out = await processListingPhoto(original, { maxWidth: 1600, watermarkText: 'x' });
-    const meta = await sharp(out.webp).metadata();
-    expect(meta.width).toBe(640);
+    const out = await processListingPhoto(original, { widths: WIDTHS, watermarkText: 'x' });
+    // Source à 640px : thumb (480) reste normale, medium et full sont plafonnées à 640.
+    expect(out.variants.thumb.width).toBe(480);
+    expect(out.variants.medium.width).toBe(640);
+    expect(out.variants.full.width).toBe(640);
+  });
+
+  it('la variante thumb est bien plus légère que la full', async () => {
+    const original = await solid({ r: 80, g: 30, b: 200 }, 3000, 2000);
+    const out = await processListingPhoto(original, { widths: WIDTHS, watermarkText: 'x' });
+    expect(out.variants.thumb.webp.byteLength).toBeLessThan(out.variants.full.webp.byteLength);
   });
 
   it('donne des empreintes différentes pour deux images différentes', async () => {
     const a = await processListingPhoto(await solid({ r: 0, g: 0, b: 0 }), {
-      maxWidth: 800,
+      widths: WIDTHS,
       watermarkText: 'x',
     });
     const checker = await sharp({
@@ -45,7 +58,7 @@ describe('processListingPhoto', () => {
       ])
       .jpeg()
       .toBuffer();
-    const b = await processListingPhoto(checker, { maxWidth: 800, watermarkText: 'x' });
+    const b = await processListingPhoto(checker, { widths: WIDTHS, watermarkText: 'x' });
     expect(a.phash).not.toBe(b.phash);
   });
 });

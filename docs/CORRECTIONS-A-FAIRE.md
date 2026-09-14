@@ -138,26 +138,35 @@ Constats ouverts par l'audit : **C5, C6, C7, C8** ci-dessous. C3 reste à traite
 
 - **Ajoutée le** : 2026-09-07 (audit M12)
 - **Gravité** : basse-moyenne (perf / coût data sur mobile ivoirien)
-- **Statut** : **corrigé partiellement** (commit `b2c35bb`)
+- **Statut** : **corrigé** (commit `b2c35bb` puis jalon C5)
 
 `apps/web/src/components/listing-card.tsx`, `app/annonces/[id]/page.tsx` et
 `app/admin/annonces/page.tsx` utilisaient `<img>` (3 occurrences). Aucune
 dimension explicite (décalage de mise en page), pas de `decoding="async"`, pas
 d'indice de priorité.
 
-**Correctif appliqué.** Les trois passent à `next/image`. Un **loader maison**
-(`apps/web/src/lib/image-loader.ts`, câblé dans `next.config.mjs`) renvoie l'URL
-du stockage telle quelle : on ne passe pas par l'optimiseur `/_next/image` (qui,
-en conteneur, ne sait pas joindre l'hôte public MinIO/S3 — l'URL rendue est
-publique, le serveur Next est isolé). Bénéfice immédiat : dimensions explicites
-(zéro CLS), `loading="lazy"` par défaut, `decoding="async"`, `priority` sur la
-photo principale du détail.
+**Correctif appliqué (2026-09-07).** Les trois passent à `next/image`. Un
+**loader maison** (`apps/web/src/lib/image-loader.ts`, câblé dans
+`next.config.mjs`) renvoie l'URL du stockage telle quelle : on ne passe pas par
+l'optimiseur `/_next/image` (qui, en conteneur, ne sait pas joindre l'hôte
+public MinIO/S3 — l'URL rendue est publique, le serveur Next est isolé).
+Bénéfice immédiat : dimensions explicites (zéro CLS), `loading="lazy"` par
+défaut, `decoding="async"`, `priority` sur la photo principale du détail.
 
-**Reste (donc « partiellement »)** : le **redimensionnement** proprement dit.
-MinIO ne redimensionne pas à la volée ; il faudra soit que le worker de
-filigrane (M2) génère des variantes de taille (thumb / medium / full) et que le
-loader choisisse la bonne, soit un service de redimensionnement en amont. Le
-point d'entrée unique (`image-loader.ts`) est prêt pour ça.
+**Complément — redimensionnement réel (jalon C5, 2026-09-14).** Le worker de
+filigrane (`listings/photo/image.util.ts`) produit désormais **trois variantes**
+par photo — `thumb` (~480 px), `medium` (~900 px), `full` (~1600 px, largeurs
+réglables via `LISTING_PHOTO_{THUMB,MEDIUM}_WIDTH`) — chacune filigranée et
+encodée WebP séparément, stockées sous des clés prévisibles
+(`<photoId>-thumb.webp` etc., `StorageService.watermarkKey`). Migration
+`20260914090000_c5_photo_variantes` (`ListingPhoto.thumbnailKey`/`mediumKey`).
+**Aucun changement de contrat API** : `photoUrl`/`photos[].url` continuent de
+pointer vers la variante `full`, comme avant ; c'est `image-loader.ts` qui,
+recevant la largeur demandée par `next/image` pour son `srcset`, réécrit le
+suffixe vers `thumb`/`medium` quand c'est plus petit. Une carte de recherche
+(320 px) télécharge ainsi ~14 Ko au lieu de l'image pleine largeur (~45 Ko) —
+sensible sur les forfaits data ivoiriens. Clé historique sans suffixe (photos
+traitées avant ce jalon) : le loader la sert telle quelle, sans casser.
 
 ---
 

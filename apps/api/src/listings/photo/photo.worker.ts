@@ -44,17 +44,34 @@ export class PhotoWorker implements OnModuleInit, OnModuleDestroy {
     }
     try {
       const original = await this.storage.getObjectBuffer(photo.storageKey);
-      const { webp, phash } = await processListingPhoto(original, {
-        maxWidth: this.config.get('LISTING_PHOTO_WIDTH'),
+      const { variants, phash } = await processListingPhoto(original, {
+        widths: {
+          thumb: this.config.get('LISTING_PHOTO_THUMB_WIDTH'),
+          medium: this.config.get('LISTING_PHOTO_MEDIUM_WIDTH'),
+          full: this.config.get('LISTING_PHOTO_WIDTH'),
+        },
         watermarkText: this.config.get('WATERMARK_TEXT'),
       });
-      const key = this.storage.watermarkKey(photo.listingId, photo.id);
-      await this.storage.putObject(key, webp, 'image/webp');
+      const thumbnailKey = this.storage.watermarkKey(photo.listingId, photo.id, 'thumb');
+      const mediumKey = this.storage.watermarkKey(photo.listingId, photo.id, 'medium');
+      const fullKey = this.storage.watermarkKey(photo.listingId, photo.id, 'full');
+      await Promise.all([
+        this.storage.putObject(thumbnailKey, variants.thumb.webp, 'image/webp'),
+        this.storage.putObject(mediumKey, variants.medium.webp, 'image/webp'),
+        this.storage.putObject(fullKey, variants.full.webp, 'image/webp'),
+      ]);
       await this.prisma.listingPhoto.update({
         where: { id: photo.id },
-        data: { watermarkedKey: key, phash, processedAt: new Date(), processingError: null },
+        data: {
+          watermarkedKey: fullKey,
+          mediumKey,
+          thumbnailKey,
+          phash,
+          processedAt: new Date(),
+          processingError: null,
+        },
       });
-      this.logger.debug(`Photo ${photo.id} filigranée → ${key}`);
+      this.logger.debug(`Photo ${photo.id} filigranée (3 variantes) → ${fullKey}`);
     } catch (error) {
       await this.prisma.listingPhoto.update({
         where: { id: photo.id },

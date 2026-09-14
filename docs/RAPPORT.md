@@ -1880,3 +1880,56 @@ ajouté au script.
 `payout-record` — les deux branches + unicité de `providerRef`). Suite E2E
 complète rejouée contre `docker compose` : **14/14 scripts verts**
 (`bash tests/e2e/run.sh`). Migrations inchangées (aucune colonne ajoutée).
+
+## 2026-09-14 — Jalon C5 : variantes de taille des photos d'annonce + photos de démonstration réelles — `<hash>`
+
+Clôture de la correction **C5** (redimensionnement, annoncé « à faire » depuis
+l'audit M12), plus l'ajout de vraies photos aux 8 annonces du seed.
+
+### Redimensionnement réel
+
+**Problème.** Le stockage objet (MinIO/S3) ne redimensionne pas à la volée ;
+chaque photo n'existait qu'en une seule taille (`LISTING_PHOTO_WIDTH`, 1600 px).
+Une carte de recherche affichée à 320 px téléchargeait donc la même image
+1600 px qu'un mobile sur la fiche détail — coût data significatif sur les
+forfaits ivoiriens.
+
+**Correctif.**
+
+- `listings/photo/image.util.ts` — `processListingPhoto` produit désormais
+  **trois variantes** WebP filigranées par photo (`thumb` ~480 px, `medium`
+  ~900 px, `full` ~1600 px, largeurs réglables via `LISTING_PHOTO_THUMB_WIDTH` /
+  `_MEDIUM_WIDTH` / `_WIDTH`), toutes dérivées d'une même image orientée
+  (EXIF) et d'un même hash perceptuel (invariant à la taille de sortie).
+- `StorageService.watermarkKey(listingId, photoId, variant)` — clés
+  prévisibles `<photoId>-thumb.webp` / `-medium.webp` / `-full.webp`.
+  `PhotoWorker` écrit les trois objets et remplit `ListingPhoto.thumbnailKey` /
+  `mediumKey` (nouveaux, migration `20260914090000_c5_photo_variantes`) en plus
+  de `watermarkedKey` (toujours la variante `full`).
+- **Aucun changement de contrat API** : `photoUrl` / `photos[].url` pointent
+  toujours vers la variante `full`, exactement comme avant. C'est
+  `apps/web/src/lib/image-loader.ts` — le point d'entrée unique anticipé lors du
+  correctif partiel — qui choisit : quand `next/image` lui demande une largeur
+  précise pour son `srcset`, il réécrit le suffixe `-full.webp` vers
+  `-thumb`/`-medium` si la largeur demandée est plus petite. Une clé historique
+  (sans suffixe, photo traitée avant ce jalon) est servie telle quelle. Résultat
+  mesuré : une carte de recherche (320 px) télécharge ~14 Ko au lieu de ~45 Ko.
+
+### Photos de démonstration réelles
+
+Les 8 annonces du seed n'avaient **aucune photo** (créées par écriture Prisma
+directe, hors du parcours `POST /listings`). Ajout d'une vraie photo par
+annonce, déposée et traitée par le **pipeline réel** (pas une URL fabriquée) :
+`prisma/seed-photos.helper.ts` reconstruit en direct un client S3 et une file
+BullMQ (le seed est un script autonome, hors du conteneur d'injection Nest) pour
+déposer le fichier, créer le `ListingPhoto` et pousser le job de filigranage —
+le worker qui tourne dans l'API le traite ensuite normalement (3 variantes).
+Photos réelles sous licence Creative Commons (attribution, EXIF/GPS retirés au
+retraitement) — voir `prisma/seed-photos/CREDITS.md` pour la provenance de
+chacune ; elles n'illustrent aucune adresse réelle, seul le jeu de données de
+démonstration est fictif.
+
+**Vérification.** `turbo run typecheck lint test` 11/11 (api **138** tests, +1 :
+variantes de `processListingPhoto`). Rejoué contre `docker compose` : les 8
+photos de démo traitées (3 variantes chacune, tailles vérifiées 1024→900→480 px
+sur la source la plus large, aucune `processingError`) ; suite E2E complète.

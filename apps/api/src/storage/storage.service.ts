@@ -150,9 +150,12 @@ export class StorageService implements OnModuleInit {
     return `${this.publicBase}/${this.bucket}/${storageKey}`;
   }
 
-  /** Clé publique de la version filigranée d'une photo d'annonce. */
-  watermarkKey(listingId: string, photoId: string): string {
-    return `public/annonces/${listingId}/${photoId}.webp`;
+  /**
+   * Clé publique d'une variante filigranée d'une photo d'annonce (C5 : trois
+   * tailles générées par le worker — `thumb`/`medium`/`full`, voir `image.util.ts`).
+   */
+  watermarkKey(listingId: string, photoId: string, variant: 'thumb' | 'medium' | 'full'): string {
+    return `public/annonces/${listingId}/${photoId}-${variant}.webp`;
   }
 
   /** Télécharge un objet complet en mémoire (worker de filigranage). */

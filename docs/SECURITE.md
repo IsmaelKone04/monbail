@@ -111,7 +111,10 @@ ressources d'autrui, manipulation de la machine à états), initié.
 - Photos, CNI, justificatifs : bucket **privé**, dépôt par URL signée courte
   (`UPLOAD_URL_TTL`), l'API ne transporte jamais le fichier. `assertOwnedKey`
   vérifie que la clé appartient au bon contexte et au bon propriétaire.
-- Seule la version **filigranée** des photos d'annonce est publiée (`public/`).
+- Seule la version **filigranée** des photos d'annonce est publiée (`public/`),
+  en **trois variantes de taille** (thumb/medium/full, jalon C5) — l'original
+  privé reste la seule source ; aucune métadonnée EXIF/GPS n'est propagée aux
+  variantes publiques (`sharp` ne les recopie pas).
 - Schéma **`analytics`** physiquement séparé (multiSchema Prisma), append-only,
   sans PII, identifiants pseudonymisés (SHA-256 + poivre). Voir
   [SOUVERAINETE-DONNEES.md](./SOUVERAINETE-DONNEES.md).
