@@ -1881,7 +1881,7 @@ ajouté au script.
 complète rejouée contre `docker compose` : **14/14 scripts verts**
 (`bash tests/e2e/run.sh`). Migrations inchangées (aucune colonne ajoutée).
 
-## 2026-09-14 — Jalon C5 : variantes de taille des photos d'annonce + photos de démonstration réelles — `<hash>`
+## 2026-09-14 — Jalon C5 : variantes de taille des photos d'annonce + photos de démonstration réelles — `62c6cb4`
 
 Clôture de la correction **C5** (redimensionnement, annoncé « à faire » depuis
 l'audit M12), plus l'ajout de vraies photos aux 8 annonces du seed.
