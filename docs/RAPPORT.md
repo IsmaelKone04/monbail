@@ -1982,3 +1982,77 @@ complète rejouées après la mise à jour du lockfile. `pnpm security:audit` :
 0 vulnérabilité de production non couverte. Clôt **C8** — plus aucun point
 ouvert dans `docs/CORRECTIONS-A-FAIRE.md` en dehors des « reste » non
 bloquants déjà notés sur C7 et C5.
+
+---
+
+## 2026-09-14 — Jalon M23 : vidéo de visite par annonce — `À_COMPLETER_APRES_COMMIT`
+
+**Contexte.** Confirmation qu'une annonce accepte déjà plusieurs photos (3 à
+12, `LISTING_PHOTO_MIN`/`MAX`, en place depuis M2) — pas un point ouvert.
+Demande d'Ismaël : ajouter la possibilité de joindre une **vidéo de visite**
+au dépôt d'annonce, avec la même exigence anti-fraude que les photos
+(filigrane, pas d'original exposé publiquement).
+
+**Choix de portée** (tranchés avec Ismaël avant le code) : **une seule** vidéo
+par annonce (facultative, comme la plupart des sites immobiliers) ; **avec
+filigrane vidéo** (ré-encodage ffmpeg complet), pas une simple republication
+telle quelle.
+
+**Pipeline vidéo** (`apps/api/src/listings/video/`), miroir du pipeline
+photo (`photo/`) :
+
+- `video.util.ts` (`processListingVideo`) — sonde la vidéo (`ffprobe-static`),
+  rejette au-delà de `LISTING_VIDEO_MAX_DURATION_SECONDS` (180 s) ; plafonne
+  la largeur à `LISTING_VIDEO_WIDTH` (1280 px, jamais d'agrandissement) ;
+  génère le filigrane en réutilisant **le même motif SVG diagonal** que les
+  photos (`watermarkSvg`, exporté d'`image.util.ts`) rendu en PNG puis
+  superposé sur toute la durée via un filtre `overlay` ffmpeg ; ré-encode en
+  H.264/AAC avec démarrage rapide (`faststart`) ; extrait une vignette à 10 %
+  de la durée et la filigrane avec la même logique que les photos (`sharp`).
+  Binaires `ffmpeg-static`/`ffprobe-static` — statiquement liés, vérifiés
+  fonctionnels aussi bien sous Windows (dev) que sous Alpine/musl (image
+  Docker `node:22-alpine`, sans paquet système à ajouter).
+- `video.queue.ts` / `video.worker.ts` — file BullMQ dédiée
+  (`listing-video-watermark`), concurrence volontairement basse
+  (`VIDEO_WORKER_CONCURRENCY=1`, ré-encodage coûteux en CPU), verrou de job
+  étendu (10 min).
+- Prisma : nouveau modèle `ListingVideo` (relation 1:1 optionnelle sur
+  `Listing`, migration `20260914115113_m23_video_annonce`) — `storageKey`
+  (original privé), `watermarkedKey`/`posterKey` (public, une fois traité),
+  `durationSeconds`, `processedAt`/`processingError`.
+- `uploads/sign` : nouveau `purpose` `LISTING_VIDEO` (préfixe privé distinct
+  `annonces-video/`), types acceptés `video/mp4|quicktime|webm`, plafond de
+  taille propre (`UPLOAD_VIDEO_MAX_MB=200`, contre 10 Mo pour les photos/pièces).
+  Un échec de traitement vidéo (durée dépassée, fichier corrompu) reste
+  **non bloquant** pour la publication de l'annonce — contrairement aux
+  photos, la vidéo n'a jamais été obligatoire.
+- `@monbail/domain` : `video` en entrée facultative de `createListingSchema` ;
+  `listingVideoSchema` (`url`/`posterUrl`/`durationSeconds`/`pretPourAffichage`)
+  en sortie de `Listing.video` ; `aVideo` (booléen) sur `ListingSummary` pour
+  le badge carte ; `videoOriginale` sur la vue de modération admin (même
+  traitement que `photosOriginales` — revue anti-fraude sur l'original avant
+  filigranage).
+
+**Web** — `formulaire-annonce.tsx` : champ de dépôt facultatif dans l'étape
+photos, récapitulatif mis à jour ; `annonces/[id]/page.tsx` : lecteur
+`<video>` natif (vignette en `poster`) sous la galerie photo ; `listing-card.tsx` :
+badge « ▶ Vidéo » sur les cartes de recherche (`aVideo`) ; `admin/annonces/page.tsx` :
+lecteur de la vidéo **originale** pour la revue de modération, à côté des
+photos originales.
+
+**Mobile** — lecture seule (le dépôt d'annonce reste un parcours web, comme
+les autres formulaires lourds) : `expo-video` (`~3.0.16`, version alignée SDK
+54 via `expo install`), lecteur natif sous la galerie photo de l'écran
+annonce.
+
+**Vérification.** `turbo run typecheck lint test` 11/11 (api **141** tests,
++3 : `video.util.test.ts`, vidéos de test synthétiques générées à la volée
+via `ffmpeg` `lavfi`, aucune fixture binaire committée). `expo-doctor` 18/18,
+`expo export --platform web` OK côté mobile. `pnpm security:audit` : aucune
+vulnérabilité nouvelle. Vérifié **en conditions réelles** contre
+`docker compose` : binaires ffmpeg confirmés fonctionnels sur Alpine/musl,
+upload signé → traitement par le worker → vidéo + vignette servies
+publiquement (H.264/AAC 1280×720, `faststart` confirmé par `ffprobe`),
+filigrane visuel conforme au style des photos. Suite E2E étendue
+(`tests/e2e/m2.sh` : upload vidéo, vérification du traitement par le worker,
+durée détectée, original exposé à l'admin) — **15/15 suites vertes**.

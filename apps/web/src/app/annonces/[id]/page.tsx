@@ -87,6 +87,28 @@ function Gallery({ photos }: { photos: { id: string; url: string | null }[] }) {
   );
 }
 
+function VideoTour({ video }: { video: Listing['video'] }) {
+  if (!video) return null;
+  if (!video.url) {
+    return (
+      <div className="flex aspect-video items-center justify-center rounded-lg bg-sunken text-sm text-faint">
+        Vidéo de visite en cours de traitement — revenez dans un instant.
+      </div>
+    );
+  }
+  return (
+    // eslint-disable-next-line jsx-a11y/media-has-caption -- vidéo de visite silencieuse, sans dialogue à sous-titrer
+    <video
+      controls
+      preload="metadata"
+      poster={video.posterUrl ?? undefined}
+      className="aspect-video w-full rounded-lg bg-sunken object-cover"
+    >
+      <source src={video.url} type="video/mp4" />
+    </video>
+  );
+}
+
 function formatJour(iso: string): string {
   return new Date(`${iso}T00:00:00`).toLocaleDateString('fr-FR', {
     day: '2-digit',
@@ -522,6 +544,7 @@ export default function ListingDetailPage() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           <div className="space-y-5">
             <Gallery photos={listing.photos} />
+            {listing.video && <VideoTour video={listing.video} />}
             <div>
               <h1 className="text-2xl font-medium tracking-tight text-ink sm:text-[28px]">
                 {listing.titre}

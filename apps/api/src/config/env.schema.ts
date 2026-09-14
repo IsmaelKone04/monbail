@@ -77,6 +77,15 @@ export const envSchema = z.object({
   // Traitements de filigranage en parallèle dans le worker.
   PHOTO_WORKER_CONCURRENCY: z.coerce.number().int().positive().default(3),
 
+  // Vidéo de visite (facultative, une par annonce). Taille max de l'upload
+  // d'origine (Mo) — bien plus élevée que UPLOAD_MAX_MB (photos/pièces).
+  UPLOAD_VIDEO_MAX_MB: z.coerce.number().int().positive().default(200),
+  // Largeur max (px) de la version publique filigranée (jamais agrandie).
+  LISTING_VIDEO_WIDTH: z.coerce.number().int().positive().default(1280),
+  // Traitements vidéo (ré-encodage ffmpeg) en parallèle — coûteux en CPU,
+  // volontairement bas.
+  VIDEO_WORKER_CONCURRENCY: z.coerce.number().int().positive().default(1),
+
   PAYMENT_PROVIDER: z.enum(['simulator', 'cinetpay', 'bizao']).default('simulator'),
   PAYMENT_CURRENCY: z.string().default('XOF'),
   PAYMENT_SIMULATOR_DELAY_MS: z.coerce.number().int().nonnegative().default(4000),

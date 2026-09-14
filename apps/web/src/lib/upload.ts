@@ -2,7 +2,15 @@ import type { UploadPurpose, UploadTicket } from '@monbail/domain';
 
 type AuthFetch = <T>(path: string, init?: RequestInit) => Promise<T>;
 
-const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'] as const;
+const ACCEPTED = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
+] as const;
 type Accepted = (typeof ACCEPTED)[number];
 
 export function isAcceptedType(type: string): type is Accepted {
@@ -21,7 +29,7 @@ export async function uploadFile(
   purpose: UploadPurpose,
 ): Promise<string> {
   if (!isAcceptedType(file.type)) {
-    throw new Error('Format non accepté (JPEG, PNG, WebP ou PDF)');
+    throw new Error('Format de fichier non accepté');
   }
   const ticket = await authFetch<UploadTicket>('/uploads/sign', {
     method: 'POST',

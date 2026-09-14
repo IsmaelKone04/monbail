@@ -34,7 +34,12 @@ import {
   type MyListing,
   type SearchListingsInput,
 } from '@monbail/domain';
-import type { Listing as PrismaListing, ListingPhoto, Prisma } from '@prisma/client';
+import type {
+  Listing as PrismaListing,
+  ListingPhoto,
+  ListingVideo as PrismaListingVideo,
+  Prisma,
+} from '@prisma/client';
 import { AnalyticsService } from '../analytics/analytics.service.js';
 import { PrixSuggereService } from '../barometre/prix-suggere.service.js';
 import { AuditService } from '../common/audit/audit.service.js';
@@ -43,6 +48,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { UsersService } from '../users/users.service.js';
 import { PhotoQueue } from './photo/photo.queue.js';
+import { VideoQueue } from './video/video.queue.js';
 
 /** Statuts où le bien n'occupe plus « sa place » : son rattachement redevient libre. */
 const RELEASED: ListingStatus[] = [ListingStatus.REJETEE, ListingStatus.LIBEREE];
@@ -54,7 +60,10 @@ const EDITABLE: ListingStatus[] = [
 ];
 
 type Ctx = { ip: string | null; userAgent: string | null };
-type ListingWithPhotos = PrismaListing & { photos: ListingPhoto[] };
+type ListingWithPhotos = PrismaListing & {
+  photos: ListingPhoto[];
+  video?: PrismaListingVideo | null;
+};
 
 @Injectable()
 export class ListingsService {
@@ -67,6 +76,7 @@ export class ListingsService {
     private readonly hashing: HashingService,
     private readonly users: UsersService,
     private readonly photoQueue: PhotoQueue,
+    private readonly videoQueue: VideoQueue,
     private readonly analytics: AnalyticsService,
     private readonly prixSuggere: PrixSuggereService,
   ) {}
@@ -96,6 +106,9 @@ export class ListingsService {
 
     for (const key of input.photos) {
       this.storage.assertOwnedKey(key, 'LISTING_PHOTO', userId);
+    }
+    if (input.video) {
+      this.storage.assertOwnedKey(input.video, 'LISTING_VIDEO', userId);
     }
 
     await this.assertRattachementLibre(input, null);
@@ -157,13 +170,17 @@ export class ListingsService {
           photos: {
             create: input.photos.map((storageKey, ordre) => ({ storageKey, ordre })),
           },
+          video: input.video ? { create: { storageKey: input.video } } : undefined,
         },
-        include: { photos: { orderBy: { ordre: 'asc' } } },
+        include: { photos: { orderBy: { ordre: 'asc' } }, video: true },
       });
       return created;
     });
 
     await this.photoQueue.enqueue(listing.photos.map((p) => p.id));
+    if (listing.video) {
+      await this.videoQueue.enqueue(listing.video.id);
+    }
 
     await this.audit.record({
       actorId: userId,
@@ -248,7 +265,7 @@ export class ListingsService {
     const updated = await this.prisma.listing.update({
       where: { id },
       data,
-      include: { photos: { orderBy: { ordre: 'asc' } } },
+      include: { photos: { orderBy: { ordre: 'asc' } }, video: true },
     });
     await this.audit.record({
       actorId: userId,
@@ -289,7 +306,7 @@ export class ListingsService {
     const updated = await this.prisma.listing.update({
       where: { id },
       data: { status: ListingStatus.EN_MODERATION, moderationMotif: null },
-      include: { photos: { orderBy: { ordre: 'asc' } } },
+      include: { photos: { orderBy: { ordre: 'asc' } }, video: true },
     });
     await this.audit.record({
       actorId: userId,
@@ -316,7 +333,7 @@ export class ListingsService {
     const updated = await this.prisma.listing.update({
       where: { id },
       data: { status: ListingStatus.LIBEREE, releasedAt: new Date() },
-      include: { photos: { orderBy: { ordre: 'asc' } } },
+      include: { photos: { orderBy: { ordre: 'asc' } }, video: true },
     });
     await this.emitLifecycle(updated, 'RETIREE');
     await this.audit.record({
@@ -334,7 +351,7 @@ export class ListingsService {
     const rows = await this.prisma.listing.findMany({
       where: { ownerId: userId },
       orderBy: { createdAt: 'desc' },
-      include: { photos: { orderBy: { ordre: 'asc' } } },
+      include: { photos: { orderBy: { ordre: 'asc' } }, video: true },
     });
     return Promise.all(rows.map((r) => this.toMyListing(r)));
   }
@@ -387,7 +404,7 @@ export class ListingsService {
       where,
       orderBy: opts.orderBy ?? { publishedAt: 'desc' },
       take: opts.take,
-      include: { photos: { orderBy: { ordre: 'asc' }, take: 1 } },
+      include: { photos: { orderBy: { ordre: 'asc' }, take: 1 }, video: true },
     });
     return rows.map((r) => this.toSummary(r));
   }
@@ -418,7 +435,7 @@ export class ListingsService {
         orderBy,
         skip: (input.page - 1) * input.pageSize,
         take: input.pageSize,
-        include: { photos: { orderBy: { ordre: 'asc' }, take: 1 } },
+        include: { photos: { orderBy: { ordre: 'asc' }, take: 1 }, video: true },
       }),
     ]);
 
@@ -460,7 +477,7 @@ export class ListingsService {
   async getPublic(id: string): Promise<Listing> {
     const listing = await this.prisma.listing.findUnique({
       where: { id },
-      include: { photos: { orderBy: { ordre: 'asc' } } },
+      include: { photos: { orderBy: { ordre: 'asc' } }, video: true },
     });
     const visible: ListingStatus[] = [
       ListingStatus.PUBLIEE,
@@ -570,6 +587,7 @@ export class ListingsService {
       where: { id },
       include: {
         photos: { orderBy: { ordre: 'asc' } },
+        video: true,
         owner: { select: { kycStatus: true, phone: true } },
       },
     });
@@ -582,11 +600,15 @@ export class ListingsService {
         viewUrl: await this.storage.createDownloadUrl(p.storageKey),
       })),
     );
+    const videoOriginale = listing.video
+      ? { viewUrl: await this.storage.createDownloadUrl(listing.video.storageKey) }
+      : null;
     return {
       ...base,
       proprietaireKyc: listing.owner.kycStatus,
       proprietairePhone: listing.owner.phone,
       photosOriginales,
+      videoOriginale,
     };
   }
 
@@ -653,6 +675,7 @@ export class ListingsService {
         },
         include: {
           photos: { orderBy: { ordre: 'asc' } },
+          video: true,
           owner: { select: { kycStatus: true, phone: true } },
         },
       });
@@ -714,11 +737,15 @@ export class ListingsService {
         viewUrl: await this.storage.createDownloadUrl(p.storageKey),
       })),
     );
+    const videoOriginale = updated.video
+      ? { viewUrl: await this.storage.createDownloadUrl(updated.video.storageKey) }
+      : null;
     return {
       ...base,
       proprietaireKyc: updated.owner.kycStatus,
       proprietairePhone: updated.owner.phone,
       photosOriginales,
+      videoOriginale,
     };
   }
 
@@ -727,7 +754,7 @@ export class ListingsService {
   private async ownedOrThrow(userId: string, id: string): Promise<ListingWithPhotos> {
     const listing = await this.prisma.listing.findUnique({
       where: { id },
-      include: { photos: { orderBy: { ordre: 'asc' } } },
+      include: { photos: { orderBy: { ordre: 'asc' } }, video: true },
     });
     if (!listing) throw new NotFoundException('Annonce introuvable');
     if (listing.ownerId !== userId) throw new ForbiddenException('Cette annonce ne vous appartient pas');
@@ -891,6 +918,18 @@ export class ListingsService {
     return p?.watermarkedKey ? this.storage.publicUrl(p.watermarkedKey) : null;
   }
 
+  /** Vue publique de la vidéo de visite — `null` si aucune vidéo déposée. */
+  private videoOf(v: PrismaListingVideo | null | undefined): Listing['video'] {
+    if (!v) return null;
+    return {
+      id: v.id,
+      url: v.watermarkedKey ? this.storage.publicUrl(v.watermarkedKey) : null,
+      posterUrl: v.posterKey ? this.storage.publicUrl(v.posterKey) : null,
+      durationSeconds: v.durationSeconds,
+      pretPourAffichage: v.processedAt != null,
+    };
+  }
+
   /** Vue des conditions courte durée — `null` hors annonce `COURTE_DUREE`. */
   private courteDureeOf(l: PrismaListing): Listing['courteDuree'] {
     if (l.transactionType !== TransactionType.COURTE_DUREE || l.tarifJournee == null) return null;
@@ -921,7 +960,9 @@ export class ListingsService {
     return Math.round((montant / surface) * 100) / 100;
   }
 
-  private toSummary(l: PrismaListing & { photos: ListingPhoto[] }): ListingSummary {
+  private toSummary(
+    l: PrismaListing & { photos: ListingPhoto[]; video?: PrismaListingVideo | null },
+  ): ListingSummary {
     return {
       id: l.id,
       titre: l.titre,
@@ -944,6 +985,7 @@ export class ListingsService {
       photoUrl: this.photoUrl(l.photos[0]),
       publieLe: l.publishedAt?.toISOString() ?? null,
       enAvant: l.boostedUntil != null && l.boostedUntil.getTime() > Date.now(),
+      aVideo: l.video?.processedAt != null,
     };
   }
 
@@ -973,6 +1015,7 @@ export class ListingsService {
         url: this.photoUrl(p),
         pretPourAffichage: p.processedAt != null,
       })),
+      video: this.videoOf(l.video),
       proprietaire: {
         id: proprietaire.id,
         fullName: proprietaire.fullName,

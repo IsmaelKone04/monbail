@@ -90,6 +90,11 @@ const listingCore = z.object({
     .array(z.string().min(1))
     .min(LISTING_PHOTO_MIN, `Au moins ${LISTING_PHOTO_MIN} photos`)
     .max(LISTING_PHOTO_MAX, `${LISTING_PHOTO_MAX} photos maximum`),
+  /**
+   * Clé de stockage d'une vidéo de visite facultative, unique
+   * (obtenue via /uploads/sign, purpose LISTING_VIDEO).
+   */
+  video: z.string().min(1).optional(),
 });
 
 export const createListingSchema = listingCore.superRefine((v, ctx) => {
@@ -296,6 +301,18 @@ export const listingPhotoSchema = z.object({
 });
 export type ListingPhoto = z.infer<typeof listingPhotoSchema>;
 
+/** Vidéo de visite filigranée (voir `LISTING_VIDEO_MAX_DURATION_SECONDS`). */
+export const listingVideoSchema = z.object({
+  id: z.string().uuid(),
+  /** URL publique de la version filigranée. `null` tant que le worker n'a pas fini. */
+  url: z.string().url().nullable(),
+  /** Vignette (image fixe) filigranée, pour l'attribut `poster` du lecteur. */
+  posterUrl: z.string().url().nullable(),
+  durationSeconds: z.number().int().nullable(),
+  pretPourAffichage: z.boolean(),
+});
+export type ListingVideo = z.infer<typeof listingVideoSchema>;
+
 const proprietaireResume = z.object({
   id: z.string().uuid(),
   fullName: z.string(),
@@ -333,6 +350,8 @@ export const listingSummarySchema = z.object({
   publieLe: z.string().nullable(),
   /** Mise en avant payante active (M9) — remonte en tête de recherche. */
   enAvant: z.boolean(),
+  /** Une vidéo de visite filigranée est disponible (badge carte). */
+  aVideo: z.boolean(),
 });
 export type ListingSummary = z.infer<typeof listingSummarySchema>;
 
@@ -352,6 +371,8 @@ export const listingSchema = listingSummarySchema.extend({
   /** Quels rattachements sont au dossier (valeurs masquées côté public). */
   rattachements: z.array(z.nativeEnum(RattachementType)),
   photos: z.array(listingPhotoSchema),
+  /** `null` si le bailleur n'a pas déposé de vidéo de visite. */
+  video: listingVideoSchema.nullable(),
   proprietaire: proprietaireResume,
 });
 export type Listing = z.infer<typeof listingSchema>;
@@ -378,6 +399,8 @@ export const listingModerationViewSchema = myListingSchema.extend({
   proprietaireKyc: z.string(),
   proprietairePhone: z.string(),
   photosOriginales: z.array(z.object({ id: z.string().uuid(), viewUrl: z.string().url() })),
+  /** Vidéo d'origine (avant filigranage), pour la revue anti-fraude. `null` si aucune vidéo. */
+  videoOriginale: z.object({ viewUrl: z.string().url() }).nullable(),
 });
 export type ListingModerationView = z.infer<typeof listingModerationViewSchema>;
 

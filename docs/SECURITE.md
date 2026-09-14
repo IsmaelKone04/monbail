@@ -115,6 +115,14 @@ ressources d'autrui, manipulation de la machine à états), initié.
   en **trois variantes de taille** (thumb/medium/full, jalon C5) — l'original
   privé reste la seule source ; aucune métadonnée EXIF/GPS n'est propagée aux
   variantes publiques (`sharp` ne les recopie pas).
+- Vidéo de visite (facultative, une par annonce, jalon M23) : même logique —
+  original déposé dans un préfixe privé distinct (`annonces-video/`), seule la
+  version ré-encodée (H.264/AAC, `ffmpeg-static`/`ffprobe-static`, binaires
+  statiques) et filigranée sur toute la durée (même motif diagonal que les
+  photos) est publiée, avec une vignette filigranée pour l'attribut `poster`.
+  Durée plafonnée (`LISTING_VIDEO_MAX_DURATION_SECONDS`), taille d'upload
+  distincte (`UPLOAD_VIDEO_MAX_MB`). L'admin voit la vidéo **originale** (avant
+  filigranage) en revue de modération, comme pour les photos.
 - Schéma **`analytics`** physiquement séparé (multiSchema Prisma), append-only,
   sans PII, identifiants pseudonymisés (SHA-256 + poivre). Voir
   [SOUVERAINETE-DONNEES.md](./SOUVERAINETE-DONNEES.md).

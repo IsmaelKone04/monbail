@@ -46,6 +46,11 @@ export function ListingCard({ listing }: { listing: ListingSummary }) {
             ★ En avant
           </span>
         )}
+        {listing.aVideo && (
+          <span className="absolute bottom-2 right-2 rounded-full bg-ink/60 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+            ▶ Vidéo
+          </span>
+        )}
       </div>
       <div className="space-y-1 p-4">
         <p className="line-clamp-1 text-sm font-medium tracking-tight text-ink">{listing.titre}</p>

@@ -96,6 +96,7 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
   const [f, setF] = useState<Etat>(ETAT_INITIAL);
   const [etape, setEtape] = useState(0);
   const [photos, setPhotos] = useState<File[]>([]);
+  const [video, setVideo] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -238,7 +239,7 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
     setEtape((e) => Math.max(e - 1, 0));
   }
 
-  function construirePayload(keys: string[]) {
+  function construirePayload(keys: string[], videoKey: string | undefined) {
     return {
       transactionType: f.transactionType,
       titre: f.titre,
@@ -286,6 +287,7 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
       compteurSodeci: f.compteurSodeci || undefined,
       referenceFonciere: f.referenceFonciere || undefined,
       photos: keys,
+      video: videoKey,
     };
   }
 
@@ -307,8 +309,13 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
         setProgress(`Téléversement photo ${i + 1}/${photos.length}…`);
         keys.push(await uploadFile(authFetch, photos[i] as File, 'LISTING_PHOTO'));
       }
+      let videoKey: string | undefined;
+      if (video) {
+        setProgress('Téléversement de la vidéo…');
+        videoKey = await uploadFile(authFetch, video, 'LISTING_VIDEO');
+      }
       setProgress('Envoi de l’annonce…');
-      const parsed = createListingSchema.safeParse(construirePayload(keys));
+      const parsed = createListingSchema.safeParse(construirePayload(keys, videoKey));
       if (!parsed.success) {
         setError(parsed.error.issues[0]?.message ?? 'Formulaire invalide');
         return;
@@ -653,7 +660,22 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
               />
             </Field>
             <p className="text-xs text-muted">{photos.length} photo(s) sélectionnée(s)</p>
-            <Recapitulatif f={f} photos={photos.length} plan={plan} />
+            <Field
+              label="Vidéo de visite (facultative)"
+              hint="MP4, MOV ou WebM, 3 minutes maximum. Elle sera filigranée avant publication."
+            >
+              <Input
+                type="file"
+                accept="video/mp4,video/quicktime,video/webm"
+                onChange={(e) => setVideo(e.target.files?.[0] ?? null)}
+              />
+            </Field>
+            {video && (
+              <p className="text-xs text-muted">
+                {video.name} ({(video.size / (1024 * 1024)).toFixed(1)} Mo)
+              </p>
+            )}
+            <Recapitulatif f={f} photos={photos.length} video={Boolean(video)} plan={plan} />
             {progress && <p className="text-sm text-muted">{progress}</p>}
           </div>
         )}
@@ -786,10 +808,12 @@ function BlocSejour({
 function Recapitulatif({
   f,
   photos,
+  video,
   plan,
 }: {
   f: Etat;
   photos: number;
+  video: boolean;
   plan: ReturnType<typeof plandeSaisieAnnonce>;
 }) {
   const type = f.type as PropertyType;
@@ -807,6 +831,7 @@ function Recapitulatif({
     lignes.push(['Tarif / nuitée', f.cdTarifJournee ? formatXOF(Number(f.cdTarifJournee)) : '—']);
   }
   lignes.push(['Photos', String(photos)]);
+  lignes.push(['Vidéo', video ? 'Oui' : 'Aucune']);
 
   return (
     <div className="rounded-sm bg-sunken p-4 text-sm">

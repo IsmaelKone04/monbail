@@ -18,18 +18,22 @@ const EXTENSION: Record<UploadContentType, string> = {
   'image/png': 'png',
   'image/webp': 'webp',
   'application/pdf': 'pdf',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+  'video/webm': 'webm',
 };
 
 /**
  * Préfixe de stockage et visibilité par contexte d'upload.
- * Les originaux des photos d'annonces restent PRIVÉS : seule la version filigranée
- * produite par le worker est publiée sous `public/annonces/`.
+ * Les originaux des photos/vidéos d'annonces restent PRIVÉS : seule la version
+ * filigranée produite par le worker est publiée sous `public/annonces/`.
  */
 const LAYOUT: Record<UploadPurpose, { prefix: string; public: boolean }> = {
   KYC: { prefix: 'kyc', public: false },
   ORG_DOC: { prefix: 'organisations', public: false },
   VISIT_PHOTO: { prefix: 'visites', public: false },
   LISTING_PHOTO: { prefix: 'annonces', public: false },
+  LISTING_VIDEO: { prefix: 'annonces-video', public: false },
   // Pièces jointes de la messagerie : privées, lues uniquement via URL signée GET.
   CHAT_ATTACHMENT: { prefix: 'chat', public: false },
 };
@@ -48,12 +52,14 @@ export class StorageService implements OnModuleInit {
   private readonly publicBase: string;
   private readonly urlTtl: number;
   private readonly maxBytes: number;
+  private readonly maxVideoBytes: number;
 
   constructor(private readonly config: AppConfigService) {
     this.bucket = config.get('S3_BUCKET');
     this.publicBase = config.get('S3_PUBLIC_URL').replace(/\/$/, '');
     this.urlTtl = config.get('UPLOAD_URL_TTL');
     this.maxBytes = config.get('UPLOAD_MAX_MB') * 1024 * 1024;
+    this.maxVideoBytes = config.get('UPLOAD_VIDEO_MAX_MB') * 1024 * 1024;
     const common = {
       region: config.get('S3_REGION'),
       forcePathStyle: config.get('S3_FORCE_PATH_STYLE'),
@@ -113,10 +119,13 @@ export class StorageService implements OnModuleInit {
    * L'API ne transporte jamais le fichier lui-même.
    */
   async createUploadTicket(input: UploadSignInput, ownerId: string): Promise<UploadTicket> {
-    if (input.sizeBytes > this.maxBytes) {
-      throw new BadRequestException(
-        `Fichier trop volumineux (${this.config.get('UPLOAD_MAX_MB')} Mo maximum)`,
-      );
+    const limitBytes = input.purpose === 'LISTING_VIDEO' ? this.maxVideoBytes : this.maxBytes;
+    if (input.sizeBytes > limitBytes) {
+      const limitMb =
+        input.purpose === 'LISTING_VIDEO'
+          ? this.config.get('UPLOAD_VIDEO_MAX_MB')
+          : this.config.get('UPLOAD_MAX_MB');
+      throw new BadRequestException(`Fichier trop volumineux (${limitMb} Mo maximum)`);
     }
     const key = `${this.buildKey(input.purpose, ownerId)}.${EXTENSION[input.contentType]}`;
     const uploadUrl = await getSignedUrl(
@@ -156,6 +165,15 @@ export class StorageService implements OnModuleInit {
    */
   watermarkKey(listingId: string, photoId: string, variant: 'thumb' | 'medium' | 'full'): string {
     return `public/annonces/${listingId}/${photoId}-${variant}.webp`;
+  }
+
+  /**
+   * Clé publique de la vidéo de visite filigranée d'une annonce, ou de sa
+   * vignette (`poster`), produites par le worker (`video.util.ts`).
+   */
+  videoKey(listingId: string, videoId: string, variant: 'video' | 'poster'): string {
+    const ext = variant === 'video' ? 'mp4' : 'webp';
+    return `public/annonces/${listingId}/${videoId}-${variant}.${ext}`;
   }
 
   /** Télécharge un objet complet en mémoire (worker de filigranage). */

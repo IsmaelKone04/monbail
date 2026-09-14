@@ -4,22 +4,30 @@ import { z } from 'zod';
 export const uploadPurpose = z.enum([
   'KYC',
   'LISTING_PHOTO',
+  'LISTING_VIDEO',
   'ORG_DOC',
   'VISIT_PHOTO',
   'CHAT_ATTACHMENT',
 ]);
 export type UploadPurpose = z.infer<typeof uploadPurpose>;
 
-/** Types MIME acceptés pour une pièce justificative ou une photo. */
+/** Types MIME acceptés pour une pièce justificative, une photo ou une vidéo de visite. */
 export const uploadContentType = z.enum([
   'image/jpeg',
   'image/png',
   'image/webp',
   'application/pdf',
+  'video/mp4',
+  'video/quicktime',
+  'video/webm',
 ]);
 export type UploadContentType = z.infer<typeof uploadContentType>;
 
-/** Demande d'URL signée pour téléverser un fichier directement vers le stockage objet. */
+/**
+ * Demande d'URL signée pour téléverser un fichier directement vers le stockage objet.
+ * Le plafond de taille dépend du contexte (`purpose`) et est appliqué côté serveur
+ * (`StorageService`) ; cette borne large n'exclut que les abus évidents.
+ */
 export const uploadSignSchema = z.object({
   purpose: uploadPurpose,
   filename: z.string().trim().min(1).max(200),
@@ -28,7 +36,7 @@ export const uploadSignSchema = z.object({
     .number()
     .int()
     .positive()
-    .max(20 * 1024 * 1024, 'Fichier trop volumineux (20 Mo max)'),
+    .max(300 * 1024 * 1024, 'Fichier trop volumineux (300 Mo max)'),
 });
 export type UploadSignInput = z.infer<typeof uploadSignSchema>;
 

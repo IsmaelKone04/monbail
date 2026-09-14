@@ -7,11 +7,13 @@ import { ListingsController } from './listings.controller.js';
 import { ListingsService } from './listings.service.js';
 import { PhotoQueue } from './photo/photo.queue.js';
 import { PhotoWorker } from './photo/photo.worker.js';
+import { VideoQueue } from './video/video.queue.js';
+import { VideoWorker } from './video/video.worker.js';
 
 @Module({
   imports: [UsersModule, AnalyticsModule, BarometreModule],
   controllers: [ListingsController, AdminListingsController],
-  providers: [ListingsService, PhotoQueue, PhotoWorker],
+  providers: [ListingsService, PhotoQueue, PhotoWorker, VideoQueue, VideoWorker],
   exports: [ListingsService],
 })
 export class ListingsModule {}

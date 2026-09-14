@@ -132,7 +132,9 @@ Passe effectuée sur tout le projet. Résultats :
 
 Constats de l'audit — **C5, C6, C7, C8 tous corrigés** (détail ci-dessous,
 chacun garde parfois un « reste » non bloquant noté dans sa section). **C3
-reste à traiter.**
+était déjà corrigé** au moment de cet audit (commit `dc2e94c`, voir sa
+section ci-dessus) — la mention « reste à traiter » qui figurait ici était un
+résidu de rédaction non nettoyé après coup. Plus aucun constat ouvert.
 
 ---
 

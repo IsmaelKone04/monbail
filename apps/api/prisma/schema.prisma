@@ -800,6 +800,7 @@ model Listing {
   updatedAt DateTime @updatedAt
 
   photos             ListingPhoto[]
+  video              ListingVideo?
   moderations        ListingModeration[]
   reports            ListingReport[]
   visits             VerificationVisit[]
@@ -848,6 +849,26 @@ model ListingPhoto {
 
   @@index([listingId])
   @@index([phash])
+  @@schema("public")
+}
+
+model ListingVideo {
+  id        String  @id @default(uuid()) @db.Uuid
+  listingId String  @unique @db.Uuid // une seule vidéo par annonce
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  storageKey      String // original privé
+  // Version filigranée servie publiquement : ré-encodée (H.264/AAC, faststart),
+  // limitée à 1280 px de large, filigrane vidéo superposé sur toute la durée
+  // (même motif diagonal que les photos). `posterKey` : une image fixe extraite
+  // et filigranée, pour l'attribut `poster` du lecteur avant lecture.
+  watermarkedKey  String?
+  posterKey       String?
+  durationSeconds Int?
+  processedAt     DateTime? // horodatage du traitement réussi
+  processingError String? // dernière erreur du worker, le cas échéant
+  createdAt       DateTime  @default(now())
+
   @@schema("public")
 }
 

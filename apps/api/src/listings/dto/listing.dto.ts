@@ -47,6 +47,10 @@ export class CreateListingDto {
   @ApiProperty({ default: false }) zoneNonDesservie!: boolean;
   @ApiProperty({ type: [String] }) photos!: string[];
   @ApiPropertyOptional({
+    description: 'Clé de stockage d’une vidéo de visite facultative (purpose LISTING_VIDEO).',
+  })
+  video?: string;
+  @ApiPropertyOptional({
     description:
       'Courte durée uniquement : conditions du séjour (tarif à la journée, règlement, heures, politique d’annulation).',
     type: 'object',

@@ -52,6 +52,12 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > `@types/react` unifié à `19.3.0` — l'unification reste nécessaire à cause
 > des peer deps `"*"` de Radix UI, voir `docs/CORRECTIONS-A-FAIRE.md`).
 > Dernier constat de l'audit M12 refermé.
+> **M23 — vidéo de visite** : chaque annonce accepte déjà 3 à 12 photos
+> (inchangé depuis M2) et peut désormais joindre **une vidéo de visite
+> facultative**, filigranée sur toute sa durée par un pipeline ffmpeg dédié
+> (même motif anti-vol que les photos, ré-encodage H.264/AAC, vignette
+> filigranée) — dépôt sur le web, lecture sur le web **et** l'app mobile
+> (`expo-video`). [docs/SECURITE.md](docs/SECURITE.md) § Stockage.
 > Rappel M11 — place de marché de services (étape 1 : capture d'intérêt).
 > Déménagement + ménage auprès de **prestataires référencés** ; estimation
 > **100 % déterministe** (`POST /services/estimation`, public) ; `POST

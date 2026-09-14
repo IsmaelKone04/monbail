@@ -25,8 +25,9 @@ function escapeXml(value: string): string {
 /**
  * Filigrane répété en diagonale : dissuade la réutilisation des photos sur
  * d'autres sites et signale l'origine monbail. Le motif s'adapte à la taille.
+ * Exporté : réutilisé tel quel par `video.util.ts` (filigrane vidéo, C+vidéo).
  */
-function watermarkSvg(width: number, height: number, text: string): Buffer {
+export function watermarkSvg(width: number, height: number, text: string): Buffer {
   const safe = escapeXml(text);
   const fontSize = Math.max(14, Math.round(width / 38));
   const step = fontSize * 14;

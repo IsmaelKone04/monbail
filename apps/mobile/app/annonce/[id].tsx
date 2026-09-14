@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import {
   googleMapsSearchUrl,
   nuitsEntre,
   type Conversation,
   type DevisSejourView,
   type EscrowDetail,
+  type Listing,
   type ReservationDetail,
 } from '@monbail/domain';
 import {
@@ -35,6 +37,22 @@ import {
 } from '@/lib/labels';
 import { ApiError, useSession } from '@/lib/session';
 import { colors, fonts, font, radius, spacing } from '@/theme';
+
+function VideoTour({ video }: { video: NonNullable<Listing['video']> }) {
+  const player = useVideoPlayer(video.url ?? null, (p) => {
+    p.loop = false;
+  });
+  if (!video.url) return null;
+  return (
+    <VideoView
+      style={styles.video}
+      player={player}
+      nativeControls
+      allowsFullscreen
+      contentFit="cover"
+    />
+  );
+}
 
 export default function AnnonceScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -171,6 +189,8 @@ export default function AnnonceScreen() {
           <Text style={styles.photoEmptyText}>Photos en cours de traitement</Text>
         </View>
       )}
+
+      {data.video && <VideoTour video={data.video} />}
 
       <View style={styles.badges}>
         <Badge tone={data.transactionType === 'VENTE' ? 'brand' : 'neutral'}>
@@ -359,6 +379,13 @@ const styles = StyleSheet.create({
   },
   photoEmpty: { width: '100%', marginLeft: 0, alignItems: 'center', justifyContent: 'center' },
   photoEmptyText: { fontFamily: fonts.regular, color: colors.faint, fontSize: font.small },
+  video: {
+    width: '100%',
+    aspectRatio: 16 / 9,
+    borderRadius: radius.lg,
+    backgroundColor: colors.sunken,
+    marginTop: spacing.sm,
+  },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   titleBlock: { gap: spacing.xs },
   price: {

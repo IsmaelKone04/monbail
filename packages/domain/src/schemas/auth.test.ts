@@ -172,12 +172,12 @@ describe('uploadSignSchema', () => {
     expect(r.success).toBe(false);
   });
 
-  it('rejette un fichier de plus de 20 Mo', () => {
+  it('rejette un fichier de plus de 300 Mo (borne large — le plafond réel par contexte est appliqué côté serveur)', () => {
     const r = uploadSignSchema.safeParse({
       purpose: 'KYC',
       filename: 'x.jpg',
       contentType: 'image/jpeg',
-      sizeBytes: 21 * 1024 * 1024,
+      sizeBytes: 301 * 1024 * 1024,
     });
     expect(r.success).toBe(false);
   });

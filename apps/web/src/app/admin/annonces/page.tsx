@@ -131,6 +131,19 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
         </div>
       </div>
 
+      {data.videoOriginale && (
+        <div>
+          <p className="text-sm font-medium text-ink">Vidéo originale</p>
+          {/* eslint-disable-next-line jsx-a11y/media-has-caption -- revue anti-fraude, pas un contenu diffusé au public */}
+          <video
+            controls
+            preload="metadata"
+            src={data.videoOriginale.viewUrl}
+            className="mt-2 aspect-video w-full max-w-md rounded-sm bg-sunken ring-1 ring-inset ring-ink/[0.08]"
+          />
+        </div>
+      )}
+
       <Field label="Motif (obligatoire pour rejet / suspension)">
         <Input value={motif} onChange={(e) => setMotif(e.target.value)} />
       </Field>

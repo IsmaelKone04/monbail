@@ -58,6 +58,9 @@ export const COMMERCE_SURFACE_MAX = 20_000;
 export const LISTING_PHOTO_MIN = 3;
 export const LISTING_PHOTO_MAX = 12;
 
+/** Vidéo de visite : facultative, une seule par annonce, durée plafonnée. */
+export const LISTING_VIDEO_MAX_DURATION_SECONDS = 180;
+
 /**
  * Rayon (mètres) en deçà duquel deux annonces de même type, dans un quartier
  * non desservi par la CIE/SODECI (donc sans numéro de compteur pour dédoublonner),

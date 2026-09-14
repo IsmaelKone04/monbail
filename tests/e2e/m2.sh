@@ -3,6 +3,9 @@ set -u
 API=${API:-http://localhost:3001/api}
 PNG_B64='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 printf '%s' "$PNG_B64" | base64 -d > /tmp/px.png
+# Vidéo MP4 minimale (64x64, 1s, sans son) — assez pour exercer le pipeline ffmpeg du worker.
+MP4_B64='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'
+printf '%s' "$MP4_B64" | base64 -d > /tmp/mini.mp4
 pass=0; fail=0
 chk(){ if [ "$1" = "$2" ]; then echo "  OK  $3 ($1)"; pass=$((pass+1)); else echo "  FAIL $3 — attendu $2, obtenu $1"; fail=$((fail+1)); fi; }
 
@@ -35,12 +38,25 @@ echo "== upload 3 photos =="
 K1=$(sign_put "$P"); K2=$(sign_put "$P"); K3=$(sign_put "$P")
 echo "  keys: $K1 | $K2 | $K3"
 
+sign_put_video(){ # $1 token -> echoes storageKey
+  T=$(curl -s -X POST "$API/uploads/sign" -H "authorization: Bearer $1" -H 'content-type: application/json' \
+    -d '{"purpose":"LISTING_VIDEO","filename":"v.mp4","contentType":"video/mp4","sizeBytes":1600}')
+  URL=$(echo "$T" | node -pe 'JSON.parse(require("fs").readFileSync(0)).uploadUrl')
+  KEY=$(echo "$T" | node -pe 'JSON.parse(require("fs").readFileSync(0)).storageKey')
+  curl -s -o /dev/null -X PUT "$URL" -H 'Content-Type: video/mp4' --data-binary @/tmp/mini.mp4
+  echo "$KEY"
+}
+
+echo "== upload 1 vidéo de visite =="
+VK=$(sign_put_video "$P")
+echo "  key: $VK"
+
 mkpayload(){ cat <<EOF
 {"titre":"$1","description":"Bien de test pour la vérification end-to-end du jalon M2.",
 "transactionType":"LOCATION","type":"DEUX_PIECES","commune":"COCODY","quartier":"Riviera","adresseDeclaree":"Îlot 9 lot 4 rue test",
 "geo":{"lat":$2,"lng":$3},"surfaceM2":45,"nombrePieces":2,"meuble":false,
 "loyerMensuel":100000,"avanceDemandee":$4,"cautionDemandee":200000,"indivision":false,
-"zoneNonDesservie":$5,$6"photos":["$K1","$K2","$K3"]}
+"zoneNonDesservie":$5,$6"photos":["$K1","$K2","$K3"]${7:-}}
 EOF
 }
 
@@ -49,9 +65,9 @@ C=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API/listings" -H "authoriza
   -d "$(mkpayload 'Test illegal' 5.35 -3.99 300000 false '"compteurCie":"E2ECIE001",')")
 chk "$C" "400" "avance > 2 mois refusée"
 
-echo "== création annonce valide (compteur CIE) =="
+echo "== création annonce valide (compteur CIE, avec vidéo) =="
 RESP=$(curl -s -X POST "$API/listings" -H "authorization: Bearer $P" -H 'content-type: application/json' \
-  -d "$(mkpayload 'Deux pieces Riviera test E2E' 5.35 -3.99 200000 false '"compteurCie":"E2ECIE001",')")
+  -d "$(mkpayload 'Deux pieces Riviera test E2E' 5.35 -3.99 200000 false '"compteurCie":"E2ECIE001",' ",\"video\":\"$VK\"")")
 NEW=$(echo "$RESP" | node -pe 'JSON.parse(require("fs").readFileSync(0)).id' 2>/dev/null)
 ST=$(echo "$RESP" | node -pe 'JSON.parse(require("fs").readFileSync(0)).status' 2>/dev/null)
 chk "$ST" "EN_MODERATION" "annonce créée en modération"
@@ -76,8 +92,15 @@ chk "$C" "201" "annonce zone non desservie éloignée acceptée"
 
 echo "== worker filigrane (attente 6s) =="
 sleep 6
-PROC=$(curl -s "$API/admin/listings/$NEW" -H "authorization: Bearer $A" | node -pe 'const d=JSON.parse(require("fs").readFileSync(0));d.photos.filter(p=>p.pretPourAffichage).length')
+ADMIN_VIEW=$(curl -s "$API/admin/listings/$NEW" -H "authorization: Bearer $A")
+PROC=$(echo "$ADMIN_VIEW" | node -pe 'const d=JSON.parse(require("fs").readFileSync(0));d.photos.filter(p=>p.pretPourAffichage).length')
 chk "$PROC" "3" "3 photos filigranées par le worker"
+VPROC=$(echo "$ADMIN_VIEW" | node -pe 'JSON.parse(require("fs").readFileSync(0)).video.pretPourAffichage')
+chk "$VPROC" "true" "vidéo de visite traitée par le worker"
+VDUR=$(echo "$ADMIN_VIEW" | node -pe 'JSON.parse(require("fs").readFileSync(0)).video.durationSeconds > 0')
+chk "$VDUR" "true" "durée de la vidéo détectée"
+VORIG=$(echo "$ADMIN_VIEW" | node -pe 'Boolean(JSON.parse(require("fs").readFileSync(0)).videoOriginale)')
+chk "$VORIG" "true" "vidéo originale exposée à l'admin (revue anti-fraude)"
 
 echo "== modération : publication =="
 ST=$(curl -s -X POST "$API/admin/listings/$NEW/moderation" -H "authorization: Bearer $A" -H 'content-type: application/json' \
