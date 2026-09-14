@@ -1985,7 +1985,7 @@ bloquants déjà notés sur C7 et C5.
 
 ---
 
-## 2026-09-14 — Jalon M23 : vidéo de visite par annonce — `À_COMPLETER_APRES_COMMIT`
+## 2026-09-14 — Jalon M23 : vidéo de visite par annonce — `7b7721e`
 
 **Contexte.** Confirmation qu'une annonce accepte déjà plusieurs photos (3 à
 12, `LISTING_PHOTO_MIN`/`MAX`, en place depuis M2) — pas un point ouvert.
