@@ -30,16 +30,17 @@
     "eslint": "^9.15.0",
     "prettier": "^3.3.3",
     "turbo": "^2.3.3",
-    "typescript": "^5.6.3",
+    "typescript": "^5.9.2",
     "typescript-eslint": "^8.16.0"
   },
   "pnpm": {
     "overrides": {
       "body-parser@<1.20.6": ">=1.20.6",
       "qs@<6.15.3": ">=6.15.3",
-      "multer@<2.2.0": ">=2.2.0",
-      "@types/react": "19.2.18",
-      "@types/react-dom": "19.2.5"
+      "multer@<2.4.0": ">=2.4.0",
+      "js-yaml@<4.3.2": ">=4.3.2",
+      "@types/react": "19.3.0",
+      "@types/react-dom": "19.3.0"
     }
   }
 }

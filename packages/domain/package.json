@@ -27,7 +27,7 @@
   "devDependencies": {
     "@monbail/config": "workspace:*",
     "tsup": "^8.3.5",
-    "typescript": "^5.6.3",
+    "typescript": "^5.9.2",
     "vitest": "^3.2.7"
   }
 }

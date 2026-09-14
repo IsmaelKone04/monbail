@@ -130,7 +130,9 @@ Passe effectuée sur tout le projet. Résultats :
 - **Docs** — `README`, `RAPPORT`, `CAHIER-DES-CHARGES`, `SECURITE` mis à jour
   pour M12.
 
-Constats ouverts par l'audit : **C5, C6, C7, C8** ci-dessous. C3 reste à traiter.
+Constats de l'audit — **C5, C6, C7, C8 tous corrigés** (détail ci-dessous,
+chacun garde parfois un « reste » non bloquant noté dans sa section). **C3
+reste à traiter.**
 
 ---
 
@@ -228,14 +230,44 @@ Les trois repassent dans le run par défaut de `tests/e2e/run.sh` — plus de li
 
 - **Ajoutée le** : 2026-09-07 (audit M12)
 - **Gravité** : basse
-- **Statut** : accepté temporairement (revoir à la prochaine montée de version)
+- **Statut** : **corrigé** (2026-09-14)
 
 L'ajout d'`apps/mobile` a fait cohabiter deux `@types/react` (web `19.2.x`,
-Expo `~19.1.10`). Résolu par un `pnpm.overrides` forçant `@types/react@19.2.18`
-et `@types/react-dom@19.2.5` pour tout le workspace ; `typescript` reste à
-`5.6.3` (Expo attend `~5.9.2`). `apps/mobile/package.json` porte un
-`expo.install.exclude` pour ces trois paquets afin qu'`expo install --check` ne
-les signale plus. `expo-doctor` : 18/18. `tsc` mobile : vert.
+Expo `~19.1.10`). Résolu à l'époque par un `pnpm.overrides` forçant
+`@types/react@19.2.18` / `@types/react-dom@19.2.5` pour tout le workspace ;
+`typescript` restait à `5.6.3` (Expo attendait `~5.9.2`). Les trois paquets
+étaient listés dans `apps/mobile/package.json` → `expo.install.exclude` pour
+qu'`expo install --check` ne les signale plus.
 
-**À faire** : lors de la prochaine montée de version (Expo SDK ou TypeScript du
-monorepo), réaligner les trois versions et retirer l'`exclude` si possible.
+**Correctif appliqué (2026-09-14).**
+
+- `typescript` monté à `^5.9.2` partout (racine, `api`, `web`, `domain`,
+  `~5.9.2` pour `mobile`) — c'est exactement la version que recommande le
+  template officiel `expo-template-blank-typescript@54.0.48` pour le SDK 54
+  installé ici. Ce paquet n'a pas de dépendance en peer, donc aucun risque de
+  collision : retiré de `expo.install.exclude`, plus aucun avis dessus.
+- `@types/react` / `@types/react-dom` : **tentative de désunification d'abord
+  écartée**. En assouplissant les plages par paquet (`web` en `^19.2.0`,
+  `mobile` en `~19.1.10`, sans override), `pnpm` déduplique naturellement
+  quand les plages se recoupent — mais de nombreux paquets consommés à la
+  fois par `web` et par `mobile` (Radix UI, embarqué par `expo-router` pour
+  son support web) déclarent leur peer `@types/react` en `"*"`. Dans ce cas
+  `pnpm` ne garantit pas de faire correspondre l'instance choisie au paquet
+  qui l'a demandé : deux `@types/react` distincts dans le store ont fait
+  résoudre les composants Radix de `web` contre la version « mobile », ce qui
+  casse le typecheck de `web` (`TS2742`, type inféré non nommable sans
+  référence à l'autre `@types/react`) sur une soixantaine de fichiers. Le
+  `pnpm.overrides` unique n'était donc pas un contournement temporaire mais la
+  bonne réponse à une contrainte réelle de l'écosystème pnpm + peer deps
+  `"*"` — conservé, simplement monté à la dernière version publiée
+  (`19.3.0` pour les deux paquets). `expo.install.exclude` garde ces deux
+  entrées (Expo recommandera toujours `~19.1.x` pour son `react@19.1.0`
+  embarqué, ce qui est un avis attendu et sans conséquence sur `tsc`).
+- Vérification : `turbo run typecheck lint test` 11/11 (api 138 tests,
+  inchangé), `expo-doctor` 18/18, `expo install --check` sans avis restant
+  hors `@types/react`/`@types/react-dom` (attendu), `expo export --platform
+  web` réussi. Audit sécurité (`pnpm security:audit`) relancé au passage :
+  4 avis production non liés à C8 sont apparus entre-temps (`multer`
+  <2.4.0, `js-yaml` <4.3.2) — corrigés par le même mécanisme de
+  `pnpm.overrides` déjà en place pour ces deux paquets, sans lien de code
+  avec C8.

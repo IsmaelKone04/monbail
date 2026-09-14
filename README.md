@@ -47,6 +47,11 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > selon la largeur demandée par `next/image`, sans changer l'API ; les 8
 > annonces de démo du seed ont maintenant une vraie photo (pipeline réel,
 > licences CC créditées dans `apps/api/prisma/seed-photos/CREDITS.md`).
+> **C8 — dérive de versions mobile** : `typescript` et `@types/react`/`-dom`
+> alignés sur ce qu'attend Expo SDK 54 (`typescript ^5.9.2` partout,
+> `@types/react` unifié à `19.3.0` — l'unification reste nécessaire à cause
+> des peer deps `"*"` de Radix UI, voir `docs/CORRECTIONS-A-FAIRE.md`).
+> Dernier constat de l'audit M12 refermé.
 > Rappel M11 — place de marché de services (étape 1 : capture d'intérêt).
 > Déménagement + ménage auprès de **prestataires référencés** ; estimation
 > **100 % déterministe** (`POST /services/estimation`, public) ; `POST
@@ -96,9 +101,9 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > Application mobile : `apps/mobile` (Expo). Écrans : Rechercher, détail
 > d'annonce, Mes séquestres + détail, Messagerie + fil, Alertes, Compte,
 > connexion / inscription.
-> Suite : traiter `docs/CORRECTIONS-A-FAIRE.md` (C3, C5–C8), brancher le paiement
-> Mobile Money réel (aujourd'hui simulateur), évolutions § 18–21 du cahier des
-> charges.
+> Suite : traiter `docs/CORRECTIONS-A-FAIRE.md` (reste : C3, finitions non
+> bloquantes de C5/C7), évolutions § 18–21 du cahier des charges (le paiement
+> Mobile Money réel est déjà branché via CinetPay, voir plus haut).
 > Voir [docs/RAPPORT.md](docs/RAPPORT.md),
 > [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
 > [docs/SECURITE.md](docs/SECURITE.md),

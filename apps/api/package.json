@@ -67,7 +67,7 @@
     "@types/nodemailer": "^8.0.1",
     "@types/passport-jwt": "^4.0.1",
     "pino-pretty": "^13.0.0",
-    "typescript": "^5.6.3",
+    "typescript": "^5.9.2",
     "vitest": "^3.2.7"
   }
 }

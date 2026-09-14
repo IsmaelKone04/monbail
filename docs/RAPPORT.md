@@ -1933,3 +1933,52 @@ démonstration est fictif.
 variantes de `processListingPhoto`). Rejoué contre `docker compose` : les 8
 photos de démo traitées (3 variantes chacune, tailles vérifiées 1024→900→480 px
 sur la source la plus large, aucune `processingError`) ; suite E2E complète.
+
+---
+
+## 2026-09-14 — Jalon C8 : alignement `typescript` / `@types/react` sur Expo SDK 54 — `À_COMPLETER_APRES_COMMIT`
+
+**Contexte.** Dernier constat ouvert de l'audit M12 : `apps/mobile` (Expo SDK
+54) attend `typescript ~5.9.2` et `@types/react ~19.1.10`, mais le monorepo
+était figé sur `typescript 5.6.3`, avec `@types/react`/`@types/react-dom`
+unifiés à `19.2.x` (version de `web`) via `pnpm.overrides` — accepté
+temporairement en attendant une « prochaine montée de version ».
+
+**`typescript` monté à `^5.9.2`** partout (racine, `api`, `web`, `domain`,
+`~5.9.2` pour `mobile`) — exactement ce que recommande le template officiel
+`expo-template-blank-typescript@54.0.48` pour le SDK 54 installé ici. Retiré
+de `expo.install.exclude` : plus aucun avis dessus.
+
+**`@types/react` : la désunification par paquet a été essayée puis
+abandonnée — avec de bonnes raisons.** En assouplissant les plages (`web` en
+`^19.2.0`, `mobile` en `~19.1.10`, sans override), `pnpm` déduplique quand les
+plages se recoupent ; mais plusieurs paquets consommés à la fois par `web` et
+par `mobile` (Radix UI, embarqué par `expo-router` pour son support web)
+déclarent leur peer `@types/react` en `"*"`. `pnpm` n'a alors aucune garantie
+de faire correspondre l'instance choisie au paquet qui l'a demandé : les deux
+`@types/react` du store se sont mélangés, et les composants Radix de `web` se
+sont retrouvés résolus contre la version « mobile » — cassant le typecheck de
+`web` sur une soixantaine de fichiers (`TS2742`). Conclusion : le
+`pnpm.overrides` unique n'était pas un pis-aller mais la bonne réponse à une
+contrainte réelle de pnpm + peer deps `"*"` ; conservé, simplement monté à la
+dernière version publiée (`19.3.0`). `expo.install.exclude` garde ces deux
+entrées — Expo recommandera toujours `~19.1.x` pour son `react@19.1.0`
+embarqué, avis attendu sans conséquence sur `tsc`.
+
+**Effet de bord découvert en vérifiant.** `pnpm security:audit` a fait
+apparaître 4 avis de production sans lien avec C8, publiés entre-temps :
+`multer` (3 DoS, corrigés à partir de `2.4.0`) et `js-yaml` (`maxTotalMergeKeys`,
+corrigé à partir de `4.3.2`). Les deux paquets avaient déjà un `pnpm.overrides`
+ciblé pour d'anciens avis (`multer@<2.2.0`, absence d'override sur `js-yaml`
+mais deux avis déjà couverts par `security/audit-allowlist.json`) ; les seuils
+ont simplement été montés (`multer@<2.4.0` → `>=2.4.0`, ajout
+`js-yaml@<4.3.2` → `>=4.3.2`).
+
+**Vérification.** `turbo run typecheck lint test` 11/11 (api 138 tests,
+inchangé). `expo-doctor` 18/18. `expo install --check` : plus aucun avis hors
+`@types/react`/`@types/react-dom` (attendu, cf. ci-dessus). `expo export
+--platform web` réussi. `docker compose up -d --build` puis suite E2E
+complète rejouées après la mise à jour du lockfile. `pnpm security:audit` :
+0 vulnérabilité de production non couverte. Clôt **C8** — plus aucun point
+ouvert dans `docs/CORRECTIONS-A-FAIRE.md` en dehors des « reste » non
+bloquants déjà notés sur C7 et C5.
