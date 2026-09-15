@@ -5,127 +5,83 @@ monbail connecte directement bailleurs et locataires, sans intermédiaire abusif
 sécurisant la transaction et en restituant la caution. Pensée **mobile-first** pour le
 marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money).
 
-> État d'avancement : **construction M0 → M12 livrée**, puis **lot produit A → E**
-> (voir `docs/RAPPORT.md` pour le détail daté). L'**application mobile** (`apps/mobile`,
-> Expo SDK 54 / React Native 0.81 / expo-router 6) couvre le cœur du
-> parcours locataire / acheteur : **recherche avec assistant budget**, détail
-> d'annonce → **réserver** (séquestre) / **contacter le bailleur**, **suivi des
-> séquestres** (financer Mobile Money, confirmer l'entrée, ouvrir un litige),
-> **messagerie temps réel** (WebSocket `/chat`), **fil d'alertes**, **compte**.
-> Session par refresh token dans le trousseau chiffré de l'OS (`expo-secure-store`) ;
-> `@monbail/domain` (enums, schémas Zod, barèmes) partagé avec l'API et le web.
-> Les parcours lourds (dépôt KYC, création d'annonce, reçus, services) restent sur
-> le web, vers lequel l'app renvoie. Bundle Metro vérifié, `expo-doctor` 18/18.
-> Lancer : `pnpm --filter @monbail/mobile start`. Voir
-> [apps/mobile/README.md](apps/mobile/README.md).
-> **Lot produit A → E** (post-M12) : réinitialisation de mot de passe (A) ;
-> localisation carte / lien Google Maps (C) ; meublé courte durée — loyer au jour,
-> sans caution (B) ; formulaire de dépôt adaptatif (D) ; **refonte UI/UX
-> transversale « Silent Luxury »** (E) — jetons monochromes, micro-bordures,
-> glassmorphism, transitions liquides, appliquée à **toutes les pages web**
-> (M17–M19) **et à l'application mobile** (M20 : police Inter, barre d'onglets
-> translucide `expo-blur`, cartes arrondies, transitions natives). Détail daté
-> dans [docs/RAPPORT.md](docs/RAPPORT.md).
-> M12 clôt aussi le parcours par un **audit global** → constats C5–C8 dans
-> [docs/CORRECTIONS-A-FAIRE.md](docs/CORRECTIONS-A-FAIRE.md).
-> **Post-M12 — paiement Mobile Money réel** : adaptateur **CinetPay**
-> (`PAYMENT_PROVIDER=cinetpay`) pour les encaissements Orange / MTN / Moov / Wave.
-> `initiate` renvoie une **URL de page de paiement hébergée** (redirection du
-> web / du mobile) ; le webhook `x-token` est vérifié **puis** le statut est
-> confirmé via `/v2/payment/check`. Le simulateur reste le défaut hors
-> production. **Post-M20 — versements sortants CinetPay (M21)** : l'API *Transfer*
-> est branchée (`CinetPayTransferClient` + balayage `CinetPayTransferSweepService`,
-> statut faisant foi via `/v1/transfer/check/money`). Libérations et
-> remboursements partent réellement en Mobile Money ; un virement en échec est
-> gelé et régularisable depuis *Administration › Séquestres › Versements*.
-> [docs/SECURITE.md](docs/SECURITE.md) § 7.6. **M22 — durcissement** : un
-> versement dont le bénéficiaire n'a pas de compte Mobile Money est lui aussi
-> créé (en échec, motif explicite) et rejoint la file de régularisation — plus
-> aucun virement dû n'est invisible ; suite E2E `tests/e2e/` complète (14
-> scripts) remise au vert. **C5 — photos** : le worker de filigrane produit
-> trois variantes par photo (thumb/medium/full) que `image-loader.ts` choisit
-> selon la largeur demandée par `next/image`, sans changer l'API ; les 8
-> annonces de démo du seed ont maintenant une vraie photo (pipeline réel,
-> licences CC créditées dans `apps/api/prisma/seed-photos/CREDITS.md`).
-> **C8 — dérive de versions mobile** : `typescript` et `@types/react`/`-dom`
-> alignés sur ce qu'attend Expo SDK 54 (`typescript ^5.9.2` partout,
-> `@types/react` unifié à `19.3.0` — l'unification reste nécessaire à cause
-> des peer deps `"*"` de Radix UI, voir `docs/CORRECTIONS-A-FAIRE.md`).
-> Dernier constat de l'audit M12 refermé.
-> **M23 — vidéo de visite** : chaque annonce accepte déjà 3 à 12 photos
-> (inchangé depuis M2) et peut désormais joindre **une vidéo de visite
-> facultative**, filigranée sur toute sa durée par un pipeline ffmpeg dédié
-> (même motif anti-vol que les photos, ré-encodage H.264/AAC, vignette
-> filigranée) — dépôt sur le web, lecture sur le web **et** l'app mobile
-> (`expo-video`). [docs/SECURITE.md](docs/SECURITE.md) § Stockage.
-> **M24 — location-vente (bail avec option d'achat)** : 4ᵉ nature de
-> transaction, séquestre dédié (`LocationVenteTransaction`) distinct des
-> trois autres. Loyer, avance et caution comme un bail classique (mêmes
-> plafonds loi n°2019-576) ; une part disclosée de chaque mensualité est
-> créditée vers un prix d'achat convenu — détenue en séquestre, acquise au
-> bailleur si l'option n'est pas levée à temps. Option levée → acte notarié
-> constaté par un admin, solde réglé chez le notaire comme pour une vente
-> classique. Échéancier **manuel** (pas de prélèvement automatique en V1) ;
-> médiation généralisée à ce nouveau flux. Web uniquement (dépôt d'annonce et
-> séquestre) ; l'app mobile affiche la fiche sans nouveau parcours de
-> paiement. [docs/SECURITE.md](docs/SECURITE.md) § 15.
-> Rappel M11 — place de marché de services (étape 1 : capture d'intérêt).
-> Déménagement + ménage auprès de **prestataires référencés** ; estimation
-> **100 % déterministe** (`POST /services/estimation`, public) ; `POST
-> /services/demandes` fige l'estimation, l'équipe qualifie / devise / planifie ;
-> avis usager (1–5) agrégé par prestataire. **Aucun flux d'argent**. Écrans
-> `/services`, `/services/demande`, `/compte/services`, `/admin/services`. Flag
-> `SERVICE_MARKETPLACE_ENABLED`.
-> Rappel M10 — prix suggéré (baromètre v2) : au dépôt d'une annonce, un **loyer /
-> prix conseillé déterministe** (sans IA) — médiane pondérée du prix au m² observé
-> (**quartier exact** si l'échantillon suffit, sinon commune + type de bien) × la
-> surface, arrondie ; fourchette ± 15 %, positionnement en direct du prix saisi ;
-> indicatif, **jamais bloquant** ; `GET /barometre/prix-suggere`. Écart figé sur
-> l'annonce (`prixSuggere`, `prixSuggereEcart`).
-> Rappel M9 : **jalon monétisation**. **Publier une annonce et
-> chercher restent gratuits** ; monbail se rémunère sur le séquestre (commission
-> désormais **visible** sur `/tarifs`) et sur des **options facultatives** : **boosts
-> d'annonce** (3 offres, paiement Mobile Money, remontée en tête de recherche +
-> badge « ★ En avant », expiration automatique) et **pack vente sécurisée**
-> (vérification du titre foncier + photos pro en workflow admin + mise en avant
-> incluse). **Reçus** numérotés (`REC-2026-00001`), HT / TVA / TTC, imprimables,
-> émis pour chaque commission de séquestre, boost et pack. Barème `PricingConfig`
-> **éditable par un admin sans redéploiement**. Encaissements tracés au grand livre
-> (`PSP → COMMISSION_MONBAIL`). `NonAdminGuard` étendu aux achats. Détail :
-> [docs/SECURITE.md](docs/SECURITE.md) § 10.
-> Rappel M8 : centre d'aide, tickets de support, médiation des litiges, **monbail
-> Score** déterministe, page transparence, tableau de bord modération, séparation
-> des pouvoirs ([docs/SECURITE.md](docs/SECURITE.md) § 9).
-> Rappel M7 : messagerie temps réel **Socket.IO** (namespace `/chat`, adapter Redis),
-> auth au handshake JWT, anti-fuite numéros + e-mails, émission par destinataire
-> ([docs/SECURITE.md](docs/SECURITE.md) § 8).
-> Rappel M6 : **grand livre append-only en partie double**, machine à états de
-> séquestre verrouillée (`SELECT … FOR UPDATE`), **webhooks de paiement signés HMAC**
-> + déduplication, séquestre **location et vente** (flux distincts), simulateur Mobile
-> Money pleinement fonctionnel ([docs/SECURITE.md](docs/SECURITE.md) § 7). Rappel M5 :
-> limitation de débit Redis, verrou anti-bruteforce, garde-fou de configuration,
-> filtre d'exception global, session web en cookie `httpOnly` + CSRF, conteneurs
-> non-root, CI de sécurité. Rappel M4 : catalogue **location et vente**, **baromètre
-> du marché** (`/barometre`). Rappel M3 : assistant budget, recherches sauvegardées +
-> alertes, notifications. Rappel M2 : annonces, rattachement souple, photos
-> filigranées, modération. Socle M0/M1 inchangé.
-> Écrans web : `/annonces`, `/barometre`, `/services`, `/assistant-budget`, `/aide`,
-> `/tarifs`, `/transparence`, `/compte/annonces*` (dont promotion), `/compte/recherches*`,
-> `/compte/sequestres*`, `/compte/messages*`, `/compte/services*`, `/compte/support*`,
-> `/compte/score`, `/compte/recus*`, `/admin` (tableau de bord), `/admin/sequestres`,
-> `/admin/support`, `/admin/services`, `/admin/pack-vente`, `/admin/tarifs`,
-> `/admin/recus`, `/notifications`.
-> Application mobile : `apps/mobile` (Expo). Écrans : Rechercher, détail
-> d'annonce, Mes séquestres + détail, Messagerie + fil, Alertes, Compte,
-> connexion / inscription.
-> Suite : traiter `docs/CORRECTIONS-A-FAIRE.md` (reste : C3, finitions non
-> bloquantes de C5/C7), évolutions § 18–21 du cahier des charges (le paiement
-> Mobile Money réel est déjà branché via CinetPay, voir plus haut).
-> Voir [docs/RAPPORT.md](docs/RAPPORT.md),
-> [docs/CAHIER-DES-CHARGES.md](docs/CAHIER-DES-CHARGES.md),
-> [docs/SECURITE.md](docs/SECURITE.md),
-> [docs/ANALYSE-RISQUES.md](docs/ANALYSE-RISQUES.md),
-> [docs/SOUVERAINETE-DONNEES.md](docs/SOUVERAINETE-DONNEES.md).
+## État d'avancement
+
+**Les 24 jalons de construction (M0 → M24) sont livrés** ; le dernier
+(location-vente, 2026-09-15) ajoute un 4ᵉ flux de transaction complet.
+monbail couvre aujourd'hui, sur web, mobile et back-office admin, tout le
+parcours annonce → séquestre → paiement Mobile Money → restitution, avec un
+prestataire de paiement réel (**CinetPay**, encaissements et versements
+sortants) derrière l'interface `PaymentProvider`. Journal daté, jalon par
+jalon, décisions et arbitrages : [docs/RAPPORT.md](docs/RAPPORT.md).
+
+### Quatre flux de transaction, chacun avec son propre séquestre
+
+Un séquestre = une machine à états, un grand livre en partie double, ses
+propres webhooks de paiement — pas une variante générique les uns des
+autres. Détail : [docs/SECURITE.md](docs/SECURITE.md).
+
+| Flux | Ce qui est séquestré | Sortie |
+| --- | --- | --- |
+| **Location** | avance + caution (plafonds loi n°2019-576) | entrée confirmée → avance nette au bailleur ; caution restituée en fin de bail |
+| **Vente** | arrhes | acte notarié constaté par un admin ; solde réglé hors plateforme |
+| **Courte durée** *(meublé, à la nuitée)* | aucune caution | fonds versés à l'hôte 24 h après l'arrivée confirmée ; 3 politiques d'annulation au choix de l'hôte |
+| **Location-vente** *(bail avec option d'achat — M24)* | avance + caution + une part disclosée de chaque mensualité (crédit-achat) | option levée → acte notarié, crédit versé au vendeur ; option non levée / annulée → crédit acquis au bailleur (disclosé) |
+
+### Fonctionnalités livrées
+
+- **Confiance & anti-fraude** — KYC (pièce + selfie *liveness* + preuve
+  Mobile Money), vérification de propriété graduée, anti-photos volées,
+  réseau d'agents vérificateurs, chat anti-fuite, monbail Score, centre
+  d'aide + support, médiation des litiges (généralisée aux 4 flux de
+  séquestre depuis M24), tableau de bord de modération, séparation des
+  pouvoirs admin.
+- **Marché** — catalogue location **et** vente (habitation, terrain,
+  commerce), baromètre des loyers/prix au m² (agrégat nocturne + recalcul à
+  la volée), prix suggéré déterministe au dépôt d'annonce, assistant budget
+  (correspondances exactes ou ± 10 %), recherches sauvegardées + alertes,
+  localisation par carte (OpenStreetMap) ou lien Google Maps.
+- **Paiement & séquestre** — grand livre append-only en partie double,
+  machine à états verrouillée (`SELECT … FOR UPDATE`) par flux, webhooks
+  signés HMAC + anti-rejeu + déduplication, **CinetPay** en production
+  (Orange / MTN / Moov / Wave, encaissements *et* versements sortants via
+  l'API Transfer), simulateur Mobile Money en local. File de régularisation
+  des versements en échec, visible en admin.
+- **Monétisation** — publier et chercher restent gratuits ; commission de
+  séquestre (visible sur `/tarifs`), boosts d'annonce, pack vente sécurisée,
+  reçus numérotés HT/TVA/TTC imprimables.
+- **Contenu d'annonce** — formulaire de dépôt adaptatif (assistant
+  multi-étapes piloté par le domaine), 3 à 12 photos filigranées en 3
+  résolutions, vidéo de visite facultative filigranée, place de marché de
+  services à l'emménagement (déménagement/ménage, étape capture d'intérêt,
+  aucun flux d'argent).
+- **Plateformes** — web Next.js (charte « Silent Luxury » : jetons
+  monochromes, glassmorphism, animations liquides) sur l'intégralité du
+  parcours public, authentifié et admin ; application mobile Expo
+  (`apps/mobile`, SDK 54 / React Native 0.81 / expo-router 6) pour le cœur
+  du parcours locataire/acheteur — recherche avec assistant budget, détail
+  d'annonce → réserver / contacter le bailleur, suivi des séquestres
+  (financer, confirmer l'entrée, litige), messagerie temps réel (WebSocket
+  `/chat`), fil d'alertes, compte. Session par refresh token dans le
+  trousseau chiffré de l'OS (`expo-secure-store`) ; `@monbail/domain`
+  (enums, schémas Zod, barèmes) partagé avec l'API et le web. Les parcours
+  lourds (dépôt KYC, création d'annonce, reçus, services) restent sur le
+  web, vers lequel l'app renvoie. Lancer :
+  `pnpm --filter @monbail/mobile start` — voir
+  [apps/mobile/README.md](apps/mobile/README.md).
+
+### Audit et durcissement
+
+L'audit global mené à l'issue de M12 (8 constats, C1 → C8) est
+**intégralement refermé** — dernier point clos le 2026-09-14 (versions
+mobiles alignées sur Expo SDK 54). Détail :
+[docs/CORRECTIONS-A-FAIRE.md](docs/CORRECTIONS-A-FAIRE.md).
+
+### Reste à faire
+
+- Ajout au portfolio personnel d'Ismaël — volontairement en dernier.
+- Hors roadmap produit : entraînement ML (cahier des charges § 18, dépend du
+  volume de données), produits B2B/B2G.
 
 ---
 
@@ -178,11 +134,20 @@ Marché initial : **Grand Abidjan**, logements résidentiels à louer.
   départ, **sans caution**. Calendrier de disponibilité, demande → acceptation
   de l'hôte → séquestre dédié ; fonds versés à l'hôte 24 h après l'arrivée
   confirmée. Trois politiques d'annulation au choix de l'hôte.
+- **Location-vente (bail avec option d'achat)** — loyer, avance et caution comme
+  un bail classique ; une part disclosée de chaque mensualité est créditée vers
+  un prix d'achat convenu, détenue en séquestre. Option levée → acte notarié
+  constaté par un admin, solde réglé chez le notaire comme pour une vente
+  classique ; option non levée ou annulée → crédit acquis au bailleur (non
+  remboursé, disclosé au dépôt de l'annonce et sur sa fiche publique).
+  Échéancier déclenché par l'acheteur, pas de prélèvement automatique.
 - **Dépôt d'annonce guidé** — assistant multi-étapes qui s'adapte à la nature du
-  bien : le choix « louer / vendre / courte durée × logement / terrain / local »
-  reconfigure les champs, les règles (plafonds loi 2019-576, référence foncière,
-  meublé) et le récapitulatif. Piloté par un descripteur du domaine, partagé avec
-  le formulaire de modification.
+  bien : le choix « louer / vendre / courte durée / location-vente ×
+  logement / terrain / local » reconfigure les champs, les règles (plafonds
+  2019-576, référence foncière, meublé) et le récapitulatif. Piloté par un
+  descripteur du domaine, partagé avec le formulaire de modification. Jusqu'à
+  12 photos filigranées et une vidéo de visite facultative, elle aussi
+  filigranée sur toute sa durée.
 - **Assistant budget intelligent** — correspondances exactes ou approchantes (± 10 %),
   loyer soutenable calculé à partir du revenu, suggestion de colocation.
 - **Baromètre du marché** — loyer et prix de vente au m² (médian / moyen) par commune
@@ -284,7 +249,9 @@ utilisateurs au numérique) et des contre-mesures traçables est dans
   l'usager, priorité / statut / assignation, liens WhatsApp + téléphone.
 - **Médiation** — `DisputeMessage` adossé au litige de séquestre ; premier message
   → litige `INSTRUCTION` ; coordonnées masquées comme dans le chat ; l'arbitrage
-  M6 reste la seule voie de règlement.
+  M6 reste la seule voie de règlement. Généralisée à 2 flux depuis M24
+  (`Dispute` à FK nullable multi-séquestre) : location **et** location-vente ;
+  la vente et la courte durée gardent leur traitement propre.
 - **monbail Score** — réputation portable **déterministe** (base 50, bornes 0–100,
   poids fixes, plafonds par motif). `ScoreEvent` append-only, idempotent sur
   `(userId, factKey)`. Indicatif, jamais bloquant. `/compte/score` explique le
@@ -422,13 +389,15 @@ Un nouveau compte créé via `/inscription` démarre au statut KYC _non vérifi�
 parcours `Mon compte › Vérifier mon identité` permet de le faire passer _en cours_,
 puis l'admin le valide depuis `Administration › Vérifications KYC`.
 
-### Parcours & routes livrés (M1 → M12)
+### Parcours & routes livrés (M1 → M24)
 
 Le client **mobile** (`apps/mobile`, M12) consomme les mêmes routes API. Il
 couvre : Auth, Annonces (public), Assistant budget, Séquestre location,
 Messagerie (+ WebSocket), Notifications, Profil — écrans `Rechercher`,
 `annonce/:id`, `Séquestres` + `sequestre/:id`, `Messages` + `conversation/:id`,
-`Alertes`, `Compte`, `connexion` / `inscription` / `mot-de-passe-oublie`.
+`Alertes`, `Compte`, `connexion` / `inscription` / `mot-de-passe-oublie` — et
+affiche correctement les annonces courte durée / location-vente / vidéo de
+visite sans ouvrir leurs parcours de paiement dédiés (laissés au web).
 
 | Domaine                 | API (`/api/…`)                                                                                                                                                                                    | Web                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -449,7 +418,8 @@ Messagerie (+ WebSocket), Notifications, Profil — écrans `Rechercher`,
 | Notifications           | `GET /notifications`, `POST /notifications/:id/lu`, `POST /notifications/tout-lu`                                                                                                                 | `/notifications`                                                                 |
 | Séquestre location      | `POST /escrow`, `GET /escrow`, `GET /escrow/:id`, `POST /escrow/financer`, `POST /escrow/confirmer-entree`, `POST /escrow/litige`                                                                 | `/compte/sequestres`, `/compte/sequestres/:id`                                   |
 | Séquestre vente         | `POST /sequestre-vente`, `GET /sequestre-vente`, `GET /sequestre-vente/:id`, `POST /sequestre-vente/arrhes`, `/compromis`, `/annuler`                                                             | `/compte/sequestres/vente/:id`                                                   |
-| Séquestre (admin)       | `GET /admin/escrow`, `GET /admin/escrow/ventes`, `GET /admin/escrow/integrite`, `POST /admin/escrow/arbitrer`, `POST /admin/escrow/ventes/acte-notarie`, `POST /admin/escrow/relancer-settlement` | `/admin/sequestres`                                                              |
+| Séquestre location-vente (M24) | `POST /sequestre-location-vente`, `GET /sequestre-location-vente[/:id]`, `POST .../financer`, `/confirmer-entree`, `/echeance`, `/option/lever`, `/option/expiree`, `/annuler`, `/litige`, `GET/POST .../:id/mediation` | `/compte/sequestres/location-vente/:id`                                          |
+| Séquestre (admin)       | `GET /admin/escrow`, `GET /admin/escrow/ventes`, `GET /admin/escrow/location-vente`, `GET /admin/escrow/integrite`, `POST /admin/escrow/arbitrer`, `POST /admin/escrow/ventes/acte-notarie`, `POST /admin/escrow/location-vente/{acte-notarie,arbitrer}`, `POST /admin/escrow/relancer-settlement`, `GET /admin/escrow/versements`, `POST /admin/escrow/versements/:id/relancer`, `GET /admin/escrow/solde-cinetpay` | `/admin/sequestres`                                                              |
 | Webhooks paiement       | `POST /webhooks/paiement/:provider` _(public — signature HMAC)_                                                                                                                                   | —                                                                                |
 | Messagerie              | `GET /chat/conversations`, `POST /chat/conversations`, `GET /chat/conversations/:id` (curseur `before=`), `POST /chat/conversations/:id/messages`, `POST /chat/conversations/:id/lu` ; WebSocket namespace `/chat` (`message:new`, `message:read`, `conversation:typing`) | `/compte/messages`, `/compte/messages/:id`                                       |
 | Centre d'aide           | `GET /aide`, `GET /aide/:slug` _(public)_ ; `GET/PUT/DELETE /admin/aide`                                                                                                                                                                                                     | `/aide`, `/aide/:slug`, `/aide/contact`                                          |

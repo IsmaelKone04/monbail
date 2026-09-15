@@ -2214,3 +2214,28 @@ suite E2E `tests/e2e/m24-location-vente.sh` (48 assertions : cycle nominal,
 option non levée à temps, litige + arbitrage, annulation en cours de bail,
 contrôle d'accès) — **48/48**, intégrée à `run.sh`. Suite complète
 **16/16 suites vertes** après un `prisma migrate reset` propre.
+
+## 2026-09-15 — Rafraîchissement en profondeur du README
+
+**Contexte** : le bloc « État d'avancement » du `README.md` s'était constitué
+par accrétion, un paragraphe ajouté à chaque jalon depuis M9 (une vingtaine
+de mentions « Rappel M… » empilées dans une seule citation de ~120 lignes) —
+devenu illisible en un coup d'œil, alors que c'est justement ce que ce bloc
+doit permettre. Contrairement aux touches incrémentales faites à chaque
+jalon (qui restent la bonne pratique en cours de route), ce rafraîchissement
+change la **structure**, pas seulement le contenu.
+
+**Changement** : remplacement de la citation unique par une section
+structurée (`## État d'avancement` + sous-titres) : un résumé d'une phrase,
+un tableau des 4 flux de transaction avec leur séquestre propre, six
+puces thématiques (confiance, marché, paiement, monétisation, contenu
+d'annonce, plateformes) au lieu de la chronologie jalon par jalon — le détail
+daté reste dans `docs/RAPPORT.md`, qui est déjà le document prévu à cet effet
+(§ 5 de `CLAUDE.md`) et n'a pas besoin d'être dupliqué dans le README. Ajouts
+oubliés au passage : location-vente (M24) dans « Fonctionnalités cœur »,
+généralisation de la médiation à ce flux, ligne de la table des routes pour
+`/sequestre-location-vente` + les routes admin location-vente/versements/solde
+CinetPay (absentes depuis M21/M22/M24), titre de la table de routes corrigé
+(« M1 → M12 » → « M1 → M24 »). Aucune section de référence stable (stack,
+installation, sécurité, modèle économique) n'a été touchée — seules l'ossature
+de l'état d'avancement et les sections qu'il avait fait dériver.
