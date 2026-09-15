@@ -82,6 +82,16 @@ mobiles alignées sur Expo SDK 54). Détail :
 - Ajout au portfolio personnel d'Ismaël — volontairement en dernier.
 - Hors roadmap produit : entraînement ML (cahier des charges § 18, dépend du
   volume de données), produits B2B/B2G.
+- **Perspective future (non planifiée)** : version mobile Expo complète, à
+  parité avec le web — dépôt d'annonce (avec photos/vidéo), KYC, les 4 flux
+  de séquestre (location, vente, courte durée, location-vente) et le
+  back-office admin. Techniquement faisable (Expo couvre déjà caméra, upload,
+  vidéo filigranée et coffre-fort sécurisé côté mobile — voir M20/M23), mais
+  le périmètre mobile actuel a été volontairement limité au parcours
+  locataire/acheteur (recherche, séquestre location, messagerie, alertes) à
+  chaque jalon, par choix de produit/vélocité et non par limite technique.
+  Étendre à la parité complète représente un effort de l'ordre d'un nouveau
+  lot multi-jalons, pas un ajout ponctuel.
 
 ---
 
