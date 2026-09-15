@@ -57,6 +57,21 @@ describe('LedgerService.postEntries', () => {
     expect(created()).toHaveLength(0);
   });
 
+  it('écrit locationVenteEscrowId sur chaque écriture (pas de retombée dans un groupe tout-null)', async () => {
+    const { tx, created } = fakeTx();
+    await service.postEntries(tx, {
+      idempotencyKey: 'k-lv',
+      locationVenteEscrowId: 'lv-1',
+      entries: transfert(LedgerAccount.PSP, LedgerAccount.SEQUESTRE, 75_000, 'échéance location-vente'),
+    });
+    const rows = created() as Array<{ escrowId: unknown; locationVenteEscrowId: unknown }>;
+    expect(rows).toHaveLength(2);
+    for (const r of rows) {
+      expect(r.locationVenteEscrowId).toBe('lv-1');
+      expect(r.escrowId).toBeNull();
+    }
+  });
+
   it('est idempotent : un lot déjà présent n’est pas réécrit', async () => {
     const { tx, created } = fakeTx(true);
     const res = await service.postEntries(tx, {

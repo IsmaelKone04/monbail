@@ -129,6 +129,16 @@ export const TransactionType = {
    * `reservations`, séquestre dédié `ShortStayEscrow`.
    */
   COURTE_DUREE: 'COURTE_DUREE',
+  /**
+   * Bail avec option d'achat (« rent-to-own ») : loyer mensuel classique
+   * (`loyerMensuel`, avance, caution réutilisés tels quels), dont une part
+   * disclosée de chaque mensualité est créditée vers un prix d'achat convenu
+   * (`prixConvenu`). L'acheteur-locataire dispose de `dureeOptionMois` pour
+   * lever l'option ; le crédit accumulé est alors versé au vendeur à l'acte
+   * notarié, sinon **acquis au bailleur** (non remboursé) à l'expiration ou en
+   * cas d'annulation. Séquestre dédié `LocationVenteTransaction`.
+   */
+  LOCATION_VENTE: 'LOCATION_VENTE',
 } as const;
 export type TransactionType = (typeof TransactionType)[keyof typeof TransactionType];
 
@@ -336,6 +346,28 @@ export const ShortStayEscrowState = {
 export type ShortStayEscrowState =
   (typeof ShortStayEscrowState)[keyof typeof ShortStayEscrowState];
 
+/**
+ * Machine à états du séquestre **location-vente** — flux distinct des trois
+ * autres. Entrée dans les lieux adossée à la location classique (avance,
+ * caution) ; sortie adossée à la vente (acte notarié constaté par un admin).
+ * Entre les deux, `BAIL_ACTIF` héberge les échéances mensuelles qui accumulent
+ * le crédit-achat, sans changer d'état. Voir `location-vente-escrow-state-machine.ts`.
+ */
+export const LocationVenteEscrowState = {
+  INITIEE: 'INITIEE',
+  PAIEMENT_EN_ATTENTE: 'PAIEMENT_EN_ATTENTE',
+  FONDS_SECURISES: 'FONDS_SECURISES',
+  BAIL_ACTIF: 'BAIL_ACTIF',
+  OPTION_LEVEE: 'OPTION_LEVEE',
+  ACTE_NOTARIE: 'ACTE_NOTARIE',
+  OPTION_EXPIREE: 'OPTION_EXPIREE',
+  REMBOURSEMENT_LOCATAIRE: 'REMBOURSEMENT_LOCATAIRE',
+  LITIGE: 'LITIGE',
+  CLOTUREE: 'CLOTUREE',
+} as const;
+export type LocationVenteEscrowState =
+  (typeof LocationVenteEscrowState)[keyof typeof LocationVenteEscrowState];
+
 export const MobileMoneyOperator = {
   ORANGE: 'ORANGE',
   MTN: 'MTN',
@@ -450,6 +482,7 @@ export type SalePackTaskStatus =
 export const ReceiptType = {
   COMMISSION_SEQUESTRE_LOCATION: 'COMMISSION_SEQUESTRE_LOCATION',
   COMMISSION_SEQUESTRE_VENTE: 'COMMISSION_SEQUESTRE_VENTE',
+  COMMISSION_SEQUESTRE_LOCATION_VENTE: 'COMMISSION_SEQUESTRE_LOCATION_VENTE',
   BOOST_ANNONCE: 'BOOST_ANNONCE',
   PACK_VENTE_SECURISEE: 'PACK_VENTE_SECURISEE',
 } as const;

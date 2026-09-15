@@ -148,6 +148,71 @@ describe('createListingSchema — vente', () => {
   });
 });
 
+const locationVente = {
+  titre: 'Maison 4 pièces à Cocody Riviera, option d’achat',
+  description: 'Maison familiale proposée en bail avec option d’achat, quartier calme et sécurisé.',
+  transactionType: 'LOCATION_VENTE' as const,
+  type: 'MAISON' as const,
+  commune: 'COCODY' as const,
+  quartier: 'Riviera',
+  adresseDeclaree: 'Rue des Jardins, lot 45',
+  geo: { lat: 5.36, lng: -3.96 },
+  surfaceM2: 140,
+  nombrePieces: 4,
+  meuble: false,
+  loyerMensuel: 350_000,
+  avanceDemandee: 700_000,
+  cautionDemandee: 700_000,
+  indivision: false,
+  referenceFonciere: 'ACDCOCODYRIVIERA45',
+  prixConvenu: 45_000_000,
+  partAchatPourcentage: 30,
+  dureeOptionMois: 36,
+  photos: ['annonces/u/1.jpg', 'annonces/u/2.jpg', 'annonces/u/3.jpg'],
+};
+
+describe('createListingSchema — location-vente', () => {
+  it('accepte une location-vente complète', () => {
+    const r = createListingSchema.safeParse(locationVente);
+    expect(r.success).toBe(true);
+  });
+
+  it('refuse une location-vente sans référence foncière', () => {
+    const { referenceFonciere: _r, ...sansRef } = locationVente;
+    const r = createListingSchema.safeParse(sansRef);
+    expect(r.success).toBe(false);
+  });
+
+  it('refuse une location-vente sans prix convenu, part ou durée d’option', () => {
+    const { prixConvenu: _p, ...sansPrix } = locationVente;
+    expect(createListingSchema.safeParse(sansPrix).success).toBe(false);
+    const { partAchatPourcentage: _pa, ...sansPart } = locationVente;
+    expect(createListingSchema.safeParse(sansPart).success).toBe(false);
+    const { dureeOptionMois: _d, ...sansDuree } = locationVente;
+    expect(createListingSchema.safeParse(sansDuree).success).toBe(false);
+  });
+
+  it('refuse un prix de vente sur une location-vente', () => {
+    const r = createListingSchema.safeParse({ ...locationVente, prixVente: 45_000_000 });
+    expect(r.success).toBe(false);
+  });
+
+  it('applique le plafond loi 2019-576 à l’avance et la caution', () => {
+    const r = createListingSchema.safeParse({ ...locationVente, avanceDemandee: 1_400_000 });
+    expect(r.success).toBe(false);
+  });
+
+  it('ne s’applique qu’à un logement (habitation)', () => {
+    const r = createListingSchema.safeParse({
+      ...locationVente,
+      type: 'MAGASIN',
+      surfaceM2: 30,
+      nombrePieces: undefined,
+    });
+    expect(r.success).toBe(false);
+  });
+});
+
 const courteDuree = {
   titre: 'Studio meublé courte durée à Marcory Zone 4',
   description: 'Studio climatisé, wifi, cuisine équipée, à deux pas des restaurants de la Zone 4.',

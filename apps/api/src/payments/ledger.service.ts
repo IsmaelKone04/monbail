@@ -20,6 +20,7 @@ export interface PostEntriesInput {
   escrowId?: string | null;
   saleEscrowId?: string | null;
   reservationEscrowId?: string | null;
+  locationVenteEscrowId?: string | null;
   entries: LedgerEntryDraft[];
   metadata?: Prisma.InputJsonValue;
 }
@@ -28,6 +29,7 @@ interface IntegrityRow {
   escrowId: string | null;
   saleEscrowId: string | null;
   reservationEscrowId: string | null;
+  locationVenteEscrowId: string | null;
   debit: bigint;
   credit: bigint;
 }
@@ -61,6 +63,7 @@ export class LedgerService {
         escrowId: input.escrowId ?? null,
         saleEscrowId: input.saleEscrowId ?? null,
         reservationEscrowId: input.reservationEscrowId ?? null,
+        locationVenteEscrowId: input.locationVenteEscrowId ?? null,
         account: e.account,
         direction: e.direction,
         amountXof: e.amountXof,
@@ -82,6 +85,13 @@ export class LedgerService {
     reservationEscrowId: string,
   ): Promise<Record<LedgerAccount, number>> {
     return this.soldesPour({ reservationEscrowId });
+  }
+
+  /** Solde net par compte pour un séquestre de location-vente (débit − crédit). */
+  async soldesLocationVenteEscrow(
+    locationVenteEscrowId: string,
+  ): Promise<Record<LedgerAccount, number>> {
+    return this.soldesPour({ locationVenteEscrowId });
   }
 
   private async soldesPour(
@@ -109,18 +119,25 @@ export class LedgerService {
       escrowId: string | null;
       saleEscrowId: string | null;
       reservationEscrowId: string | null;
+      locationVenteEscrowId: string | null;
       ecart: number;
     }>
   > {
+    // Les 4 colonnes de rattachement DOIVENT toutes figurer au GROUP BY : sinon
+    // toutes les écritures d'un flux dont la colonne manque retombent dans un
+    // même groupe "tout-null" commun, et une anomalie individuelle peut être
+    // masquée par une autre qui la compense dans l'autre sens (faux négatif
+    // silencieux sur ce filet de sécurité comptable).
     const rows = await this.prisma.$queryRaw<IntegrityRow[]>(Prisma.sql`
       SELECT
         "escrowId",
         "saleEscrowId",
         "reservationEscrowId",
+        "locationVenteEscrowId",
         COALESCE(SUM(CASE WHEN "direction" = 'DEBIT'  THEN "amountXof" ELSE 0 END), 0) AS "debit",
         COALESCE(SUM(CASE WHEN "direction" = 'CREDIT' THEN "amountXof" ELSE 0 END), 0) AS "credit"
       FROM "public"."LedgerEntry"
-      GROUP BY "escrowId", "saleEscrowId", "reservationEscrowId"
+      GROUP BY "escrowId", "saleEscrowId", "reservationEscrowId", "locationVenteEscrowId"
       HAVING COALESCE(SUM(CASE WHEN "direction" = 'DEBIT'  THEN "amountXof" ELSE 0 END), 0)
            <> COALESCE(SUM(CASE WHEN "direction" = 'CREDIT' THEN "amountXof" ELSE 0 END), 0)
     `);
@@ -128,6 +145,7 @@ export class LedgerService {
       escrowId: r.escrowId,
       saleEscrowId: r.saleEscrowId,
       reservationEscrowId: r.reservationEscrowId,
+      locationVenteEscrowId: r.locationVenteEscrowId,
       ecart: Number(r.debit) - Number(r.credit),
     }));
   }

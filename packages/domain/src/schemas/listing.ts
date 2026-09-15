@@ -2,6 +2,11 @@ import { z } from 'zod';
 import {
   LISTING_PHOTO_MAX,
   LISTING_PHOTO_MIN,
+  LOCATION_VENTE_DUREE_OPTION_MOIS_MAX,
+  LOCATION_VENTE_DUREE_OPTION_MOIS_MIN,
+  LOCATION_VENTE_PART_ACHAT_MAX_PCT,
+  LOCATION_VENTE_PRIX_MAX,
+  LOCATION_VENTE_PRIX_MIN,
   RENT_MAX,
   RENT_MIN,
   SALE_PRICE_MAX,
@@ -10,6 +15,7 @@ import {
 } from '../constants.js';
 import {
   courteDureeApplicable,
+  locationVenteApplicable,
   meubleApplicable,
   plafondsLegauxApplicables,
   regleDeType,
@@ -65,6 +71,19 @@ const listingCore = z.object({
   prixVente: z.number().int().min(SALE_PRICE_MIN).max(SALE_PRICE_MAX).optional(),
   /** Bien détenu en indivision successorale ? Déclaration obligatoire (source de litiges). */
   indivision: z.boolean().default(false),
+
+  // ── Location-vente (bail avec option d'achat) ──────────────────────────────
+  /** Prix d'achat convenu si l'option est levée — réservé à `LOCATION_VENTE`. */
+  prixConvenu: z.number().int().min(LOCATION_VENTE_PRIX_MIN).max(LOCATION_VENTE_PRIX_MAX).optional(),
+  /** Part (%) de chaque mensualité créditée vers `prixConvenu`. */
+  partAchatPourcentage: z.number().int().min(1).max(LOCATION_VENTE_PART_ACHAT_MAX_PCT).optional(),
+  /** Durée (mois) pendant laquelle l'option d'achat peut être levée. */
+  dureeOptionMois: z
+    .number()
+    .int()
+    .min(LOCATION_VENTE_DUREE_OPTION_MOIS_MIN)
+    .max(LOCATION_VENTE_DUREE_OPTION_MOIS_MAX)
+    .optional(),
 
   // ── Location meublée courte durée ───────────────────────────────────────────
   /** Conditions du séjour — obligatoire et réservé à `transactionType = COURTE_DUREE`. */
@@ -143,7 +162,15 @@ export const createListingSchema = listingCore.superRefine((v, ctx) => {
         message: 'La location courte durée ne concerne qu’un logement (habitation).',
       });
     }
-    for (const champ of ['loyerMensuel', 'avanceDemandee', 'cautionDemandee', 'prixVente'] as const) {
+    for (const champ of [
+      'loyerMensuel',
+      'avanceDemandee',
+      'cautionDemandee',
+      'prixVente',
+      'prixConvenu',
+      'partAchatPourcentage',
+      'dureeOptionMois',
+    ] as const) {
       if (v[champ] !== undefined) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -184,12 +211,19 @@ export const createListingSchema = listingCore.superRefine((v, ctx) => {
         message: 'Indiquez la caution demandée (0 si aucune).',
       });
     }
-    if (v.prixVente !== undefined) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['prixVente'],
-        message: 'Une annonce de location ne comporte pas de prix de vente.',
-      });
+    for (const champ of [
+      'prixVente',
+      'prixConvenu',
+      'partAchatPourcentage',
+      'dureeOptionMois',
+    ] as const) {
+      if (v[champ] !== undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: [champ],
+          message: 'Une annonce de location classique ne comporte ni prix de vente, ni option d’achat.',
+        });
+      }
     }
     // ── Plafonds loi n°2019-576 : bail d'habitation seulement ───────────────
     if (
@@ -220,12 +254,19 @@ export const createListingSchema = listingCore.superRefine((v, ctx) => {
         message: 'Indiquez le prix de vente.',
       });
     }
-    for (const champ of ['loyerMensuel', 'avanceDemandee', 'cautionDemandee'] as const) {
+    for (const champ of [
+      'loyerMensuel',
+      'avanceDemandee',
+      'cautionDemandee',
+      'prixConvenu',
+      'partAchatPourcentage',
+      'dureeOptionMois',
+    ] as const) {
       if (v[champ] !== undefined) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [champ],
-          message: 'Une annonce de vente ne comporte pas de loyer, d’avance ni de caution.',
+          message: 'Une annonce de vente ne comporte pas de loyer, d’avance, de caution ni d’option d’achat.',
         });
       }
     }
@@ -236,6 +277,63 @@ export const createListingSchema = listingCore.superRefine((v, ctx) => {
         path: ['referenceFonciere'],
         message:
           'Une référence foncière (ACD, lettre d’attribution, titre foncier) est obligatoire pour une vente.',
+      });
+    }
+  } else if (v.transactionType === TransactionType.LOCATION_VENTE) {
+    // ── Location-vente (bail avec option d'achat) ───────────────────────────
+    if (!locationVenteApplicable(v.type)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['type'],
+        message: 'La location-vente ne concerne qu’un logement (habitation).',
+      });
+    }
+    for (const [champ, message] of [
+      ['loyerMensuel', 'Indiquez la mensualité.'],
+      ['avanceDemandee', 'Indiquez l’avance demandée (0 si aucune).'],
+      ['cautionDemandee', 'Indiquez la caution demandée (0 si aucune).'],
+      ['prixConvenu', 'Indiquez le prix d’achat convenu.'],
+      ['partAchatPourcentage', 'Indiquez la part de chaque mensualité créditée vers le prix d’achat.'],
+      ['dureeOptionMois', 'Indiquez la durée de l’option d’achat, en mois.'],
+    ] as const) {
+      if (v[champ] === undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: [champ], message });
+      }
+    }
+    if (v.prixVente !== undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['prixVente'],
+        message: 'La location-vente utilise le prix d’achat convenu, pas le prix de vente.',
+      });
+    }
+    // ── Plafonds loi n°2019-576 : mêmes colonnes avance/caution qu’un bail ──
+    if (
+      plafondsLegauxApplicables(v.transactionType, v.type) &&
+      v.loyerMensuel !== undefined &&
+      v.avanceDemandee !== undefined &&
+      v.cautionDemandee !== undefined
+    ) {
+      const legal = verifierAvanceCaution({
+        loyerMensuel: v.loyerMensuel,
+        avance: v.avanceDemandee,
+        caution: v.cautionDemandee,
+      });
+      if (!legal.conforme) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['avanceDemandee'],
+          message: legal.violations.join(' '),
+        });
+      }
+    }
+    // Comme la vente dont elle partage l'issue, la location-vente exige une preuve foncière.
+    if (!v.referenceFonciere) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['referenceFonciere'],
+        message:
+          'Une référence foncière (ACD, lettre d’attribution, titre foncier) est obligatoire pour une location-vente.',
       });
     }
   }
@@ -266,6 +364,14 @@ export const updateListingSchema = z
     avanceDemandee: z.number().int().nonnegative().optional(),
     cautionDemandee: z.number().int().nonnegative().optional(),
     prixVente: z.number().int().min(SALE_PRICE_MIN).max(SALE_PRICE_MAX).optional(),
+    prixConvenu: z.number().int().min(LOCATION_VENTE_PRIX_MIN).max(LOCATION_VENTE_PRIX_MAX).optional(),
+    partAchatPourcentage: z.number().int().min(1).max(LOCATION_VENTE_PART_ACHAT_MAX_PCT).optional(),
+    dureeOptionMois: z
+      .number()
+      .int()
+      .min(LOCATION_VENTE_DUREE_OPTION_MOIS_MIN)
+      .max(LOCATION_VENTE_DUREE_OPTION_MOIS_MAX)
+      .optional(),
     /** Conditions du séjour — accepté seulement sur une annonce `COURTE_DUREE`. */
     courteDuree: courteDureeTermsSchema.optional(),
   })
@@ -343,6 +449,8 @@ export const listingSummarySchema = z.object({
   prixVenteM2: z.number().nullable(),
   /** Tarif à la journée (FCFA) — non nul uniquement pour une annonce `COURTE_DUREE`. */
   tarifJournee: z.number().nullable(),
+  /** Prix d'achat convenu (FCFA) — non nul uniquement pour une annonce `LOCATION_VENTE`. */
+  prixConvenu: z.number().nullable(),
   status: z.nativeEnum(ListingStatus),
   verificationLevel: z.nativeEnum(VerificationLevel),
   zoneNonDesservie: z.boolean(),
@@ -366,6 +474,10 @@ export const listingSchema = listingSummarySchema.extend({
   avanceMois: z.number().nullable(),
   cautionMois: z.number().nullable(),
   indivision: z.boolean(),
+  /** Part (%) de chaque mensualité créditée vers `prixConvenu` — `LOCATION_VENTE` uniquement. */
+  partAchatPourcentage: z.number().nullable(),
+  /** Durée (mois) de l'option d'achat — `LOCATION_VENTE` uniquement. */
+  dureeOptionMois: z.number().nullable(),
   /** Conditions du séjour — non nul uniquement pour une annonce `COURTE_DUREE`. */
   courteDuree: courteDureeTermsViewSchema.nullable(),
   /** Quels rattachements sont au dossier (valeurs masquées côté public). */

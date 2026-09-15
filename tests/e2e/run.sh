@@ -23,7 +23,7 @@ cd "$(dirname "$0")/../.."
 # les inscriptions des scripts suivants.
 # Toutes les suites sont tenues à jour et vertes (m2/m3/m4a réalignées sur le
 # schéma d'annonce courant au jalon M22).
-GREEN=(m2 m3 m4a m6-sequestre m21-versements m7-chat m8-confiance m9-monetisation m10-prix-suggere m11-services m13-mot-de-passe m14-localisation m15-courte-duree m16-formulaire-annonce m5-security)
+GREEN=(m2 m3 m4a m6-sequestre m21-versements m24-location-vente m7-chat m8-confiance m9-monetisation m10-prix-suggere m11-services m13-mot-de-passe m14-localisation m15-courte-duree m16-formulaire-annonce m5-security)
 
 RESEED=${E2E_RESEED:-1}
 reseed() {

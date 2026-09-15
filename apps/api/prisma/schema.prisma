@@ -92,6 +92,7 @@ enum TransactionType {
   LOCATION
   VENTE
   COURTE_DUREE
+  LOCATION_VENTE
 
   @@schema("public")
 }
@@ -125,6 +126,21 @@ enum ShortStayEscrowState {
   SEJOUR_EN_COURS
   FONDS_LIBERES
   ANNULATION_REMBOURSEMENT
+  LITIGE
+  CLOTUREE
+
+  @@schema("public")
+}
+
+enum LocationVenteEscrowState {
+  INITIEE
+  PAIEMENT_EN_ATTENTE
+  FONDS_SECURISES
+  BAIL_ACTIF
+  OPTION_LEVEE
+  ACTE_NOTARIE
+  OPTION_EXPIREE
+  REMBOURSEMENT_LOCATAIRE
   LITIGE
   CLOTUREE
 
@@ -464,6 +480,7 @@ enum SalePackTaskStatus {
 enum ReceiptType {
   COMMISSION_SEQUESTRE_LOCATION
   COMMISSION_SEQUESTRE_VENTE
+  COMMISSION_SEQUESTRE_LOCATION_VENTE
   BOOST_ANNONCE
   PACK_VENTE_SECURISEE
 
@@ -553,47 +570,50 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  refreshTokens               RefreshToken[]
-  passwordResetTokens         PasswordResetToken[]
-  kycDocuments                KycDocument[]            @relation("KycOwner")
-  kycReviews                  KycDocument[]            @relation("KycReviewer")
-  mobileMoneyAccounts         MobileMoneyAccount[]
-  organisationMemberships     OrganisationMember[]
-  ownedOrganisations          Organisation[]           @relation("OrgOwner")
-  listings                    Listing[]                @relation("ListingOwner")
-  moderatedListings           ListingModeration[]
-  verificationVisits          VerificationVisit[]      @relation("VisitAgent")
-  savedSearches               SavedSearch[]
-  contactUnlocks              ContactUnlock[]
-  conversationsAsLocataire    Conversation[]           @relation("ConvLocataire")
-  conversationsAsProprietaire Conversation[]           @relation("ConvProprietaire")
-  messages                    Message[]
-  escrowsAsLocataire          EscrowTransaction[]      @relation("EscrowLocataire")
-  escrowsAsProprietaire       EscrowTransaction[]      @relation("EscrowProprietaire")
-  escrowEvents                EscrowEvent[]
-  saleEscrowsAsAcheteur       SaleEscrowTransaction[]  @relation("SaleEscrowAcheteur")
-  saleEscrowsAsVendeur        SaleEscrowTransaction[]  @relation("SaleEscrowVendeur")
-  saleEscrowEvents            SaleEscrowEvent[]        @relation("SaleEscrowActor")
-  reservationsAsVoyageur      Reservation[]            @relation("ReservationVoyageur")
-  reservationsAsHote          Reservation[]            @relation("ReservationHote")
-  shortStayEscrowsAsVoyageur  ReservationEscrow[]      @relation("ShortStayEscrowVoyageur")
-  shortStayEscrowsAsHote      ReservationEscrow[]      @relation("ShortStayEscrowHote")
-  shortStayEscrowEvents       ReservationEscrowEvent[] @relation("ShortStayEscrowActor")
-  disputesOpened              Dispute[]                @relation("DisputeOpener")
-  disputesArbitrated          Dispute[]                @relation("DisputeArbitre")
-  disputeMessages             DisputeMessage[]         @relation("DisputeMessageAuthor")
-  listingReports              ListingReport[]
-  auditLogs                   AuditLog[]
-  notifications               Notification[]
-  supportTicketsRequested     SupportTicket[]          @relation("SupportRequester")
-  supportTicketsAssigned      SupportTicket[]          @relation("SupportAssignee")
-  supportMessages             SupportMessage[]         @relation("SupportAuthor")
-  scoreEvents                 ScoreEvent[]
-  listingBoosts               ListingBoost[]
-  salePackOrders              SalePackOrder[]
-  receipts                    Receipt[]
-  pricingUpdates              PricingConfig[]
-  serviceRequests             ServiceRequest[]
+  refreshTokens                           RefreshToken[]
+  passwordResetTokens                     PasswordResetToken[]
+  kycDocuments                            KycDocument[]              @relation("KycOwner")
+  kycReviews                              KycDocument[]              @relation("KycReviewer")
+  mobileMoneyAccounts                     MobileMoneyAccount[]
+  organisationMemberships                 OrganisationMember[]
+  ownedOrganisations                      Organisation[]             @relation("OrgOwner")
+  listings                                Listing[]                  @relation("ListingOwner")
+  moderatedListings                       ListingModeration[]
+  verificationVisits                      VerificationVisit[]        @relation("VisitAgent")
+  savedSearches                           SavedSearch[]
+  contactUnlocks                          ContactUnlock[]
+  conversationsAsLocataire                Conversation[]             @relation("ConvLocataire")
+  conversationsAsProprietaire             Conversation[]             @relation("ConvProprietaire")
+  messages                                Message[]
+  escrowsAsLocataire                      EscrowTransaction[]        @relation("EscrowLocataire")
+  escrowsAsProprietaire                   EscrowTransaction[]        @relation("EscrowProprietaire")
+  escrowEvents                            EscrowEvent[]
+  saleEscrowsAsAcheteur                   SaleEscrowTransaction[]    @relation("SaleEscrowAcheteur")
+  saleEscrowsAsVendeur                    SaleEscrowTransaction[]    @relation("SaleEscrowVendeur")
+  saleEscrowEvents                        SaleEscrowEvent[]          @relation("SaleEscrowActor")
+  locationVenteEscrowsAsAcheteurLocataire LocationVenteTransaction[] @relation("LocationVenteAcheteurLocataire")
+  locationVenteEscrowsAsBailleur          LocationVenteTransaction[] @relation("LocationVenteBailleur")
+  locationVenteEscrowEvents               LocationVenteEvent[]
+  reservationsAsVoyageur                  Reservation[]              @relation("ReservationVoyageur")
+  reservationsAsHote                      Reservation[]              @relation("ReservationHote")
+  shortStayEscrowsAsVoyageur              ReservationEscrow[]        @relation("ShortStayEscrowVoyageur")
+  shortStayEscrowsAsHote                  ReservationEscrow[]        @relation("ShortStayEscrowHote")
+  shortStayEscrowEvents                   ReservationEscrowEvent[]   @relation("ShortStayEscrowActor")
+  disputesOpened                          Dispute[]                  @relation("DisputeOpener")
+  disputesArbitrated                      Dispute[]                  @relation("DisputeArbitre")
+  disputeMessages                         DisputeMessage[]           @relation("DisputeMessageAuthor")
+  listingReports                          ListingReport[]
+  auditLogs                               AuditLog[]
+  notifications                           Notification[]
+  supportTicketsRequested                 SupportTicket[]            @relation("SupportRequester")
+  supportTicketsAssigned                  SupportTicket[]            @relation("SupportAssignee")
+  supportMessages                         SupportMessage[]           @relation("SupportAuthor")
+  scoreEvents                             ScoreEvent[]
+  listingBoosts                           ListingBoost[]
+  salePackOrders                          SalePackOrder[]
+  receipts                                Receipt[]
+  pricingUpdates                          PricingConfig[]
+  serviceRequests                         ServiceRequest[]
 
   @@index([role])
   @@index([kycStatus])
@@ -745,11 +765,16 @@ model Listing {
   meuble       Boolean @default(false)
 
   // Location : renseignés pour transactionType = LOCATION.
-  loyerMensuel    Int?
-  avanceDemandee  Int?
-  cautionDemandee Int?
+  loyerMensuel         Int?
+  avanceDemandee       Int?
+  cautionDemandee      Int?
   // Vente : renseigné pour transactionType = VENTE.
-  prixVente       Int?
+  prixVente            Int?
+  // Location-vente : renseignés pour transactionType = LOCATION_VENTE, en plus de
+  // loyerMensuel/avanceDemandee/cautionDemandee ci-dessus (réutilisés tels quels).
+  prixConvenu          Int?
+  partAchatPourcentage Int?
+  dureeOptionMois      Int?
 
   // Rattachement du bien à une adresse réelle (anti double-location). Au moins un
   // identifiant est exigé — SAUF si `zoneNonDesservie` : les quartiers en extension
@@ -799,27 +824,29 @@ model Listing {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  photos             ListingPhoto[]
-  video              ListingVideo?
-  moderations        ListingModeration[]
-  reports            ListingReport[]
-  visits             VerificationVisit[]
-  contactUnlocks     ContactUnlock[]
-  conversations      Conversation[]
-  escrows            EscrowTransaction[]
-  saleEscrows        SaleEscrowTransaction[]
-  lifecycleEvents    ListingLifecycleEvent[]
-  savedSearchHits    SavedSearchHit[]
-  boosts             ListingBoost[]
-  salePackOrders     SalePackOrder[]
-  reservations       Reservation[]
-  availabilityBlocks ListingAvailabilityBlock[]
+  photos               ListingPhoto[]
+  video                ListingVideo?
+  moderations          ListingModeration[]
+  reports              ListingReport[]
+  visits               VerificationVisit[]
+  contactUnlocks       ContactUnlock[]
+  conversations        Conversation[]
+  escrows              EscrowTransaction[]
+  saleEscrows          SaleEscrowTransaction[]
+  locationVenteEscrows LocationVenteTransaction[]
+  lifecycleEvents      ListingLifecycleEvent[]
+  savedSearchHits      SavedSearchHit[]
+  boosts               ListingBoost[]
+  salePackOrders       SalePackOrder[]
+  reservations         Reservation[]
+  availabilityBlocks   ListingAvailabilityBlock[]
 
   @@index([status, commune])
   @@index([commune, propertyType])
   @@index([transactionType, category, commune])
   @@index([loyerMensuel])
   @@index([prixVente])
+  @@index([prixConvenu])
   @@index([ownerId])
   @@index([compteurCie])
   @@index([compteurSodeci])
@@ -1087,28 +1114,30 @@ model EscrowEvent {
 }
 
 model Payment {
-  id                  String                 @id @default(uuid()) @db.Uuid
-  escrowId            String?                @db.Uuid
-  escrow              EscrowTransaction?     @relation(fields: [escrowId], references: [id])
-  saleEscrowId        String?                @db.Uuid
-  saleEscrow          SaleEscrowTransaction? @relation(fields: [saleEscrowId], references: [id])
-  reservationEscrowId String?                @db.Uuid
-  reservationEscrow   ReservationEscrow?     @relation(fields: [reservationEscrowId], references: [id])
-  purpose             PaymentPurpose
-  provider            String // "simulator" | "cinetpay" | "bizao"
-  providerRef         String?                @unique
+  id                    String                    @id @default(uuid()) @db.Uuid
+  escrowId              String?                   @db.Uuid
+  escrow                EscrowTransaction?        @relation(fields: [escrowId], references: [id])
+  saleEscrowId          String?                   @db.Uuid
+  saleEscrow            SaleEscrowTransaction?    @relation(fields: [saleEscrowId], references: [id])
+  reservationEscrowId   String?                   @db.Uuid
+  reservationEscrow     ReservationEscrow?        @relation(fields: [reservationEscrowId], references: [id])
+  locationVenteEscrowId String?                   @db.Uuid
+  locationVenteEscrow   LocationVenteTransaction? @relation(fields: [locationVenteEscrowId], references: [id])
+  purpose               PaymentPurpose
+  provider              String // "simulator" | "cinetpay" | "bizao"
+  providerRef           String?                   @unique
   // Clé d'idempotence de l'initiation : une même intention de paiement ne crée
   // qu'un seul Payment, même en cas de double-clic ou de reprise réseau.
-  idempotencyKey      String?                @unique
-  operator            MobileMoneyOperator?
-  payerPhone          String? // numéro Mobile Money du payeur (nominatif — flux financier)
-  amount              Int
-  currency            String                 @default("XOF")
-  status              PaymentStatus          @default(EN_ATTENTE)
-  initiatedAt         DateTime               @default(now())
-  settledAt           DateTime?
-  failureReason       String?
-  rawWebhook          Json?
+  idempotencyKey        String?                   @unique
+  operator              MobileMoneyOperator?
+  payerPhone            String? // numéro Mobile Money du payeur (nominatif — flux financier)
+  amount                Int
+  currency              String                    @default("XOF")
+  status                PaymentStatus             @default(EN_ATTENTE)
+  initiatedAt           DateTime                  @default(now())
+  settledAt             DateTime?
+  failureReason         String?
+  rawWebhook            Json?
 
   contactUnlock ContactUnlock?
   events        PaymentEvent[]
@@ -1119,6 +1148,7 @@ model Payment {
   @@index([escrowId])
   @@index([saleEscrowId])
   @@index([reservationEscrowId])
+  @@index([locationVenteEscrowId])
   @@index([status])
   @@schema("public")
 }
@@ -1146,27 +1176,30 @@ model PaymentEvent {
 // Grand livre append-only en partie double. AUCUN update, AUCUN delete.
 // Invariant vérifié par un job : pour toute transaction, Σ DEBIT = Σ CREDIT.
 model LedgerEntry {
-  id                  String                 @id @default(uuid()) @db.Uuid
-  escrowId            String?                @db.Uuid
-  escrow              EscrowTransaction?     @relation(fields: [escrowId], references: [id])
-  saleEscrowId        String?                @db.Uuid
-  saleEscrow          SaleEscrowTransaction? @relation(fields: [saleEscrowId], references: [id])
-  reservationEscrowId String?                @db.Uuid
-  reservationEscrow   ReservationEscrow?     @relation(fields: [reservationEscrowId], references: [id])
-  account             LedgerAccount
-  direction           LedgerDirection
-  amountXof           Int
-  currency            String                 @default("XOF")
-  reference           String
+  id                    String                    @id @default(uuid()) @db.Uuid
+  escrowId              String?                   @db.Uuid
+  escrow                EscrowTransaction?        @relation(fields: [escrowId], references: [id])
+  saleEscrowId          String?                   @db.Uuid
+  saleEscrow            SaleEscrowTransaction?    @relation(fields: [saleEscrowId], references: [id])
+  reservationEscrowId   String?                   @db.Uuid
+  reservationEscrow     ReservationEscrow?        @relation(fields: [reservationEscrowId], references: [id])
+  locationVenteEscrowId String?                   @db.Uuid
+  locationVenteEscrow   LocationVenteTransaction? @relation(fields: [locationVenteEscrowId], references: [id])
+  account               LedgerAccount
+  direction             LedgerDirection
+  amountXof             Int
+  currency              String                    @default("XOF")
+  reference             String
   // Clé d'idempotence du LOT d'écritures (une transition = un lot). Empêche de
   // rejouer deux fois la même ventilation.
-  idempotencyKey      String
-  metadata            Json?
-  createdAt           DateTime               @default(now())
+  idempotencyKey        String
+  metadata              Json?
+  createdAt             DateTime                  @default(now())
 
   @@index([escrowId])
   @@index([saleEscrowId])
   @@index([reservationEscrowId])
+  @@index([locationVenteEscrowId])
   @@index([idempotencyKey])
   @@index([account, createdAt])
   @@schema("public")
@@ -1236,38 +1269,125 @@ model SaleEscrowEvent {
   @@schema("public")
 }
 
+// ──────────────────────────────────────────────────────────────────────────────
+// Séquestre de LOCATION-VENTE (bail avec option d'achat) — entrée adossée à la
+// location classique, sortie adossée à la vente (acte notarié constaté par un
+// admin). `BAIL_ACTIF` héberge les échéances mensuelles qui accumulent le
+// crédit-achat, sans changer d'état.
+// ──────────────────────────────────────────────────────────────────────────────
+
+model LocationVenteTransaction {
+  id                  String  @id @default(uuid()) @db.Uuid
+  listingId           String  @db.Uuid
+  listing             Listing @relation(fields: [listingId], references: [id])
+  acheteurLocataireId String  @db.Uuid
+  acheteurLocataire   User    @relation("LocationVenteAcheteurLocataire", fields: [acheteurLocataireId], references: [id])
+  bailleurId          String  @db.Uuid
+  bailleur            User    @relation("LocationVenteBailleur", fields: [bailleurId], references: [id])
+
+  state LocationVenteEscrowState @default(INITIEE)
+
+  loyerMensuel         Int
+  avance               Int
+  caution              Int
+  fraisService         Int
+  prixConvenu          Int
+  partAchatPourcentage Int
+  dureeOptionMois      Int
+  currency             String @default("XOF")
+
+  // Détenu en séquestre — libéré au vendeur (option levée) ou au bailleur (option
+  // non levée / annulée), jamais versé mensuellement au bailleur.
+  montantCreditAchatAccumule Int @default(0)
+  nombreEcheancesPayees      Int @default(0)
+
+  fondsSecurisesAt DateTime?
+  // L'entrée dans les lieux est constatée immédiatement (pas de délai de
+  // rétractation façon location classique — cohérent avec le choix « V1
+  // manuelle, sans automatisation » de ce jalon).
+  bailActifAt      DateTime?
+  // Calculée à l'entrée dans les lieux : bailActifAt + dureeOptionMois.
+  dateLimiteOption DateTime?
+  optionLeveeAt        DateTime?
+  acteNotarieAt        DateTime?
+  optionExpireeAt      DateTime?
+  clotureeAt           DateTime?
+
+  compromisReference String?
+  notaireNom         String?
+  notaireContact     String?
+  acteReference      String?
+  annulationMotif    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  events               LocationVenteEvent[]
+  payments             Payment[]
+  ledgerEntries        LedgerEntry[]
+  deposit              Deposit?
+  dispute              Dispute?
+  guaranteeFundEntries GuaranteeFundEntry[]
+
+  @@index([state])
+  @@index([acheteurLocataireId])
+  @@index([bailleurId])
+  @@index([listingId])
+  @@schema("public")
+}
+
+model LocationVenteEvent {
+  id            String                   @id @default(uuid()) @db.Uuid
+  transactionId String                   @db.Uuid
+  transaction   LocationVenteTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  fromState     LocationVenteEscrowState
+  toState       LocationVenteEscrowState
+  evenement     String
+  actorId       String?                  @db.Uuid
+  actor         User?                    @relation(fields: [actorId], references: [id])
+  payload       Json?
+  createdAt     DateTime                 @default(now())
+
+  @@index([transactionId, createdAt])
+  @@schema("public")
+}
+
 model Deposit {
-  id               String            @id @default(uuid()) @db.Uuid
-  escrowId         String            @unique @db.Uuid
-  escrow           EscrowTransaction @relation(fields: [escrowId], references: [id], onDelete: Cascade)
-  montant          Int
-  currency         String            @default("XOF")
-  state            DepositState      @default(DETENUE)
-  heldSince        DateTime          @default(now())
-  releasedAt       DateTime?
-  partLocataire    Int?
-  partProprietaire Int?
-  note             String?
+  id                    String                    @id @default(uuid()) @db.Uuid
+  escrowId              String?                   @unique @db.Uuid
+  escrow                EscrowTransaction?        @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  locationVenteEscrowId String?                   @unique @db.Uuid
+  locationVenteEscrow   LocationVenteTransaction? @relation(fields: [locationVenteEscrowId], references: [id], onDelete: Cascade)
+  montant               Int
+  currency              String                    @default("XOF")
+  state                 DepositState              @default(DETENUE)
+  heldSince             DateTime                  @default(now())
+  releasedAt            DateTime?
+  partLocataire         Int?
+  partProprietaire      Int?
+  note                  String?
 
   @@schema("public")
 }
 
 model Dispute {
-  id               String            @id @default(uuid()) @db.Uuid
-  escrowId         String            @unique @db.Uuid
-  escrow           EscrowTransaction @relation(fields: [escrowId], references: [id], onDelete: Cascade)
-  openedById       String            @db.Uuid
-  openedBy         User              @relation("DisputeOpener", fields: [openedById], references: [id])
-  motif            String
-  description      String
-  status           DisputeStatus     @default(OUVERT)
-  arbitreId        String?           @db.Uuid
-  arbitre          User?             @relation("DisputeArbitre", fields: [arbitreId], references: [id])
-  decision         DisputeDecision?
-  partProprietaire Int?
-  motivation       String?
-  resolvedAt       DateTime?
-  createdAt        DateTime          @default(now())
+  id                    String                    @id @default(uuid()) @db.Uuid
+  escrowId              String?                   @unique @db.Uuid
+  escrow                EscrowTransaction?        @relation(fields: [escrowId], references: [id], onDelete: Cascade)
+  locationVenteEscrowId String?                   @unique @db.Uuid
+  locationVenteEscrow   LocationVenteTransaction? @relation(fields: [locationVenteEscrowId], references: [id], onDelete: Cascade)
+  openedById            String                    @db.Uuid
+  openedBy              User                      @relation("DisputeOpener", fields: [openedById], references: [id])
+  motif                 String
+  description           String
+  status                DisputeStatus             @default(OUVERT)
+  arbitreId             String?                   @db.Uuid
+  arbitre               User?                     @relation("DisputeArbitre", fields: [arbitreId], references: [id])
+  decision              DisputeDecision?
+  partProprietaire      Int?
+  motivation            String?
+  resolvedAt            DateTime?
+  createdAt             DateTime                  @default(now())
 
   messages DisputeMessage[]
 
@@ -1275,15 +1395,18 @@ model Dispute {
 }
 
 model GuaranteeFundEntry {
-  id        String                 @id @default(uuid()) @db.Uuid
-  escrowId  String?                @db.Uuid
-  escrow    EscrowTransaction?     @relation(fields: [escrowId], references: [id])
-  type      GuaranteeFundEntryType
-  montant   Int // signé : négatif = sortie
-  motif     String
-  createdAt DateTime               @default(now())
+  id                    String                    @id @default(uuid()) @db.Uuid
+  escrowId              String?                   @db.Uuid
+  escrow                EscrowTransaction?        @relation(fields: [escrowId], references: [id])
+  locationVenteEscrowId String?                   @db.Uuid
+  locationVenteEscrow   LocationVenteTransaction? @relation(fields: [locationVenteEscrowId], references: [id])
+  type                  GuaranteeFundEntryType
+  montant               Int // signé : négatif = sortie
+  motif                 String
+  createdAt             DateTime                  @default(now())
 
   @@index([type])
+  @@index([locationVenteEscrowId])
   @@schema("public")
 }
 

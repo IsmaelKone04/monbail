@@ -29,7 +29,7 @@ import { COMMUNE_LABEL, PROPERTY_CATEGORY_LABEL, PROPERTY_TYPE_LABEL, formatXOF 
 import { ApiError, useSession } from '@/lib/session';
 import { uploadFile } from '@/lib/upload';
 
-type Transaction = 'LOCATION' | 'VENTE' | 'COURTE_DUREE';
+type Transaction = 'LOCATION' | 'VENTE' | 'COURTE_DUREE' | 'LOCATION_VENTE';
 
 const ETAT_INITIAL = {
   transactionType: 'LOCATION' as Transaction,
@@ -49,6 +49,9 @@ const ETAT_INITIAL = {
   avanceDemandee: '',
   cautionDemandee: '',
   prixVente: '',
+  prixConvenu: '',
+  partAchatPourcentage: '30',
+  dureeOptionMois: '36',
   indivision: false,
   zoneNonDesservie: false,
   compteurCie: '',
@@ -84,6 +87,7 @@ const TRANSACTIONS: { cle: Transaction; label: string }[] = [
   { cle: 'LOCATION', label: 'Louer' },
   { cle: 'VENTE', label: 'Vendre' },
   { cle: 'COURTE_DUREE', label: 'Courte durée' },
+  { cle: 'LOCATION_VENTE', label: 'Louer avec option d’achat' },
 ];
 
 const CHECKBOX = 'h-4 w-4 shrink-0 rounded-[5px] border-ink/20 text-brand focus:ring-brand/30';
@@ -113,6 +117,7 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
   const isLocation = f.transactionType === 'LOCATION';
   const isVente = f.transactionType === 'VENTE';
   const isCourteDuree = f.transactionType === 'COURTE_DUREE';
+  const isLocationVente = f.transactionType === 'LOCATION_VENTE';
 
   const loyer = Number(f.loyerMensuel) || 0;
   const plafond = loyer * LEGAL.MAX_AVANCE_MOIS;
@@ -128,16 +133,21 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
       (n) => n.transactionType === transaction && n.categorie === cat,
     );
     const type = nature?.typeParDefaut ?? typesDeCategorie(cat)[0] ?? PropertyType.STUDIO;
+    const gardeBailleeAvanceCaution = transaction === 'LOCATION' || transaction === 'LOCATION_VENTE';
     setF((prev) => ({
       ...prev,
       transactionType: transaction,
       type,
-      meuble: transaction === 'COURTE_DUREE' ? true : transaction === 'VENTE' ? false : prev.meuble,
+      meuble:
+        transaction === 'COURTE_DUREE' ? true : transaction === 'VENTE' || transaction === 'LOCATION_VENTE' ? false : prev.meuble,
       nombrePieces: cat === PropertyCategory.HABITATION ? prev.nombrePieces || '1' : '',
-      loyerMensuel: transaction === 'LOCATION' ? prev.loyerMensuel : '',
-      avanceDemandee: transaction === 'LOCATION' ? prev.avanceDemandee : '',
-      cautionDemandee: transaction === 'LOCATION' ? prev.cautionDemandee : '',
+      loyerMensuel: gardeBailleeAvanceCaution ? prev.loyerMensuel : '',
+      avanceDemandee: gardeBailleeAvanceCaution ? prev.avanceDemandee : '',
+      cautionDemandee: gardeBailleeAvanceCaution ? prev.cautionDemandee : '',
       prixVente: transaction === 'VENTE' ? prev.prixVente : '',
+      prixConvenu: transaction === 'LOCATION_VENTE' ? prev.prixConvenu : '',
+      partAchatPourcentage: transaction === 'LOCATION_VENTE' ? prev.partAchatPourcentage : '30',
+      dureeOptionMois: transaction === 'LOCATION_VENTE' ? prev.dureeOptionMois : '36',
     }));
   }
 
@@ -191,6 +201,21 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
           return null;
         }
         if (isVente) return f.prixVente ? null : 'Indiquez le prix de vente.';
+        if (isLocationVente) {
+          if (!f.loyerMensuel) return 'Indiquez la mensualité.';
+          if (plan.plafondsLegaux && loyer > 0) {
+            if (Number(f.avanceDemandee) > plafond) return 'L’avance dépasse le plafond légal (2 mois).';
+            if (Number(f.cautionDemandee) > plafond) return 'La caution dépasse le plafond légal (2 mois).';
+          }
+          if (!f.prixConvenu) return 'Indiquez le prix d’achat convenu.';
+          if (!f.partAchatPourcentage || Number(f.partAchatPourcentage) < 1) {
+            return 'Indiquez la part de chaque mensualité créditée vers le prix d’achat.';
+          }
+          if (!f.dureeOptionMois || Number(f.dureeOptionMois) < 1) {
+            return 'Indiquez la durée de l’option d’achat.';
+          }
+          return null;
+        }
         if (isCourteDuree) {
           if (!f.cdTarifJournee) return 'Indiquez le tarif à la nuitée.';
           if (!f.cdCapaciteVoyageurs || Number(f.cdCapaciteVoyageurs) < 1) return 'Indiquez la capacité.';
@@ -253,10 +278,13 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
       surfaceM2: Number(f.surfaceM2),
       nombrePieces: plan.piecesRequises || f.nombrePieces ? Number(f.nombrePieces) : undefined,
       meuble: isCourteDuree ? true : plan.meubleAutorise ? f.meuble : false,
-      loyerMensuel: isLocation ? Number(f.loyerMensuel) : undefined,
-      avanceDemandee: isLocation ? Number(f.avanceDemandee || 0) : undefined,
-      cautionDemandee: isLocation ? Number(f.cautionDemandee || 0) : undefined,
+      loyerMensuel: isLocation || isLocationVente ? Number(f.loyerMensuel) : undefined,
+      avanceDemandee: isLocation || isLocationVente ? Number(f.avanceDemandee || 0) : undefined,
+      cautionDemandee: isLocation || isLocationVente ? Number(f.cautionDemandee || 0) : undefined,
       prixVente: isVente ? Number(f.prixVente) : undefined,
+      prixConvenu: isLocationVente ? Number(f.prixConvenu) : undefined,
+      partAchatPourcentage: isLocationVente ? Number(f.partAchatPourcentage) : undefined,
+      dureeOptionMois: isLocationVente ? Number(f.dureeOptionMois) : undefined,
       courteDuree: isCourteDuree
         ? {
             tarifJournee: Number(f.cdTarifJournee),
@@ -375,7 +403,9 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
                     onClick={() =>
                       choisirNature(
                         t.cle,
-                        t.cle === 'COURTE_DUREE' ? PropertyCategory.HABITATION : categorie,
+                        t.cle === 'COURTE_DUREE' || t.cle === 'LOCATION_VENTE'
+                          ? PropertyCategory.HABITATION
+                          : categorie,
                       )
                     }
                     className={cn(
@@ -431,6 +461,13 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
               <Alert tone="info">
                 Location meublée à la nuitée, fonctionnement de type hôtel : tarif à la journée,
                 règlement intérieur, heures d’arrivée / départ, <strong>sans caution</strong>.
+              </Alert>
+            )}
+            {isLocationVente && (
+              <Alert tone="info">
+                Bail classique (loyer, avance, caution) dont une part de chaque mensualité est
+                créditée vers un prix d’achat convenu. Si l’option n’est pas levée à temps, cette
+                part créditée <strong>reste acquise au bailleur</strong> — elle n’est pas remboursée.
               </Alert>
             )}
           </div>
@@ -598,6 +635,31 @@ export function FormulaireAnnonce({ peutPublier = true }: { peutPublier?: boolea
             >
               <Input type="number" value={f.prixVente} onChange={(e) => set('prixVente', e.target.value)} />
             </Field>
+          </div>
+        )}
+
+        {etapeCourante?.cle === 'conditions' && isLocationVente && (
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Loyer mensuel (FCFA)">
+                <Input type="number" value={f.loyerMensuel} onChange={(e) => set('loyerMensuel', e.target.value)} />
+              </Field>
+              <Field
+                label="Avance (FCFA)"
+                hint={loyer > 0 ? `Max légal : ${formatXOF(plafond)}` : `Max ${LEGAL.MAX_AVANCE_MOIS} mois`}
+                error={loyer > 0 && Number(f.avanceDemandee) > plafond ? 'Dépasse le plafond légal' : undefined}
+              >
+                <Input type="number" value={f.avanceDemandee} onChange={(e) => set('avanceDemandee', e.target.value)} />
+              </Field>
+              <Field
+                label="Caution (FCFA)"
+                hint={loyer > 0 ? `Max légal : ${formatXOF(plafond)}` : `Max ${LEGAL.MAX_CAUTION_MOIS} mois`}
+                error={loyer > 0 && Number(f.cautionDemandee) > plafond ? 'Dépasse le plafond légal' : undefined}
+              >
+                <Input type="number" value={f.cautionDemandee} onChange={(e) => set('cautionDemandee', e.target.value)} />
+              </Field>
+            </div>
+            <BlocLocationVente f={f} set={set} />
           </div>
         )}
 
@@ -805,6 +867,47 @@ function BlocSejour({
   );
 }
 
+function BlocLocationVente({
+  f,
+  set,
+}: {
+  f: Etat;
+  set: <K extends keyof Etat>(key: K, value: Etat[K]) => void;
+}) {
+  const loyer = Number(f.loyerMensuel) || 0;
+  const part = Number(f.partAchatPourcentage) || 0;
+  const creditParEcheance = Math.round((loyer * part) / 100);
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Field label="Prix d’achat convenu (FCFA)" hint="Réglé en majeure partie chez le notaire, hors plateforme.">
+          <Input type="number" value={f.prixConvenu} onChange={(e) => set('prixConvenu', e.target.value)} />
+        </Field>
+        <Field
+          label="Part créditée / mensualité (%)"
+          hint={loyer > 0 ? `Soit ${formatXOF(creditParEcheance)} par mois` : 'Part de chaque loyer créditée vers le prix'}
+        >
+          <Input
+            type="number"
+            min={1}
+            max={70}
+            value={f.partAchatPourcentage}
+            onChange={(e) => set('partAchatPourcentage', e.target.value)}
+          />
+        </Field>
+        <Field label="Durée de l’option (mois)" hint="Délai pour lever l’option d’achat">
+          <Input type="number" value={f.dureeOptionMois} onChange={(e) => set('dureeOptionMois', e.target.value)} />
+        </Field>
+      </div>
+      <Alert tone="warning">
+        Si l’option n’est pas levée avant l’expiration du délai (ou en cas d’annulation), la part
+        déjà créditée est <strong>acquise au bailleur</strong> — elle ne sera pas remboursée à
+        l’acheteur-locataire.
+      </Alert>
+    </div>
+  );
+}
+
 function Recapitulatif({
   f,
   photos,
@@ -827,6 +930,10 @@ function Recapitulatif({
     lignes.push(['Loyer', f.loyerMensuel ? formatXOF(Number(f.loyerMensuel)) : '—']);
   } else if (f.transactionType === 'VENTE') {
     lignes.push(['Prix', f.prixVente ? formatXOF(Number(f.prixVente)) : '—']);
+  } else if (f.transactionType === 'LOCATION_VENTE') {
+    lignes.push(['Loyer', f.loyerMensuel ? formatXOF(Number(f.loyerMensuel)) : '—']);
+    lignes.push(['Prix d’achat convenu', f.prixConvenu ? formatXOF(Number(f.prixConvenu)) : '—']);
+    lignes.push(['Option d’achat', f.dureeOptionMois ? `${f.dureeOptionMois} mois` : '—']);
   } else {
     lignes.push(['Tarif / nuitée', f.cdTarifJournee ? formatXOF(Number(f.cdTarifJournee)) : '—']);
   }

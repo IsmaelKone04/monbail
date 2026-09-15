@@ -428,10 +428,21 @@ au fil des retours terrain et du volume de données collecté.
    intelligent, détection de fraude autonome. Démarre après 6 à 12 mois de volume
    dans le schéma `analytics` ; création du rôle PostgreSQL `analytics_reader` à ce
    moment-là.
-2. **Location-vente / bail avec option d'achat** — 3ᵉ nature de transaction (prix
-   total, part de loyer imputable au prix, durée de l'option, échéancier). Impacte le
-   modèle d'annonce **et** la machine à états du séquestre : à traiter comme un lot
-   dédié, pas comme une variante de la location.
+2. **Location-vente / bail avec option d'achat** — **livré** (jalon `m24`) : 4ᵉ
+   nature de transaction (`TransactionType.LOCATION_VENTE`), traitée comme un lot
+   dédié — nouveau modèle d'annonce (prix d'achat convenu, part de chaque mensualité
+   créditée, durée de l'option) et nouvelle machine à états de séquestre
+   (`LocationVenteTransaction`), distincte de la location et de la vente. Entrée
+   dans les lieux adossée à la location classique (avance + caution, plafonds loi
+   n°2019-576) ; échéances mensuelles déclenchées manuellement par l'acheteur-locataire
+   (pas de cron), chacune créditant une part disclosée vers le prix convenu ; sortie
+   adossée à la vente (acte notarié constaté par un admin) si l'option est levée —
+   sinon le crédit accumulé est acquis au bailleur (non remboursé), à l'expiration du
+   délai ou en cas d'annulation. Dispute/`MediationService` généralisés (FK nullable
+   multi-flux) pour donner une vraie médiation à ce nouveau flux sans dupliquer une
+   4ᵉ fois le motif court-séjour. Web uniquement (dépôt d'annonce et séquestre) ; le
+   mobile affiche la fiche correctement sans nouveau parcours de paiement. Voir
+   `docs/RAPPORT.md` et E2E `m24-location-vente`.
 3. **Amélioration continue de l'UI/UX** — refonte visuelle mobile-first approfondie,
    recherche cartographique, galeries riches, parcours de publication guidé pas à pas,
    accessibilité (contrastes, tailles de cible tactile), et itérations d'ergonomie

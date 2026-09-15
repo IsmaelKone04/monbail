@@ -24,6 +24,7 @@ export const BOOST_OFFER_LABEL: Record<BoostOffer, string> = {
 export const RECEIPT_TYPE_LABEL: Record<ReceiptType, string> = {
   COMMISSION_SEQUESTRE_LOCATION: 'Commission de séquestre (location)',
   COMMISSION_SEQUESTRE_VENTE: 'Commission de séquestre (vente)',
+  COMMISSION_SEQUESTRE_LOCATION_VENTE: 'Commission de séquestre (location-vente)',
   BOOST_ANNONCE: 'Mise en avant d’annonce',
   PACK_VENTE_SECURISEE: 'Pack vente sécurisée',
 };

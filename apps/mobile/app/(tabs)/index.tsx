@@ -14,6 +14,7 @@ const TRANSACTIONS: { value: TransactionType | 'TOUS'; label: string }[] = [
   { value: 'TOUS', label: 'Tout' },
   { value: 'LOCATION', label: 'Location' },
   { value: 'VENTE', label: 'Vente' },
+  { value: 'LOCATION_VENTE', label: 'Location-vente' },
 ];
 
 export default function RechercheScreen() {

@@ -62,6 +62,29 @@ export const LISTING_PHOTO_MAX = 12;
 export const LISTING_VIDEO_MAX_DURATION_SECONDS = 180;
 
 /**
+ * Prix d'achat convenu (location-vente) — mêmes bornes que la vente classique :
+ * c'est le même type de montant, réglé pour l'essentiel hors plateforme.
+ */
+export const LOCATION_VENTE_PRIX_MIN = SALE_PRICE_MIN;
+export const LOCATION_VENTE_PRIX_MAX = SALE_PRICE_MAX;
+
+/**
+ * Durée de l'option d'achat, en mois. Bornée pour rester un rent-to-own
+ * raisonnable (ni un simple bail déguisé, ni un engagement sur plusieurs
+ * décennies).
+ */
+export const LOCATION_VENTE_DUREE_OPTION_MOIS_MIN = 6;
+export const LOCATION_VENTE_DUREE_OPTION_MOIS_MAX = 120;
+
+/**
+ * Part maximale d'une mensualité créditable vers le prix d'achat. Plafonnée à
+ * 70 % pour garantir, avec le taux de commission courant, un reste net positif
+ * au bailleur à chaque échéance (voir `calculerEcheanceLocationVente`) — la
+ * validation stricte a lieu côté service, avec le taux de commission réel.
+ */
+export const LOCATION_VENTE_PART_ACHAT_MAX_PCT = 70;
+
+/**
  * Rayon (mètres) en deçà duquel deux annonces de même type, dans un quartier
  * non desservi par la CIE/SODECI (donc sans numéro de compteur pour dédoublonner),
  * sont considérées comme le même bien et refusées à la publication.

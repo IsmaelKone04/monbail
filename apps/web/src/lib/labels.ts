@@ -2,6 +2,7 @@ import type {
   EscrowState,
   KycStatus,
   ListingStatus,
+  LocationVenteEscrowState,
   ReservationStatus,
   SaleEscrowState,
   ServiceRequestStatus,
@@ -28,6 +29,7 @@ export {
   LISTING_REPORT_MOTIF_LABEL as REPORT_MOTIF_LABEL,
   ESCROW_STATE_LABEL,
   SALE_ESCROW_STATE_LABEL,
+  LOCATION_VENTE_ESCROW_STATE_LABEL,
   RESERVATION_STATUS_LABEL,
   CANCELLATION_POLICY_LABEL,
   PAYMENT_STATUS_LABEL,
@@ -94,6 +96,19 @@ export const SALE_ESCROW_STATE_TONE: Record<SaleEscrowState, Tone> = {
   ACTE_NOTARIE: 'brand',
   FONDS_LIBERES: 'success',
   ANNULEE_REMBOURSEMENT: 'warning',
+  LITIGE: 'danger',
+  CLOTUREE: 'neutral',
+};
+
+export const LOCATION_VENTE_ESCROW_STATE_TONE: Record<LocationVenteEscrowState, Tone> = {
+  INITIEE: 'neutral',
+  PAIEMENT_EN_ATTENTE: 'warning',
+  FONDS_SECURISES: 'brand',
+  BAIL_ACTIF: 'success',
+  OPTION_LEVEE: 'brand',
+  ACTE_NOTARIE: 'success',
+  OPTION_EXPIREE: 'neutral',
+  REMBOURSEMENT_LOCATAIRE: 'warning',
   LITIGE: 'danger',
   CLOTUREE: 'neutral',
 };

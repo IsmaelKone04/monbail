@@ -23,7 +23,7 @@ const PROPERTY_TYPES = [
 export class CreateListingDto {
   @ApiProperty() titre!: string;
   @ApiProperty() description!: string;
-  @ApiProperty({ enum: ['LOCATION', 'VENTE', 'COURTE_DUREE'] }) transactionType!: string;
+  @ApiProperty({ enum: ['LOCATION', 'VENTE', 'COURTE_DUREE', 'LOCATION_VENTE'] }) transactionType!: string;
   @ApiProperty({ enum: PROPERTY_TYPES })
   type!: string;
   @ApiProperty() commune!: string;
@@ -40,6 +40,11 @@ export class CreateListingDto {
   @ApiPropertyOptional({ description: 'Location : avance demandée (FCFA).' }) avanceDemandee?: number;
   @ApiPropertyOptional({ description: 'Location : caution demandée (FCFA).' }) cautionDemandee?: number;
   @ApiPropertyOptional({ description: 'Vente : prix de vente (FCFA).' }) prixVente?: number;
+  @ApiPropertyOptional({ description: 'Location-vente : prix d’achat convenu (FCFA).' }) prixConvenu?: number;
+  @ApiPropertyOptional({ description: 'Location-vente : part (%) de chaque mensualité créditée vers le prix.' })
+  partAchatPourcentage?: number;
+  @ApiPropertyOptional({ description: 'Location-vente : durée de l’option d’achat (mois).' })
+  dureeOptionMois?: number;
   @ApiProperty() indivision!: boolean;
   @ApiPropertyOptional() compteurCie?: string;
   @ApiPropertyOptional() compteurSodeci?: string;
@@ -69,6 +74,9 @@ export class UpdateListingDto {
   @ApiPropertyOptional() avanceDemandee?: number;
   @ApiPropertyOptional() cautionDemandee?: number;
   @ApiPropertyOptional() prixVente?: number;
+  @ApiPropertyOptional() prixConvenu?: number;
+  @ApiPropertyOptional() partAchatPourcentage?: number;
+  @ApiPropertyOptional() dureeOptionMois?: number;
   @ApiPropertyOptional({
     description: 'Annonce courte durée : conditions du séjour (tarif, règlement, horaires, politique).',
     type: 'object',

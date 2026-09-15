@@ -76,6 +76,21 @@ describe('plandeSaisieAnnonce — vente terrain', () => {
   });
 });
 
+describe('plandeSaisieAnnonce — location-vente', () => {
+  const plan = plandeSaisieAnnonce(TransactionType.LOCATION_VENTE, PropertyType.MAISON);
+  it('exige les pièces, interdit le meublé, applique les plafonds et la référence foncière', () => {
+    expect(plan.piecesRequises).toBe(true);
+    expect(plan.meubleAutorise).toBe(false);
+    expect(plan.meubleForce).toBe(false);
+    expect(plan.plafondsLegaux).toBe(true);
+    expect(plan.referenceFonciereObligatoire).toBe(true);
+  });
+  it('l’étape conditions porte sur financesLocationVente', () => {
+    const conditions = plan.etapes.find((e) => e.cle === 'conditions');
+    expect(conditions?.sections).toEqual(['financesLocationVente']);
+  });
+});
+
 describe('plandeSaisieAnnonce — bail commercial', () => {
   const plan = plandeSaisieAnnonce(TransactionType.LOCATION, PropertyType.MAGASIN);
   it('n’applique pas les plafonds loi 2019-576', () => {
@@ -86,12 +101,20 @@ describe('plandeSaisieAnnonce — bail commercial', () => {
 });
 
 describe('champAnnonceActif', () => {
-  it('active loyer/avance/caution pour la location seulement', () => {
+  it('active loyer/avance/caution pour la location et la location-vente', () => {
     expect(champAnnonceActif('loyerMensuel', TransactionType.LOCATION, PropertyType.STUDIO)).toBe(true);
+    expect(champAnnonceActif('loyerMensuel', TransactionType.LOCATION_VENTE, PropertyType.MAISON)).toBe(true);
     expect(champAnnonceActif('loyerMensuel', TransactionType.VENTE, PropertyType.MAISON)).toBe(false);
     expect(champAnnonceActif('cautionDemandee', TransactionType.COURTE_DUREE, PropertyType.STUDIO)).toBe(
       false,
     );
+  });
+  it('active prixConvenu/partAchatPourcentage/dureeOptionMois pour la location-vente seulement', () => {
+    for (const champ of ['prixConvenu', 'partAchatPourcentage', 'dureeOptionMois'] as const) {
+      expect(champAnnonceActif(champ, TransactionType.LOCATION_VENTE, PropertyType.MAISON)).toBe(true);
+      expect(champAnnonceActif(champ, TransactionType.LOCATION, PropertyType.MAISON)).toBe(false);
+      expect(champAnnonceActif(champ, TransactionType.VENTE, PropertyType.MAISON)).toBe(false);
+    }
   });
   it('active prixVente pour la vente seulement', () => {
     expect(champAnnonceActif('prixVente', TransactionType.VENTE, PropertyType.MAISON)).toBe(true);

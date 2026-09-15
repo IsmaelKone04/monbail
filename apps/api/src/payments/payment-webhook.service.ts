@@ -14,6 +14,7 @@ import { IdempotencyService } from '../common/idempotency/idempotency.service.js
 import { MonetizationService } from '../monetization/monetization.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { EscrowService } from './escrow.service.js';
+import { LocationVenteEscrowService } from './location-vente-escrow.service.js';
 import { PAYMENT_PROVIDER, type PaymentProvider } from './providers/payment-provider.js';
 import { SaleEscrowService } from './sale-escrow.service.js';
 import { ShortStayEscrowService } from './short-stay-escrow.service.js';
@@ -48,6 +49,7 @@ export class PaymentWebhookService {
     private readonly escrow: EscrowService,
     private readonly saleEscrow: SaleEscrowService,
     private readonly stayEscrow: ShortStayEscrowService,
+    private readonly locationVenteEscrow: LocationVenteEscrowService,
     @Inject(PAYMENT_PROVIDER)
     private readonly provider: PaymentProvider,
     @Inject(forwardRef(() => MonetizationService))
@@ -192,10 +194,20 @@ export class PaymentWebhookService {
     const raison = echec ? (reasonOverride ?? 'paiement refusé par l’opérateur') : '';
 
     switch (payment.purpose) {
-      case 'DEPOT_SEQUESTRE':
+      case 'DEPOT_SEQUESTRE': {
+        // Purpose partagé entre la location classique et la location-vente,
+        // qui ont toutes deux un dépôt initial (avance + caution) — routage par
+        // la FK renseignée sur le Payment, comme REMBOURSEMENT ci-dessous.
+        const service = payment.locationVenteEscrowId ? this.locationVenteEscrow : this.escrow;
         return echec
-          ? this.escrow.onDepositFailed(payment.id, raison)
-          : this.escrow.onDepositConfirmed(payment.id, payload.amount);
+          ? service.onDepositFailed(payment.id, raison)
+          : service.onDepositConfirmed(payment.id, payload.amount);
+      }
+      case 'LOYER_MENSUEL':
+        // Échéance mensuelle de location-vente — un seul flux consomme ce purpose.
+        return echec
+          ? this.locationVenteEscrow.onEcheanceEchouee(payment.id, raison)
+          : this.locationVenteEscrow.onEcheanceConfirmee(payment.id, payload.amount);
       case 'DEPOT_ARRHES':
         return echec
           ? this.saleEscrow.onArrhesFailed(payment.id, raison)
@@ -204,14 +216,22 @@ export class PaymentWebhookService {
         return echec
           ? this.stayEscrow.onDepositFailed(payment.id, raison)
           : this.stayEscrow.onDepositConfirmed(payment.id, payload.amount);
-      case 'LIBERATION_BAILLEUR':
+      case 'LIBERATION_BAILLEUR': {
+        // Réutilisé par la location-vente pour l'avance d'entrée, chaque
+        // versement net mensuel et le forfait de fin d'option — routage par FK.
+        const service = payment.locationVenteEscrowId ? this.locationVenteEscrow : this.escrow;
         return echec
-          ? this.escrow.onPayoutFailed(payment.id, raison)
-          : this.escrow.onPayoutConfirmed(payment.id, 'payout');
-      case 'LIBERATION_VENDEUR':
+          ? service.onPayoutFailed(payment.id, raison)
+          : service.onPayoutConfirmed(payment.id, 'payout');
+      }
+      case 'LIBERATION_VENDEUR': {
+        // Réutilisé par la location-vente pour la libération du crédit-achat à
+        // l'acte notarié — routage par FK.
+        const service = payment.locationVenteEscrowId ? this.locationVenteEscrow : this.saleEscrow;
         return echec
-          ? this.saleEscrow.onPayoutFailed(payment.id, raison)
-          : this.saleEscrow.onPayoutConfirmed(payment.id, 'payout');
+          ? service.onPayoutFailed(payment.id, raison)
+          : service.onPayoutConfirmed(payment.id, 'payout');
+      }
       case 'LIBERATION_HOTE':
         return echec
           ? this.stayEscrow.onPayoutFailed(payment.id, raison)
@@ -221,7 +241,9 @@ export class PaymentWebhookService {
           ? this.saleEscrow
           : payment.reservationEscrowId
             ? this.stayEscrow
-            : this.escrow;
+            : payment.locationVenteEscrowId
+              ? this.locationVenteEscrow
+              : this.escrow;
         return echec
           ? service.onPayoutFailed(payment.id, raison)
           : service.onPayoutConfirmed(payment.id, 'refund');

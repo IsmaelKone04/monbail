@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { Alert, Badge, Card, EmptyState, PageHeader, Spinner } from '@/components/ui';
 import { RequireAuth } from '@/components/require-auth';
-import { useMyEscrows, useMySaleEscrows } from '@/lib/queries';
+import { useMyEscrows, useMyLocationVenteEscrows, useMySaleEscrows } from '@/lib/queries';
 import {
   ESCROW_STATE_LABEL,
   ESCROW_STATE_TONE,
+  LOCATION_VENTE_ESCROW_STATE_LABEL,
+  LOCATION_VENTE_ESCROW_STATE_TONE,
   SALE_ESCROW_STATE_LABEL,
   SALE_ESCROW_STATE_TONE,
   formatDate,
@@ -16,12 +18,14 @@ import {
 function SequestresContent() {
   const locations = useMyEscrows();
   const ventes = useMySaleEscrows();
+  const locationsVente = useMyLocationVenteEscrows();
 
-  const chargement = locations.isLoading || ventes.isLoading;
+  const chargement = locations.isLoading || ventes.isLoading || locationsVente.isLoading;
   const rienEnCours =
     !chargement &&
     (locations.data?.length ?? 0) === 0 &&
-    (ventes.data?.length ?? 0) === 0;
+    (ventes.data?.length ?? 0) === 0 &&
+    (locationsVente.data?.length ?? 0) === 0;
 
   return (
     <div className="space-y-6">
@@ -31,7 +35,7 @@ function SequestresContent() {
         description="Le séquestre protège votre argent : les fonds sont conservés par monbail et ne sont versés qu’une fois la contrepartie vérifiée."
       />
 
-      {(locations.error || ventes.error) && (
+      {(locations.error || ventes.error || locationsVente.error) && (
         <Alert tone="error">Impossible de charger vos séquestres pour le moment.</Alert>
       )}
 
@@ -50,8 +54,8 @@ function SequestresContent() {
             </Link>
           }
         >
-          Depuis une annonce, choisissez « Réserver via séquestre » (location) ou « Faire une offre
-          sécurisée » (vente).
+          Depuis une annonce, choisissez « Réserver via séquestre » (location), « Faire une offre
+          sécurisée » (vente), ou « Ouvrir le séquestre » (location-vente).
         </EmptyState>
       )}
 
@@ -97,6 +101,34 @@ function SequestresContent() {
                   </div>
                   <Badge tone={SALE_ESCROW_STATE_TONE[e.state]}>
                     {SALE_ESCROW_STATE_LABEL[e.state]}
+                  </Badge>
+                </div>
+              </Card>
+            </Link>
+          ))}
+        </section>
+      )}
+
+      {(locationsVente.data?.length ?? 0) > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint">
+            Location-vente
+          </h2>
+          {locationsVente.data?.map((e) => (
+            <Link key={e.id} href={`/compte/sequestres/location-vente/${e.id}`} className="block">
+              <Card interactive>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-medium text-ink">
+                      {e.role === 'ACHETEUR_LOCATAIRE' ? 'Je loue avec option d’achat' : 'Je loue-vends'} —{' '}
+                      <span className="tabular">{formatXOF(e.loyerMensuel)}/mois</span>
+                    </p>
+                    <p className="text-xs text-faint">
+                      Ouvert le {formatDate(e.createdAt)} · crédit-achat {formatXOF(e.montantCreditAchatAccumule)}
+                    </p>
+                  </div>
+                  <Badge tone={LOCATION_VENTE_ESCROW_STATE_TONE[e.state]}>
+                    {LOCATION_VENTE_ESCROW_STATE_LABEL[e.state]}
                   </Badge>
                 </div>
               </Card>

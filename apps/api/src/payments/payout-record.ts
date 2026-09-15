@@ -30,11 +30,12 @@ interface DonneesVersementArgs {
   providerRef: string;
   /** Coordonnées du bénéficiaire, ou `null` s'il n'a pas de compte Mobile Money. */
   beneficiaire: BeneficiaireVersement | null;
-  /** Séquestre de rattachement (un seul des trois est renseigné). */
+  /** Séquestre de rattachement (un seul des quatre est renseigné). */
   cible: {
     escrowId?: string | null;
     saleEscrowId?: string | null;
     reservationEscrowId?: string | null;
+    locationVenteEscrowId?: string | null;
   };
 }
 
@@ -62,6 +63,7 @@ export function donneesVersement(args: DonneesVersementArgs): Prisma.PaymentUnch
     escrowId: args.cible.escrowId ?? null,
     saleEscrowId: args.cible.saleEscrowId ?? null,
     reservationEscrowId: args.cible.reservationEscrowId ?? null,
+    locationVenteEscrowId: args.cible.locationVenteEscrowId ?? null,
   };
 
   if (args.beneficiaire) {

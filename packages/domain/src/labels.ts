@@ -9,6 +9,7 @@ import type {
   KycStatus,
   ListingReportMotif,
   ListingStatus,
+  LocationVenteEscrowState,
   OrganisationStatus,
   PaymentPurpose,
   PaymentStatus,
@@ -52,6 +53,7 @@ export const TRANSACTION_TYPE_LABEL: Record<TransactionType, string> = {
   LOCATION: 'Location',
   VENTE: 'Vente',
   COURTE_DUREE: 'Meublé courte durée',
+  LOCATION_VENTE: 'Location-vente',
 };
 
 export const PROPERTY_CATEGORY_LABEL: Record<PropertyCategory, string> = {
@@ -171,6 +173,19 @@ export const SALE_ESCROW_STATE_LABEL: Record<SaleEscrowState, string> = {
   ACTE_NOTARIE: 'Acte notarié constaté',
   FONDS_LIBERES: 'Fonds libérés au vendeur',
   ANNULEE_REMBOURSEMENT: 'Annulée — remboursement',
+  LITIGE: 'En litige',
+  CLOTUREE: 'Clôturé',
+};
+
+export const LOCATION_VENTE_ESCROW_STATE_LABEL: Record<LocationVenteEscrowState, string> = {
+  INITIEE: 'À financer',
+  PAIEMENT_EN_ATTENTE: 'Paiement en cours',
+  FONDS_SECURISES: 'Fonds sécurisés',
+  BAIL_ACTIF: 'Bail actif — option en cours',
+  OPTION_LEVEE: 'Option levée',
+  ACTE_NOTARIE: 'Acte notarié constaté',
+  OPTION_EXPIREE: 'Option non levée — clôturé',
+  REMBOURSEMENT_LOCATAIRE: 'Remboursement en cours',
   LITIGE: 'En litige',
   CLOTUREE: 'Clôturé',
 };
@@ -312,13 +327,21 @@ export function formatChatTime(iso: string): string {
  * vente. Renvoie un tiret si le montant n'est pas renseigné.
  */
 export function montantAnnonce(
-  listing: Pick<ListingSummary, 'transactionType' | 'loyerMensuel' | 'prixVente' | 'tarifJournee'>,
+  listing: Pick<
+    ListingSummary,
+    'transactionType' | 'loyerMensuel' | 'prixVente' | 'tarifJournee' | 'prixConvenu'
+  >,
 ): string {
   if (listing.transactionType === 'VENTE') {
     return listing.prixVente != null ? formatXOF(listing.prixVente) : '—';
   }
   if (listing.transactionType === 'COURTE_DUREE') {
     return listing.tarifJournee != null ? `${formatXOF(listing.tarifJournee)}/nuit` : '—';
+  }
+  if (listing.transactionType === 'LOCATION_VENTE') {
+    return listing.loyerMensuel != null
+      ? `${formatXOF(listing.loyerMensuel)}/mois · option d’achat`
+      : '—';
   }
   return listing.loyerMensuel != null ? `${formatXOF(listing.loyerMensuel)}/mois` : '—';
 }

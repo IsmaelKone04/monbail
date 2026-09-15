@@ -84,8 +84,12 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
           </span>{' '}
           · {PROPERTY_TYPE_LABEL[data.type]} · {data.surfaceM2} m²
           {data.nombrePieces != null ? ` · ${data.nombrePieces} pièce(s)` : ''} · {montantAnnonce(data)}
-          {data.transactionType === 'LOCATION' && data.avanceMois != null
+          {(data.transactionType === 'LOCATION' || data.transactionType === 'LOCATION_VENTE') &&
+          data.avanceMois != null
             ? ` · avance ${data.avanceMois} mois · caution ${data.cautionMois ?? 0} mois`
+            : ''}
+          {data.transactionType === 'LOCATION_VENTE' && data.prixConvenu != null
+            ? ` · prix convenu ${formatXOF(data.prixConvenu)} · ${data.partAchatPourcentage}% crédité · option ${data.dureeOptionMois} mois`
             : ''}
         </p>
         <p>Adresse : {data.adresseDeclaree}</p>
@@ -208,7 +212,10 @@ function AdminAnnoncesInner() {
                   <p className="text-xs text-faint">
                     {PROPERTY_TYPE_LABEL[row.type]} · {COMMUNE_LABEL[row.commune]} · {row.quartier} ·{' '}
                     {formatXOF(row.montant)}
-                    {row.transactionType === 'LOCATION' ? '/mois' : ''} · {row.nbPhotos} photo(s) ·{' '}
+                    {row.transactionType === 'LOCATION' || row.transactionType === 'LOCATION_VENTE'
+                      ? '/mois'
+                      : ''}{' '}
+                    · {row.nbPhotos} photo(s) ·{' '}
                     {row.proprietaireNom} (KYC {row.proprietaireKyc})
                     {row.zoneNonDesservie ? ' · zone non desservie' : ''} · soumis le{' '}
                     {formatDate(row.soumiseLe)}

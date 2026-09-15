@@ -21,6 +21,7 @@ export type SectionAnnonce =
   | 'localisation'
   | 'financesLocation'
   | 'financesVente'
+  | 'financesLocationVente'
   | 'sejourCourteDuree'
   | 'rattachement'
   | 'photos';
@@ -87,6 +88,13 @@ export const NATURES_DE_BIEN: readonly NatureBien[] = [
     typeParDefaut: PropertyType.MAISON,
   },
   {
+    transactionType: TransactionType.LOCATION_VENTE,
+    categorie: PropertyCategory.HABITATION,
+    titre: 'Louer avec option d’achat',
+    sousTitre: 'Bail classique — une part de chaque loyer est créditée vers un prix d’achat convenu',
+    typeParDefaut: PropertyType.MAISON,
+  },
+  {
     transactionType: TransactionType.VENTE,
     categorie: PropertyCategory.TERRAIN,
     titre: 'Vendre un terrain',
@@ -149,26 +157,33 @@ export function plandeSaisieAnnonce(
   const regle = regleDeType(type);
   const estCourteDuree = transactionType === TransactionType.COURTE_DUREE;
   const estVente = transactionType === TransactionType.VENTE;
+  const estLocationVente = transactionType === TransactionType.LOCATION_VENTE;
 
   const conditionsSection: SectionAnnonce = estCourteDuree
     ? 'sejourCourteDuree'
     : estVente
       ? 'financesVente'
-      : 'financesLocation';
+      : estLocationVente
+        ? 'financesLocationVente'
+        : 'financesLocation';
 
   const conditionsTitre = estCourteDuree
     ? 'Conditions du séjour'
     : estVente
       ? 'Prix de vente'
-      : 'Loyer & conditions d’entrée';
+      : estLocationVente
+        ? 'Loyer & option d’achat'
+        : 'Loyer & conditions d’entrée';
 
   const conditionsDescription = estCourteDuree
     ? 'Tarif à la nuitée, règlement intérieur, horaires, politique d’annulation.'
     : estVente
       ? 'Prix affiché. La négociation se fait ensuite via la messagerie sécurisée.'
-      : categorie === PropertyCategory.HABITATION
-        ? 'Loyer mensuel, avance et caution (plafonnées à 2 mois par la loi n°2019-576).'
-        : 'Loyer mensuel, avance et caution — montants libres pour un bail commercial.';
+      : estLocationVente
+        ? 'Loyer mensuel, avance et caution, comme un bail classique, plus le prix d’achat convenu et la part de chaque loyer créditée vers ce prix.'
+        : categorie === PropertyCategory.HABITATION
+          ? 'Loyer mensuel, avance et caution (plafonnées à 2 mois par la loi n°2019-576).'
+          : 'Loyer mensuel, avance et caution — montants libres pour un bail commercial.';
 
   const etapes: EtapeAnnonce[] = [
     {
@@ -198,9 +213,10 @@ export function plandeSaisieAnnonce(
     {
       cle: 'rattachement',
       titre: 'Preuves & rattachement',
-      description: estVente
-        ? 'Une référence foncière (ACD, lettre d’attribution, titre) est obligatoire.'
-        : 'Au moins un compteur ou une référence foncière — sauf quartier non desservi.',
+      description:
+        estVente || estLocationVente
+          ? 'Une référence foncière (ACD, lettre d’attribution, titre) est obligatoire.'
+          : 'Au moins un compteur ou une référence foncière — sauf quartier non desservi.',
       sections: ['rattachement'],
     },
     {
@@ -214,10 +230,10 @@ export function plandeSaisieAnnonce(
   return {
     etapes,
     piecesRequises: regle.piecesRequises,
-    meubleAutorise: regle.meubleAutorise && !estVente,
+    meubleAutorise: regle.meubleAutorise && !estVente && !estLocationVente,
     meubleForce: estCourteDuree,
     plafondsLegaux: plafondsLegauxApplicables(transactionType, type),
-    referenceFonciereObligatoire: estVente,
+    referenceFonciereObligatoire: estVente || estLocationVente,
     surfaceMin: regle.surfaceMin,
     surfaceMax: regle.surfaceMax,
     surfaceLabel: surfaceLabel(categorie),
@@ -233,6 +249,9 @@ export function champAnnonceActif(
     | 'avanceDemandee'
     | 'cautionDemandee'
     | 'prixVente'
+    | 'prixConvenu'
+    | 'partAchatPourcentage'
+    | 'dureeOptionMois'
     | 'courteDuree'
     | 'referenceFonciere',
   transactionType: TransactionType,
@@ -247,9 +266,16 @@ export function champAnnonceActif(
     case 'loyerMensuel':
     case 'avanceDemandee':
     case 'cautionDemandee':
-      return transactionType === TransactionType.LOCATION;
+      return (
+        transactionType === TransactionType.LOCATION ||
+        transactionType === TransactionType.LOCATION_VENTE
+      );
     case 'prixVente':
       return transactionType === TransactionType.VENTE;
+    case 'prixConvenu':
+    case 'partAchatPourcentage':
+    case 'dureeOptionMois':
+      return transactionType === TransactionType.LOCATION_VENTE;
     case 'courteDuree':
       return transactionType === TransactionType.COURTE_DUREE && courteDureeApplicable(type);
     case 'referenceFonciere':

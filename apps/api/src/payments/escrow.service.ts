@@ -69,6 +69,7 @@ export interface PayoutSupervisionLine {
   escrowId: string | null;
   saleEscrowId: string | null;
   reservationEscrowId: string | null;
+  locationVenteEscrowId: string | null;
   /** Nombre d'envois CinetPay déjà tentés pour ce versement. */
   tentatives: number;
 }
@@ -942,6 +943,7 @@ export class EscrowService {
       escrowId: string | null;
       saleEscrowId: string | null;
       reservationEscrowId: string | null;
+      locationVenteEscrowId: string | null;
       ecart: number;
     }>;
   }> {
@@ -979,6 +981,7 @@ export class EscrowService {
       escrowId: p.escrowId,
       saleEscrowId: p.saleEscrowId,
       reservationEscrowId: p.reservationEscrowId,
+      locationVenteEscrowId: p.locationVenteEscrowId,
       tentatives: readPayoutTentatives(p.rawWebhook),
     }));
   }
@@ -1053,6 +1056,7 @@ export class EscrowService {
       escrowId: apres.escrowId,
       saleEscrowId: apres.saleEscrowId,
       reservationEscrowId: apres.reservationEscrowId,
+      locationVenteEscrowId: apres.locationVenteEscrowId,
       tentatives: 0,
     };
   }

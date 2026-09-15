@@ -10,12 +10,22 @@ import { DISPUTE_STATUS_LABEL, formatChatTime } from '@/lib/labels';
 
 /**
  * Fil de médiation d'un litige de séquestre. Utilisé côté parties
- * (`/compte/sequestres/[id]`) et côté médiateur (`/admin/sequestres`).
+ * (`/compte/sequestres/[id]`, `/compte/sequestres/location-vente/[id]`) et côté
+ * médiateur (`/admin/sequestres`). `basePath` sélectionne le flux côté partie —
+ * la route admin est générique (le service détecte le flux par l'id).
  */
-export function MediationPanel({ escrowId, admin = false }: { escrowId: string; admin?: boolean }) {
+export function MediationPanel({
+  escrowId,
+  admin = false,
+  basePath = '/escrow',
+}: {
+  escrowId: string;
+  admin?: boolean;
+  basePath?: string;
+}) {
   const { authFetch } = useSession();
   const qc = useQueryClient();
-  const { data, isLoading, error } = useMediation(escrowId, admin);
+  const { data, isLoading, error } = useMediation(escrowId, admin, basePath);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
@@ -27,9 +37,7 @@ export function MediationPanel({ escrowId, admin = false }: { escrowId: string; 
     setSendError(null);
     try {
       await authFetch<MediationThread>(
-        admin
-          ? `/admin/escrow/litiges/${escrowId}/mediation`
-          : `/escrow/${escrowId}/mediation`,
+        admin ? `/admin/escrow/litiges/${escrowId}/mediation` : `${basePath}/${escrowId}/mediation`,
         { method: 'POST', body: JSON.stringify({ message }) },
       );
       setMessage('');

@@ -19,6 +19,7 @@ import type {
   ListingAvailability,
   ListingModerationRow,
   ListingPage,
+  LocationVenteDetail,
   MediationThread,
   ReservationDetail,
   ReservationSummary,
@@ -208,6 +209,26 @@ export function useSaleEscrow(id: string): UseQueryResult<SaleEscrowDetail> {
   });
 }
 
+export function useMyLocationVenteEscrows(): UseQueryResult<LocationVenteDetail[]> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['location-vente-escrow', 'mine'],
+    queryFn: () => authFetch<LocationVenteDetail[]>('/sequestre-location-vente'),
+    enabled: status === 'authenticated',
+    refetchInterval: 8_000,
+  });
+}
+
+export function useLocationVenteEscrow(id: string): UseQueryResult<LocationVenteDetail> {
+  const { authFetch, status } = useSession();
+  return useQuery({
+    queryKey: ['location-vente-escrow', 'detail', id],
+    queryFn: () => authFetch<LocationVenteDetail>(`/sequestre-location-vente/${id}`),
+    enabled: status === 'authenticated' && Boolean(id),
+    refetchInterval: 5_000,
+  });
+}
+
 // ── Réservations courte durée (M15) ──────────────────────────────────────────
 
 export function useListingAvailability(id: string): UseQueryResult<ListingAvailability> {
@@ -244,6 +265,7 @@ interface LedgerIntegrity {
     escrowId: string | null;
     saleEscrowId: string | null;
     reservationEscrowId?: string | null;
+    locationVenteEscrowId?: string | null;
     ecart: number;
   }>;
 }
@@ -263,6 +285,16 @@ export function useAdminSaleEscrows(enabled: boolean): UseQueryResult<SaleEscrow
   return useQuery({
     queryKey: ['admin', 'escrow', 'ventes'],
     queryFn: () => authFetch<SaleEscrowDetail[]>('/admin/escrow/ventes'),
+    enabled,
+    refetchInterval: 10_000,
+  });
+}
+
+export function useAdminLocationVenteEscrows(enabled: boolean): UseQueryResult<LocationVenteDetail[]> {
+  const { authFetch } = useSession();
+  return useQuery({
+    queryKey: ['admin', 'escrow', 'location-vente'],
+    queryFn: () => authFetch<LocationVenteDetail[]>('/admin/escrow/location-vente'),
     enabled,
     refetchInterval: 10_000,
   });
@@ -292,6 +324,7 @@ export interface AdminPayoutRow {
   escrowId: string | null;
   saleEscrowId: string | null;
   reservationEscrowId: string | null;
+  locationVenteEscrowId: string | null;
   tentatives: number;
 }
 
@@ -635,13 +668,17 @@ export function useAdminServiceProviders(enabled: boolean): UseQueryResult<Servi
   });
 }
 
-export function useMediation(escrowId: string, admin = false): UseQueryResult<MediationThread> {
+export function useMediation(
+  escrowId: string,
+  admin = false,
+  basePath = '/escrow',
+): UseQueryResult<MediationThread> {
   const { authFetch, status } = useSession();
   return useQuery({
     queryKey: ['mediation', admin ? 'admin' : 'partie', escrowId],
     queryFn: () =>
       authFetch<MediationThread>(
-        admin ? `/admin/escrow/litiges/${escrowId}/mediation` : `/escrow/${escrowId}/mediation`,
+        admin ? `/admin/escrow/litiges/${escrowId}/mediation` : `${basePath}/${escrowId}/mediation`,
       ),
     enabled: status === 'authenticated' && Boolean(escrowId),
     refetchInterval: 15_000,

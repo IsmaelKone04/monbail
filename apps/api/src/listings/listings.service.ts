@@ -86,11 +86,15 @@ export class ListingsService {
   async create(userId: string, input: CreateListingInput, ctx: Ctx): Promise<MyListing> {
     const isLocation = input.transactionType === TransactionType.LOCATION;
     const isCourteDuree = input.transactionType === TransactionType.COURTE_DUREE;
+    const isLocationVente = input.transactionType === TransactionType.LOCATION_VENTE;
+    // Les deux natures qui reprennent les colonnes loyer/avance/caution d'un
+    // bail classique — location-vente y ajoute prix convenu/part achat/durée.
+    const isBailleeAvanceCaution = isLocation || isLocationVente;
     const category = categorieDeType(input.type);
     const cd = input.courteDuree;
 
     if (
-      isLocation &&
+      isBailleeAvanceCaution &&
       plafondsLegauxApplicables(input.transactionType, input.type) &&
       input.loyerMensuel !== undefined
     ) {
@@ -115,7 +119,14 @@ export class ListingsService {
 
     const organisationId = await this.resolveAgreedOrganisation(userId);
 
-    const montantDemande = isLocation ? input.loyerMensuel : input.prixVente;
+    // Le baromètre n'ingère que la location et la vente classiques (comme la
+    // courte durée déjà) — la location-vente n'y participe pas dans ce jalon,
+    // exclusion explicite plutôt qu'un `undefined` accidentel.
+    const montantDemande = isLocation
+      ? input.loyerMensuel
+      : input.transactionType === TransactionType.VENTE
+        ? input.prixVente
+        : undefined;
     const { prixSuggere, prixSuggereEcart } = await this.capterPrixSuggere(input, montantDemande);
 
     const listing = await this.prisma.$transaction(async (tx) => {
@@ -139,10 +150,14 @@ export class ListingsService {
           surfaceM2: input.surfaceM2,
           nombrePieces: input.nombrePieces ?? null,
           meuble: isCourteDuree ? true : input.meuble,
-          loyerMensuel: isLocation ? (input.loyerMensuel ?? null) : null,
-          avanceDemandee: isLocation ? (input.avanceDemandee ?? null) : null,
-          cautionDemandee: isLocation ? (input.cautionDemandee ?? null) : null,
+          loyerMensuel: isBailleeAvanceCaution ? (input.loyerMensuel ?? null) : null,
+          avanceDemandee: isBailleeAvanceCaution ? (input.avanceDemandee ?? null) : null,
+          cautionDemandee: isBailleeAvanceCaution ? (input.cautionDemandee ?? null) : null,
           prixVente: input.transactionType === TransactionType.VENTE ? (input.prixVente ?? null) : null,
+          // Location-vente : prix d'achat convenu, part créditée par échéance, durée de l'option.
+          prixConvenu: isLocationVente ? (input.prixConvenu ?? null) : null,
+          partAchatPourcentage: isLocationVente ? (input.partAchatPourcentage ?? null) : null,
+          dureeOptionMois: isLocationVente ? (input.dureeOptionMois ?? null) : null,
           // Location meublée courte durée : conditions du séjour.
           tarifJournee: cd?.tarifJournee ?? null,
           tarifDemiJournee: cd?.tarifDemiJournee ?? null,
@@ -207,6 +222,9 @@ export class ListingsService {
       avanceDemandee?: number;
       cautionDemandee?: number;
       prixVente?: number;
+      prixConvenu?: number;
+      partAchatPourcentage?: number;
+      dureeOptionMois?: number;
       courteDuree?: CourteDureeTermsInput;
     },
     ctx: Ctx,
@@ -219,12 +237,25 @@ export class ListingsService {
     const { courteDuree, ...champs } = input;
     const isLocation = listing.transactionType === TransactionType.LOCATION;
     const isCourteDuree = listing.transactionType === TransactionType.COURTE_DUREE;
+    const isLocationVente = listing.transactionType === TransactionType.LOCATION_VENTE;
+    const isBailleeAvanceCaution = isLocation || isLocationVente;
 
-    if (!isLocation && (champs.loyerMensuel !== undefined || champs.avanceDemandee !== undefined || champs.cautionDemandee !== undefined)) {
+    if (
+      !isBailleeAvanceCaution &&
+      (champs.loyerMensuel !== undefined || champs.avanceDemandee !== undefined || champs.cautionDemandee !== undefined)
+    ) {
       throw new BadRequestException('Une annonce de vente ne comporte pas de loyer, d’avance ni de caution.');
     }
     if (listing.transactionType !== TransactionType.VENTE && champs.prixVente !== undefined) {
       throw new BadRequestException('Cette annonce ne comporte pas de prix de vente.');
+    }
+    if (
+      !isLocationVente &&
+      (champs.prixConvenu !== undefined ||
+        champs.partAchatPourcentage !== undefined ||
+        champs.dureeOptionMois !== undefined)
+    ) {
+      throw new BadRequestException('Cette annonce ne comporte pas de conditions de location-vente.');
     }
     if (courteDuree && !isCourteDuree) {
       throw new BadRequestException(
@@ -232,7 +263,7 @@ export class ListingsService {
       );
     }
 
-    if (isLocation && plafondsLegauxApplicables(TransactionType.LOCATION, listing.propertyType)) {
+    if (isBailleeAvanceCaution && plafondsLegauxApplicables(listing.transactionType as TransactionType, listing.propertyType)) {
       const loyer = champs.loyerMensuel ?? listing.loyerMensuel ?? 0;
       const avance = champs.avanceDemandee ?? listing.avanceDemandee ?? 0;
       const caution = champs.cautionDemandee ?? listing.cautionDemandee ?? 0;
@@ -412,6 +443,10 @@ export class ListingsService {
   async search(input: SearchListingsInput, ctx?: Ctx): Promise<ListingPage> {
     const where = this.publicWhere(input, 'bande');
 
+    // COURTE_DUREE (tarifJournee) et LOCATION_VENTE (loyerMensuel, comme la
+    // location classique) n'ont pas leur propre branche ici : le premier n'a pas
+    // de tri prix dédié aujourd'hui, le second trie naturellement sur le même
+    // champ que la location.
     const champPrix: 'prixVente' | 'loyerMensuel' =
       input.transactionType === TransactionType.VENTE ? 'prixVente' : 'loyerMensuel';
     const triSecondaire: Prisma.ListingOrderByWithRelationInput =
@@ -573,6 +608,7 @@ export class ListingsService {
       type: r.propertyType,
       commune: r.commune,
       quartier: r.quartier,
+      // loyerMensuel couvre déjà LOCATION_VENTE (mêmes colonnes que la location).
       montant: r.loyerMensuel ?? r.prixVente ?? r.tarifJournee ?? 0,
       proprietaireNom: r.owner.fullName,
       proprietaireKyc: r.owner.kycStatus,
@@ -979,6 +1015,7 @@ export class ListingsService {
       prixVente: l.prixVente,
       prixVenteM2: this.auM2(l.prixVente, l.surfaceM2),
       tarifJournee: l.tarifJournee,
+      prixConvenu: l.prixConvenu,
       status: l.status as ListingStatus,
       verificationLevel: l.verificationLevel as VerificationLevel,
       zoneNonDesservie: l.zoneNonDesservie,
@@ -1008,6 +1045,8 @@ export class ListingsService {
           ? Math.round((l.cautionDemandee / l.loyerMensuel) * 10) / 10
           : null,
       indivision: l.indivision,
+      partAchatPourcentage: l.partAchatPourcentage,
+      dureeOptionMois: l.dureeOptionMois,
       courteDuree: this.courteDureeOf(l),
       rattachements: this.rattachementsOf(l),
       photos: l.photos.map((p) => ({

@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import type { ListingSummary } from '@monbail/domain';
+import type { ListingSummary, TransactionType } from '@monbail/domain';
 import { Badge } from '@/components/ui';
 import {
   COMMUNE_LABEL,
@@ -9,7 +9,16 @@ import {
   montantAnnonce,
 } from '@/lib/labels';
 
+/** Badge de carte — un libellé explicite par nature, pas un simple « pas-vente ». */
+const BADGE_TRANSACTION: Record<TransactionType, { label: string; tone: string }> = {
+  LOCATION: { label: 'À louer', tone: 'bg-ink/60' },
+  VENTE: { label: 'À vendre', tone: 'bg-ink/75' },
+  COURTE_DUREE: { label: 'Courte durée', tone: 'bg-ink/60' },
+  LOCATION_VENTE: { label: 'Location-vente', tone: 'bg-ink/75' },
+};
+
 export function ListingCard({ listing }: { listing: ListingSummary }) {
+  const badge = BADGE_TRANSACTION[listing.transactionType];
   return (
     <Link
       href={`/annonces/${listing.id}`}
@@ -30,11 +39,9 @@ export function ListingCard({ listing }: { listing: ListingSummary }) {
           </div>
         )}
         <span
-          className={`absolute right-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-medium tracking-tight text-white backdrop-blur-sm ${
-            listing.transactionType === 'VENTE' ? 'bg-ink/75' : 'bg-ink/60'
-          }`}
+          className={`absolute right-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-medium tracking-tight text-white backdrop-blur-sm ${badge.tone}`}
         >
-          {listing.transactionType === 'VENTE' ? 'À vendre' : 'À louer'}
+          {badge.label}
         </span>
         {listing.zoneNonDesservie && (
           <span className="absolute left-2 top-2 rounded-full bg-premium/90 px-2 py-0.5 text-[11px] font-medium text-white">

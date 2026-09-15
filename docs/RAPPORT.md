@@ -2056,3 +2056,161 @@ publiquement (H.264/AAC 1280×720, `faststart` confirmé par `ffprobe`),
 filigrane visuel conforme au style des photos. Suite E2E étendue
 (`tests/e2e/m2.sh` : upload vidéo, vérification du traitement par le worker,
 durée détectée, original exposé à l'admin) — **15/15 suites vertes**.
+
+---
+
+## 2026-09-15 — Jalon M24 : location-vente (bail avec option d'achat)
+
+**Contexte.** §19.2 du cahier des charges — 4ᵉ nature de transaction, repoussée
+depuis le socle, « à traiter comme un lot dédié, pas comme une variante de la
+location ». Avant d'écrire une ligne de code, trois agents d'exploration ont
+cartographié l'architecture existante (séquestre location/vente/courte durée,
+modèle d'annonce + formulaire adaptatif M16, empreinte web/mobile), puis un
+agent de revue critique a relu le code réel (`escrow.service.ts`,
+`sale-escrow.service.ts`, `ledger.service.ts`, `payment-webhook.service.ts`,
+`catalogue.ts`) pour valider la conception financière avant écriture. Cette
+revue a débusqué plusieurs bugs certains avant qu'ils n'existent, pas de
+simples risques théoriques — voir « Pièges corrigés en amont » plus bas.
+
+**Décisions de périmètre** (tranchées avec Ismaël avant le code) :
+
+1. **Échéancier manuel** — chaque mensualité est déclenchée par
+   l'acheteur-locataire quand il est prêt à payer, pas de tâche planifiée
+   récurrente. Aucun autre flux du projet n'a de paiement programmé dans le
+   temps ; construire ce moteur aurait à lui seul gonflé le jalon.
+2. **`Dispute`/`DisputeMessage`/`MediationService` généralisés** (clés
+   étrangères nullables multi-flux) plutôt que dupliqué une 4ᵉ fois façon
+   courte durée — corrige au passage le fait que `SaleEscrowState.LITIGE`
+   était un état mort côté vente (jamais implémenté), sans pour autant
+   re-brancher la vente ou migrer la courte durée dans ce même jalon.
+3. **Web uniquement** pour le dépôt d'annonce et le séquestre — cohérent avec
+   le dépôt d'annonce déjà 100 % web pour les trois types existants. Le mobile
+   affiche la fiche (badge, prix, conditions d'entrée) sans nouveau parcours
+   de paiement.
+4. **Exclue du baromètre** pour l'instant, comme la courte durée déjà.
+
+**Concept produit.** L'acheteur-locataire paie une mensualité (`loyerMensuel`,
+colonne `Listing` réutilisée telle quelle) comme un bail classique, sécurisée
+par les mêmes `avanceDemandee`/`cautionDemandee` — plafonnées par la loi
+n°2019-576 comme un bail ordinaire (décision produit documentée ci-dessous,
+pas une certitude juridique déduite du texte de loi). Une part disclosée de
+**chaque** mensualité (`partAchatPourcentage`, nouvelle colonne, plafonnée à
+70 %) est créditée vers un prix d'achat convenu (`prixConvenu`, nouvelle
+colonne) au lieu d'être versée immédiatement au bailleur — ce crédit reste
+détenu en séquestre. L'acheteur dispose de `dureeOptionMois` (nouvelle
+colonne) pour lever l'option :
+
+- **Option levée** : le crédit accumulé est versé au vendeur à l'acte notarié
+  (mirroir de `SaleEscrowService.marquerActeNotarie()`) ; le solde
+  (`prixConvenu − créditAccumulé`) est réglé **hors plateforme**, chez le
+  notaire — exactement le traitement déjà appliqué au `soldeChezNotaire` de
+  la vente classique.
+- **Option non levée / annulée** : le crédit accumulé est **acquis au
+  bailleur** (non remboursé) — convention standard du rent-to-own réel,
+  compense l'immobilisation du bien pendant la période d'option. Disclosé de
+  façon visible dans le formulaire de dépôt (alerte dédiée) et sur la fiche
+  publique de l'annonce.
+
+Une seule commission, prélevée mensuellement sur chaque échéance — aucun
+prélèvement à l'entrée (l'avance est libérée **intégralement** au bailleur,
+contrairement à la location classique qui prélève sur l'avance) ni à l'acte
+notarié. Cohérent avec le principe déjà en place dans les deux flux
+existants : on ne taxe que l'argent qui transite effectivement par la
+plateforme.
+
+**Machine à états** (`LocationVenteEscrowState`, nouvelle, distincte des
+trois autres) :
+
+```
+INITIEE → PAIEMENT_EN_ATTENTE → FONDS_SECURISES [annonce → RESERVEE]
+  → BAIL_ACTIF (confirmerEntree : avance intégrale libérée, Deposit créée
+      pour la caution, annonce → LOUEE)
+      → BAIL_ACTIF (échéance payée ×N, auto-boucle : crédit-achat accumulé,
+          net versé au bailleur, commission prélevée)
+      → OPTION_LEVEE (acheteur, avant la date limite)
+          → ACTE_NOTARIE → CLOTUREE (admin : crédit-achat libéré au vendeur)
+      → OPTION_EXPIREE → CLOTUREE (constat manuel après le délai : crédit
+          forfaité au bailleur)
+  → REMBOURSEMENT_LOCATAIRE → CLOTUREE (bien non conforme, ou annulation —
+      caution encore détenue remboursée, crédit déjà accumulé forfaité)
+  LITIGE (depuis FONDS_SECURISES / BAIL_ACTIF / OPTION_LEVEE) → arbitrage
+      admin → BAIL_ACTIF (position du bailleur confirmée) ou
+      REMBOURSEMENT_LOCATAIRE (tout ce qui reste détenu est remboursé)
+```
+
+**Pièges corrigés en amont** (repérés par l'agent de revue avant l'écriture du
+code, pas en test) :
+
+- `ListingsService.create()`/`update()` auraient forcé `loyerMensuel`/
+  `avanceDemandee`/`cautionDemandee` à `null` pour une annonce
+  `LOCATION_VENTE` si le booléen `isLocation` n'avait pas été élargi en
+  `isLocation || isLocationVente` — bug certain, pas théorique.
+- `LedgerService` était câblé en dur sur 3 colonnes de rattachement
+  (`escrowId`/`saleEscrowId`/`reservationEscrowId`). Sans l'extension à une
+  4ᵉ (`locationVenteEscrowId`) dans `postEntries()` **et** dans le `GROUP BY`
+  de la requête SQL brute de `transactionsDesequilibrees()`, toutes les
+  écritures location-vente seraient tombées dans un même groupe « tout-null »
+  commun — un **faux négatif silencieux** sur le contrôle d'intégrité
+  quotidien du grand livre (une anomalie individuelle aurait pu être masquée
+  par une autre qui la compense dans l'autre sens).
+- `PaymentWebhookService.dispatch()` ne routait par clé étrangère que pour
+  `REMBOURSEMENT` — réutiliser tel quel `DEPOT_SEQUESTRE`/`LIBERATION_BAILLEUR`/
+  `LIBERATION_VENDEUR` aurait fait no-op silencieusement un paiement
+  location-vente (argent capturé par le PSP, séquestre bloqué sans erreur).
+  Chaque `case` réutilisé a été réécrit en branchement par FK, sur le modèle
+  du `case REMBOURSEMENT` déjà existant.
+- Bornage anti-solde-négatif : `partAchatPourcentage` plafonné à 70 % côté
+  schéma Zod, et le paiement d'une échéance échoue explicitement (pas de
+  clamp silencieux) si le calcul donnerait un net bailleur ≤ 0.
+
+**Modèle Prisma** (migration `20260914151423_m24_location_vente`) : nouveau
+triptyque `LocationVenteTransaction`/`LocationVenteEvent`/
+`LocationVenteEscrowState`, même forme que les trois séquestres existants ;
+3 colonnes `Listing` (`prixConvenu`, `partAchatPourcentage`, `dureeOptionMois`) ;
+généralisation de `Payment`/`LedgerEntry` (4ᵉ FK nullable) et de
+`Deposit`/`Dispute` (`escrowId` devenu nullable, `locationVenteEscrowId`
+ajouté) ; `GuaranteeFundEntry` étendu **proprement** (contrairement au trou
+existant où `SaleEscrowService.marquerActeNotarie()` crée une ligne sans
+rattachement traçable — non reproduit ici).
+
+**API** — nouveau `LocationVenteEscrowService` (`apps/api/src/payments/`,
+~1000 lignes, miroir de `EscrowService` pour l'entrée + `SaleEscrowService`
+pour la sortie) : `open/fund/onDepositConfirmed/onDepositFailed/
+confirmEntree/payerEcheance/onEcheanceConfirmee/onEcheanceEchouee/
+leverOption/marquerActeNotarie/constaterOptionExpiree/annuler/ouvrirLitige/
+arbitrer`. Nouveau contrôleur `/sequestre-location-vente` + routes admin
+pliées dans `AdminEscrowController` (`/admin/escrow/location-vente[/acte-notarie|/arbitrer]`),
+comme la vente. `MediationService` généralisé (détecte le flux d'origine par
+l'id, sans changer les routes existantes). `ListingsService` : `isLocation`
+élargi partout où c'est pertinent, exclusion explicite du baromètre (plutôt
+qu'un `undefined` accidentel).
+
+**Web** — `formulaire-annonce.tsx` (4ᵉ nature, bloc dédié + alerte de
+disclosure) et `compte/annonces/[id]/modifier/page.tsx` (même logique,
+synchronisée) ; `annonces/[id]/page.tsx` (bloc prix dédié, routage du séquestre) ;
+nouvelle page `compte/sequestres/location-vente/[id]` (financer, confirmer
+l'entrée, payer l'échéance, lever l'option, annuler, litige, médiation) ;
+3ᵉ section sur `compte/sequestres` et `admin/sequestres` (arbitrage, acte
+notarié) ; `listing-card.tsx` badge explicite (corrige au passage le
+fallthrough déjà présent pour la courte durée, qui s'affichait « À louer »).
+
+**Mobile** — badge et bloc « Conditions d'entrée »/« Option d'achat » sur la
+fiche annonce, carte de recherche avec badge dédié ; aucun nouveau parcours
+de paiement (décision de portée).
+
+**Vérification.** `npx turbo run typecheck lint test --force` : 11/11 (api
+**145** tests dont 3 nouveaux sur le routage webhook + 1 sur l'intégrité du
+grand livre à 4 colonnes ; domaine **246** tests dont machine à états,
+calculs d'échéance — y compris le cas `netProprietaire ≤ 0` refusé
+explicitement —, et schéma d'annonce). `pnpm security:audit` : aucune
+vulnérabilité nouvelle. Vérifié **en conditions réelles** contre
+`docker compose` (image reconstruite, migration appliquée automatiquement au
+démarrage, toutes les routes `/sequestre-location-vente` et
+`/admin/escrow/location-vente` mappées sans erreur) : cycle complet
+ouverture → financement → confirmation d'entrée → 2 échéances → option levée
+→ acte notarié (admin) → clôture, avec vérification à chaque étape du grand
+livre (`Σ débit = Σ crédit`) et des montants exacts au FCFA près. Nouvelle
+suite E2E `tests/e2e/m24-location-vente.sh` (48 assertions : cycle nominal,
+option non levée à temps, litige + arbitrage, annulation en cours de bail,
+contrôle d'accès) — **48/48**, intégrée à `run.sh`. Suite complète
+**16/16 suites vertes** après un `prisma migrate reset` propre.

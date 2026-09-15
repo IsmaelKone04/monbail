@@ -1,11 +1,20 @@
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
-import type { ListingSummary } from '@monbail/domain';
+import type { ListingSummary, TransactionType } from '@monbail/domain';
 import { COMMUNE_LABEL, montantAnnonce, PROPERTY_TYPE_LABEL } from '@/lib/labels';
 import { cardShadow, colors, fonts, font, radius, spacing } from '@/theme';
 import { Badge } from './ui';
 
+/** Badge de carte — un libellé explicite par nature, pas un simple « pas-vente ». */
+const BADGE_TRANSACTION: Record<TransactionType, { label: string; tone: 'brand' | 'neutral' }> = {
+  LOCATION: { label: 'Location', tone: 'neutral' },
+  VENTE: { label: 'Vente', tone: 'brand' },
+  COURTE_DUREE: { label: 'Courte durée', tone: 'neutral' },
+  LOCATION_VENTE: { label: 'Location-vente', tone: 'brand' },
+};
+
 export function ListingCard({ item }: { item: ListingSummary }) {
+  const badge = BADGE_TRANSACTION[item.transactionType];
   return (
     <Pressable
       accessibilityRole="button"
@@ -38,9 +47,7 @@ export function ListingCard({ item }: { item: ListingSummary }) {
         <View style={styles.row}>
           <Text style={styles.price}>{montantAnnonce(item)}</Text>
           <View style={styles.badges}>
-            <Badge tone={item.transactionType === 'VENTE' ? 'brand' : 'neutral'}>
-              {item.transactionType === 'VENTE' ? 'Vente' : 'Location'}
-            </Badge>
+            <Badge tone={badge.tone}>{badge.label}</Badge>
             {item.zoneNonDesservie ? <Badge tone="warning">Zone non desservie</Badge> : null}
           </View>
         </View>

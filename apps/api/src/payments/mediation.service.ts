@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import type { EscrowTransaction, Dispute, Prisma } from '@prisma/client';
+import type { Dispute, Prisma } from '@prisma/client';
 import { analyserMessageChat, type MediationThread, type PostMediationMessageInput } from '@monbail/domain';
 import { AuditService } from '../common/audit/audit.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -7,10 +7,22 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 type Ctx = { ip: string | null; userAgent: string | null };
 
+/** Vue normalisée des deux parties, quel que soit le flux de séquestre. */
+interface PartiesEscrow {
+  id: string;
+  locataireId: string;
+  proprietaireId: string;
+}
+
 /**
  * Fil de médiation adossé à un litige de séquestre. Les parties et le médiateur
  * (admin) échangent avant l'arbitrage. Ne modifie jamais les fonds ni la machine
  * à états du séquestre — seulement `DisputeStatus` OUVERT → INSTRUCTION.
+ *
+ * Généralisé (M24) à la location **et** la location-vente : `Dispute` porte
+ * désormais deux FK nullables (`escrowId` / `locationVenteEscrowId`), `load()`
+ * détecte le flux d'origine et normalise les deux parties. La vente et la
+ * courte durée ne sont volontairement pas rebranchées ici dans ce même jalon.
  */
 @Injectable()
 export class MediationService {
@@ -106,15 +118,37 @@ export class MediationService {
     return this.thread(userId, escrowId, isAdmin);
   }
 
-  private async load(escrowId: string): Promise<{ escrow: EscrowTransaction; dispute: Dispute }> {
-    const escrow = await this.prisma.escrowTransaction.findUnique({ where: { id: escrowId } });
-    if (!escrow) throw new NotFoundException('Séquestre introuvable');
-    const dispute = await this.prisma.dispute.findUnique({ where: { escrowId } });
-    if (!dispute) throw new NotFoundException('Aucun litige sur ce séquestre');
-    return { escrow, dispute };
+  private async load(escrowId: string): Promise<{ escrow: PartiesEscrow; dispute: Dispute }> {
+    const [location, locationVente] = await Promise.all([
+      this.prisma.escrowTransaction.findUnique({ where: { id: escrowId } }),
+      this.prisma.locationVenteTransaction.findUnique({ where: { id: escrowId } }),
+    ]);
+    if (location) {
+      const dispute = await this.prisma.dispute.findUnique({ where: { escrowId } });
+      if (!dispute) throw new NotFoundException('Aucun litige sur ce séquestre');
+      return {
+        escrow: { id: location.id, locataireId: location.locataireId, proprietaireId: location.proprietaireId },
+        dispute,
+      };
+    }
+    if (locationVente) {
+      const dispute = await this.prisma.dispute.findUnique({
+        where: { locationVenteEscrowId: escrowId },
+      });
+      if (!dispute) throw new NotFoundException('Aucun litige sur ce séquestre');
+      return {
+        escrow: {
+          id: locationVente.id,
+          locataireId: locationVente.acheteurLocataireId,
+          proprietaireId: locationVente.bailleurId,
+        },
+        dispute,
+      };
+    }
+    throw new NotFoundException('Séquestre introuvable');
   }
 
-  private assertAccess(escrow: EscrowTransaction, userId: string, isAdmin: boolean): void {
+  private assertAccess(escrow: PartiesEscrow, userId: string, isAdmin: boolean): void {
     if (isAdmin) return;
     if (userId !== escrow.locataireId && userId !== escrow.proprietaireId) {
       throw new ForbiddenException('Vous n’êtes pas partie à ce litige');

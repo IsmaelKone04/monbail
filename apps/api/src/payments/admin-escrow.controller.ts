@@ -2,13 +2,18 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestj
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   EscrowState,
+  LocationVenteEscrowState,
   SaleEscrowState,
+  arbitrageLocationVenteSchema,
   arbitrageSchema,
+  marquerActeNotarieLocationVenteSchema,
   marquerActeNotarieSchema,
   postMediationMessageSchema,
   relancerVersementSchema,
   type ArbitrageInput,
+  type ArbitrageLocationVenteInput,
   type MarquerActeNotarieInput,
+  type MarquerActeNotarieLocationVenteInput,
   type MediationThread,
   type PostMediationMessageInput,
   type RelancerVersementInput,
@@ -20,12 +25,14 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe.js';
 import { UserRole } from '@monbail/domain';
 import type { RequestUser } from '../common/types/request-user.js';
 import { ArbitrageDto } from './dto/escrow.dto.js';
+import { ArbitrageLocationVenteDto, MarquerActeNotarieLocationVenteDto } from './dto/location-vente.dto.js';
 import { MarquerActeNotarieDto } from './dto/sale-escrow.dto.js';
 import {
   EscrowService,
   type EscrowView,
   type PayoutSupervisionLine,
 } from './escrow.service.js';
+import { LocationVenteEscrowService, type LocationVenteEscrowView } from './location-vente-escrow.service.js';
 import { MediationService } from './mediation.service.js';
 import { CinetPayTransferClient } from './providers/cinetpay-transfer.client.js';
 import { SaleEscrowService, type SaleEscrowView } from './sale-escrow.service.js';
@@ -38,6 +45,7 @@ export class AdminEscrowController {
   constructor(
     private readonly escrow: EscrowService,
     private readonly sales: SaleEscrowService,
+    private readonly locationVente: LocationVenteEscrowService,
     private readonly mediation: MediationService,
     private readonly transferClient: CinetPayTransferClient,
   ) {}
@@ -54,6 +62,13 @@ export class AdminEscrowController {
   ventes(@Query('state') state?: string): Promise<SaleEscrowView[]> {
     const valide = state && (Object.values(SaleEscrowState) as string[]).includes(state);
     return this.sales.adminList(valide ? (state as SaleEscrowState) : undefined);
+  }
+
+  @Get('location-vente')
+  @ApiOperation({ summary: '[Admin] Lister les séquestres de location-vente' })
+  locationVenteList(@Query('state') state?: string): Promise<LocationVenteEscrowView[]> {
+    const valide = state && (Object.values(LocationVenteEscrowState) as string[]).includes(state);
+    return this.locationVente.adminList(valide ? (state as LocationVenteEscrowState) : undefined);
   }
 
   @Get('integrite')
@@ -138,5 +153,30 @@ export class AdminEscrowController {
     @ClientInfoParam() ctx: ClientInfo,
   ): Promise<SaleEscrowView> {
     return this.sales.marquerActeNotarie(admin.id, dto, ctx);
+  }
+
+  @Post('location-vente/acte-notarie')
+  @ApiBody({ type: MarquerActeNotarieLocationVenteDto })
+  @ApiOperation({
+    summary: '[Admin] Constater l’acte notarié d’une location-vente → libérer le crédit-achat au vendeur',
+  })
+  acteNotarieLocationVente(
+    @CurrentUser() admin: RequestUser,
+    @Body(new ZodValidationPipe(marquerActeNotarieLocationVenteSchema))
+    dto: MarquerActeNotarieLocationVenteInput,
+    @ClientInfoParam() ctx: ClientInfo,
+  ): Promise<LocationVenteEscrowView> {
+    return this.locationVente.marquerActeNotarie(admin.id, dto, ctx);
+  }
+
+  @Post('location-vente/arbitrer')
+  @ApiBody({ type: ArbitrageLocationVenteDto })
+  @ApiOperation({ summary: '[Admin] Trancher un litige de séquestre de location-vente' })
+  arbitrerLocationVente(
+    @CurrentUser() admin: RequestUser,
+    @Body(new ZodValidationPipe(arbitrageLocationVenteSchema)) dto: ArbitrageLocationVenteInput,
+    @ClientInfoParam() ctx: ClientInfo,
+  ): Promise<LocationVenteEscrowView> {
+    return this.locationVente.arbitrer(admin.id, dto, ctx);
   }
 }

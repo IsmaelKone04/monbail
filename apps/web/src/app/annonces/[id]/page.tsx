@@ -306,18 +306,21 @@ function EscrowStart({ listing }: { listing: Listing }) {
   if (listing.transactionType === 'COURTE_DUREE') return <ReserverSejour listing={listing} />;
 
   const vente = listing.transactionType === 'VENTE';
+  const locationVente = listing.transactionType === 'LOCATION_VENTE';
   const indisponible = listing.status !== 'PUBLIEE';
+
+  const titre = vente ? 'Acheter en toute sécurité' : locationVente ? 'Louer avec option d’achat' : 'Réserver ce logement';
+  const verbe = vente ? 'faire une offre sécurisée' : locationVente ? 'ouvrir le séquestre location-vente' : 'réserver via séquestre';
 
   if (status !== 'authenticated' || !user) {
     return (
       <Card>
-        <CardTitle>{vente ? 'Acheter en toute sécurité' : 'Réserver ce logement'}</CardTitle>
+        <CardTitle>{titre}</CardTitle>
         <p className="mt-1.5 text-sm leading-relaxed text-muted">
           <Link href="/connexion" className="font-medium text-brand hover:underline">
             Connectez-vous
           </Link>{' '}
-          pour {vente ? 'faire une offre sécurisée' : 'réserver via séquestre'}. Votre argent est
-          conservé par monbail jusqu’à la vérification.
+          pour {verbe}. Votre argent est conservé par monbail jusqu’à la vérification.
         </p>
       </Card>
     );
@@ -331,12 +334,17 @@ function EscrowStart({ listing }: { listing: Listing }) {
     setError(null);
     setBusy(true);
     try {
-      const path = vente ? '/sequestre-vente' : '/escrow';
+      const path = vente ? '/sequestre-vente' : locationVente ? '/sequestre-location-vente' : '/escrow';
       const res = await authFetch<{ id: string }>(path, {
         method: 'POST',
         body: JSON.stringify({ listingId: listing.id }),
       });
-      router.push(vente ? `/compte/sequestres/vente/${res.id}` : `/compte/sequestres/${res.id}`);
+      const dest = vente
+        ? `/compte/sequestres/vente/${res.id}`
+        : locationVente
+          ? `/compte/sequestres/location-vente/${res.id}`
+          : `/compte/sequestres/${res.id}`;
+      router.push(dest);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Impossible d’ouvrir le séquestre');
     } finally {
@@ -346,11 +354,13 @@ function EscrowStart({ listing }: { listing: Listing }) {
 
   return (
     <Card>
-      <CardTitle>{vente ? 'Acheter en toute sécurité' : 'Réserver ce logement'}</CardTitle>
+      <CardTitle>{titre}</CardTitle>
       <p className="mt-1.5 text-xs leading-relaxed text-muted">
         {vente
           ? 'Vous déposez des arrhes en séquestre. monbail ne les verse au vendeur qu’après l’acte notarié ; en cas d’annulation, vous êtes remboursé.'
-          : 'Vous déposez l’avance et la caution en séquestre. L’avance n’est versée au bailleur qu’après confirmation de votre entrée dans les lieux.'}
+          : locationVente
+            ? 'Vous déposez l’avance et la caution en séquestre, comme un bail classique. Chaque mensualité créditera ensuite une part vers le prix d’achat convenu.'
+            : 'Vous déposez l’avance et la caution en séquestre. L’avance n’est versée au bailleur qu’après confirmation de votre entrée dans les lieux.'}
       </p>
       {error && (
         <div className="mt-3">
@@ -371,7 +381,7 @@ function EscrowStart({ listing }: { listing: Listing }) {
         </div>
       ) : (
         <Button variant="brand" className="mt-4 w-full" onClick={demarrer} loading={busy}>
-          {vente ? 'Faire une offre sécurisée' : 'Réserver via séquestre'}
+          {vente ? 'Faire une offre sécurisée' : locationVente ? 'Ouvrir le séquestre' : 'Réserver via séquestre'}
         </Button>
       )}
     </Card>
@@ -590,14 +600,15 @@ export default function ListingDetailPage() {
                     </dd>
                   </>
                 )}
-                {listing.transactionType === 'LOCATION' && listing.loyerM2 != null && (
-                  <>
-                    <dt>Loyer au m²</dt>
-                    <dd className="tabular text-right font-medium text-ink">
-                      {formatXOF(listing.loyerM2)}
-                    </dd>
-                  </>
-                )}
+                {(listing.transactionType === 'LOCATION' || listing.transactionType === 'LOCATION_VENTE') &&
+                  listing.loyerM2 != null && (
+                    <>
+                      <dt>Loyer au m²</dt>
+                      <dd className="tabular text-right font-medium text-ink">
+                        {formatXOF(listing.loyerM2)}
+                      </dd>
+                    </>
+                  )}
                 <dt>Adresse déclarée</dt>
                 <dd className="text-right font-medium text-ink">{listing.adresseDeclaree}</dd>
                 {listing.reperes && (
@@ -711,6 +722,46 @@ export default function ListingDetailPage() {
                   <p className="mt-4 text-xs leading-relaxed text-muted">
                     Vente entre particuliers. Exigez le titre foncier ou l’ACD, faites établir l’acte
                     par un notaire, et ne versez aucune somme avant la signature.
+                  </p>
+                </>
+              ) : listing.transactionType === 'LOCATION_VENTE' ? (
+                <>
+                  <p className="text-xs text-faint">par mois, option d’achat incluse</p>
+                  <dl className="mt-4 space-y-1.5 text-sm text-muted">
+                    {listing.avanceDemandee != null && (
+                      <div className="flex justify-between">
+                        <dt>Avance demandée</dt>
+                        <dd className="tabular font-medium text-ink">{formatXOF(listing.avanceDemandee)}</dd>
+                      </div>
+                    )}
+                    {listing.cautionDemandee != null && (
+                      <div className="flex justify-between">
+                        <dt>Caution</dt>
+                        <dd className="tabular font-medium text-ink">{formatXOF(listing.cautionDemandee)}</dd>
+                      </div>
+                    )}
+                    {listing.prixConvenu != null && (
+                      <div className="flex justify-between">
+                        <dt>Prix d’achat convenu</dt>
+                        <dd className="tabular font-medium text-ink">{formatXOF(listing.prixConvenu)}</dd>
+                      </div>
+                    )}
+                    {listing.partAchatPourcentage != null && (
+                      <div className="flex justify-between">
+                        <dt>Part créditée / mensualité</dt>
+                        <dd className="tabular font-medium text-ink">{listing.partAchatPourcentage}%</dd>
+                      </div>
+                    )}
+                    {listing.dureeOptionMois != null && (
+                      <div className="flex justify-between">
+                        <dt>Durée de l’option</dt>
+                        <dd className="tabular font-medium text-ink">{listing.dureeOptionMois} mois</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <p className="mt-3 text-xs leading-relaxed text-faint">
+                    Bail classique plafonné par la loi n°2019-576. Si l’option n’est pas levée à
+                    temps, la part créditée reste acquise au bailleur — elle n’est pas remboursée.
                   </p>
                 </>
               ) : (

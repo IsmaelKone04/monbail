@@ -606,3 +606,56 @@ Mêmes invariants de sécurité financière :
   `SEJOUR_EN_COURS` ; seul un administrateur tranche (`POST
   /admin/reservations/arbitrer` : hôte / voyageur / partage), à partir du solde
   réel du séquestre au grand livre.
+
+## 15. Séquestre de location-vente (livré en M24)
+
+La location-vente (`TransactionType.LOCATION_VENTE`, bail avec option d'achat)
+a son **propre séquestre** (`LocationVenteTransaction`), distinct des trois
+autres flux. Mêmes invariants de sécurité financière (montants recalculés
+serveur, transition verrouillée `SELECT … FOR UPDATE`, grand livre en partie
+double, webhook signé + déduplication + idempotence), plus des points propres
+à ce flux :
+
+- **Disclosure du risque financier** : le crédit-achat accumulé (part de
+  chaque mensualité créditée vers le prix d'achat) est **acquis au bailleur**,
+  non remboursé, si l'option n'est pas levée à temps ou en cas d'annulation.
+  C'est la convention standard du rent-to-own réel, mais elle doit être
+  clairement comprise par l'acheteur-locataire avant tout engagement : une
+  alerte dédiée figure à la fois dans le formulaire de dépôt d'annonce (visible
+  au bailleur qui la propose) et sur la fiche publique de l'annonce (visible à
+  tout acheteur potentiel avant d'ouvrir un séquestre).
+- **Plafonds loi n°2019-576 appliqués par prudence** : la location-vente
+  réutilise à l'identique les colonnes avance/caution d'un bail classique
+  pendant sa période d'option, et se voit donc appliquer les mêmes plafonds
+  (avance et caution ≤ 2 mois de mensualité) que la location. C'est une
+  **décision produit**, pas une certitude juridique déduite du texte de
+  loi — aucune qualification définitive du « bail avec option d'achat » au
+  sens de cette loi n'a été tranchée avec un juriste à ce stade.
+- **Une seule commission**, prélevée mensuellement sur chaque échéance —
+  aucun prélèvement à l'entrée (l'avance est libérée **intégralement** au
+  bailleur) ni à l'acte notarié, contrairement à la location classique qui
+  prélève sur l'avance. Bornage anti-solde-négatif : `partAchatPourcentage`
+  plafonné à 70 % côté schéma, et le paiement d'une échéance échoue
+  explicitement (jamais de clamp silencieux) si le calcul donnerait un net
+  bailleur ≤ 0.
+- **Échéancier manuel** (V1) : chaque mensualité est déclenchée par
+  l'acheteur-locataire, pas de prélèvement automatique programmé. Un défaut
+  de paiement prolongé se traite par annulation admin ou par le
+  litige/médiation ci-dessous — aucune pénalité automatique en V1.
+- **Grand livre à 4 colonnes de rattachement** : `LedgerEntry` et `Payment`
+  portent désormais une 4ᵉ clé étrangère nullable (`locationVenteEscrowId`),
+  prise en compte explicitement par le `GROUP BY` du contrôle d'intégrité
+  quotidien (`GET /admin/escrow/integrite`) — une colonne manquante au
+  `GROUP BY` aurait fait retomber toutes les écritures location-vente dans un
+  même groupe « tout-null » commun, masquant une éventuelle anomalie
+  individuelle derrière une autre qui la compense (faux négatif silencieux).
+- **Médiation généralisée** : `Dispute`/`DisputeMessage`/`MediationService`,
+  jusqu'ici propres à la location, ont été généralisés (FK nullable
+  multi-flux) pour donner à ce nouveau flux un vrai fil de médiation avec
+  masquage anti-fuite des coordonnées — au lieu de dupliquer une 4ᵉ fois le
+  motif minimal (sans fil de discussion) de la courte durée.
+- **Litige** : ouvrable par l'une des parties depuis `FONDS_SECURISES`,
+  `BAIL_ACTIF` ou `OPTION_LEVEE` ; seul un administrateur tranche (`POST
+  /admin/escrow/location-vente/arbitrer` : position du bailleur confirmée, ou
+  remboursement intégral de ce qui reste détenu à l'acheteur-locataire), à
+  partir du solde réel du séquestre au grand livre.

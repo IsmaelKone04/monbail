@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { arbitrageSchema } from '@monbail/domain';
+import { arbitrageLocationVenteSchema, arbitrageSchema } from '@monbail/domain';
 import { MediationPanel } from '@/components/mediation-panel';
 import { RequireAuth } from '@/components/require-auth';
 import {
@@ -18,6 +18,7 @@ import {
 } from '@/components/ui';
 import {
   useAdminEscrows,
+  useAdminLocationVenteEscrows,
   useAdminPayouts,
   useAdminSaleEscrows,
   useCinetPayBalance,
@@ -27,6 +28,8 @@ import {
 import {
   ESCROW_STATE_LABEL,
   ESCROW_STATE_TONE,
+  LOCATION_VENTE_ESCROW_STATE_LABEL,
+  LOCATION_VENTE_ESCROW_STATE_TONE,
   PAYMENT_PURPOSE_LABEL,
   PAYMENT_STATUS_LABEL,
   SALE_ESCROW_STATE_LABEL,
@@ -147,6 +150,114 @@ function ActeNotarieForm({ saleEscrowId, onDone }: { saleEscrowId: string; onDon
       </Field>
       <Button type="submit" variant="brand" loading={busy}>
         Constater l’acte → libérer au vendeur
+      </Button>
+    </form>
+  );
+}
+
+function ArbitrageLocationVenteForm({
+  locationVenteEscrowId,
+  onDone,
+}: {
+  locationVenteEscrowId: string;
+  onDone: () => void;
+}) {
+  const { authFetch } = useSession();
+  const [issue, setIssue] = useState('REMBOURSER_LOCATAIRE');
+  const [motivation, setMotivation] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent): Promise<void> {
+    e.preventDefault();
+    setError(null);
+    const parsed = arbitrageLocationVenteSchema.safeParse({ locationVenteEscrowId, issue, motivation });
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'Formulaire invalide');
+      return;
+    }
+    setBusy(true);
+    try {
+      await authFetch('/admin/escrow/location-vente/arbitrer', {
+        method: 'POST',
+        body: JSON.stringify(parsed.data),
+      });
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Arbitrage impossible');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-3 space-y-3 border-t border-ink/[0.06] pt-3">
+      {error && <Alert tone="error">{error}</Alert>}
+      <Field label="Décision">
+        <Select value={issue} onChange={(e) => setIssue(e.target.value)}>
+          <option value="REMBOURSER_LOCATAIRE">Rembourser l’acheteur-locataire</option>
+          <option value="LIBERER_PROPRIETAIRE">En faveur du bailleur — le bail reprend</option>
+        </Select>
+      </Field>
+      <Field label="Motivation">
+        <Input value={motivation} onChange={(e) => setMotivation(e.target.value)} />
+      </Field>
+      <Button type="submit" variant="danger" loading={busy}>
+        Trancher le litige
+      </Button>
+    </form>
+  );
+}
+
+function ActeNotarieLocationVenteForm({
+  locationVenteEscrowId,
+  onDone,
+}: {
+  locationVenteEscrowId: string;
+  onDone: () => void;
+}) {
+  const { authFetch } = useSession();
+  const [notaireNom, setNotaireNom] = useState('');
+  const [notaireContact, setNotaireContact] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: React.FormEvent): Promise<void> {
+    e.preventDefault();
+    setError(null);
+    if (notaireNom.trim().length < 2) {
+      setError('Nom du notaire requis.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await authFetch('/admin/escrow/location-vente/acte-notarie', {
+        method: 'POST',
+        body: JSON.stringify({
+          locationVenteEscrowId,
+          notaireNom,
+          notaireContact: notaireContact || undefined,
+        }),
+      });
+      onDone();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Action impossible');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-3 space-y-3 border-t border-ink/[0.06] pt-3">
+      {error && <Alert tone="error">{error}</Alert>}
+      <Field label="Notaire (nom)">
+        <Input value={notaireNom} onChange={(e) => setNotaireNom(e.target.value)} />
+      </Field>
+      <Field label="Contact du notaire (facultatif)">
+        <Input value={notaireContact} onChange={(e) => setNotaireContact(e.target.value)} />
+      </Field>
+      <Button type="submit" variant="brand" loading={busy}>
+        Constater l’acte → libérer le crédit-achat au vendeur
       </Button>
     </form>
   );
@@ -315,9 +426,12 @@ function AdminSequestresContent() {
   const queryClient = useQueryClient();
   const escrows = useAdminEscrows(true);
   const ventes = useAdminSaleEscrows(true);
+  const locationsVente = useAdminLocationVenteEscrows(true);
   const integrite = useLedgerIntegrity(true);
   const [openArbitrage, setOpenArbitrage] = useState<string | null>(null);
   const [openActe, setOpenActe] = useState<string | null>(null);
+  const [openArbitrageLv, setOpenArbitrageLv] = useState<string | null>(null);
+  const [openActeLv, setOpenActeLv] = useState<string | null>(null);
 
   const invalidate = (): void => {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'escrow'] });
@@ -346,7 +460,7 @@ function AdminSequestresContent() {
           <ul className="mt-2 text-xs text-critical">
             {integrite.data.anomalies.map((a, i) => (
               <li key={i}>
-                {a.escrowId ?? a.saleEscrowId} : écart {a.ecart}
+                {a.escrowId ?? a.saleEscrowId ?? a.locationVenteEscrowId} : écart {a.ecart}
               </li>
             ))}
           </ul>
@@ -428,6 +542,73 @@ function AdminSequestresContent() {
                     saleEscrowId={e.id}
                     onDone={() => {
                       setOpenActe(null);
+                      invalidate();
+                    }}
+                  />
+                )}
+              </>
+            )}
+          </Card>
+        ))}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-[11px] font-medium uppercase tracking-[0.14em] text-faint">
+          Location-vente
+        </h2>
+        {locationsVente.data?.length === 0 && (
+          <p className="text-sm text-faint">Aucun séquestre de location-vente.</p>
+        )}
+        {locationsVente.data?.map((e) => (
+          <Card key={e.id}>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="tabular font-medium text-ink">
+                  {formatXOF(e.loyerMensuel)}/mois · crédit-achat {formatXOF(e.montantCreditAchatAccumule)}
+                </p>
+                <p className="text-xs text-faint">
+                  Ouvert le {formatDate(e.createdAt)} · {e.id.slice(0, 8)}
+                </p>
+              </div>
+              <Badge tone={LOCATION_VENTE_ESCROW_STATE_TONE[e.state]}>
+                {LOCATION_VENTE_ESCROW_STATE_LABEL[e.state]}
+              </Badge>
+            </div>
+            {e.state === 'LITIGE' && (
+              <div className="mt-3 space-y-3">
+                <MediationPanel escrowId={e.id} admin />
+                <button
+                  type="button"
+                  onClick={() => setOpenArbitrageLv((o) => (o === e.id ? null : e.id))}
+                  className="text-sm font-medium text-critical hover:underline"
+                >
+                  {openArbitrageLv === e.id ? 'Fermer' : 'Trancher ce litige'}
+                </button>
+                {openArbitrageLv === e.id && (
+                  <ArbitrageLocationVenteForm
+                    locationVenteEscrowId={e.id}
+                    onDone={() => {
+                      setOpenArbitrageLv(null);
+                      invalidate();
+                    }}
+                  />
+                )}
+              </div>
+            )}
+            {e.state === 'OPTION_LEVEE' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setOpenActeLv((o) => (o === e.id ? null : e.id))}
+                  className="mt-2 text-sm font-medium text-brand hover:underline"
+                >
+                  {openActeLv === e.id ? 'Fermer' : 'Constater l’acte notarié'}
+                </button>
+                {openActeLv === e.id && (
+                  <ActeNotarieLocationVenteForm
+                    locationVenteEscrowId={e.id}
+                    onDone={() => {
+                      setOpenActeLv(null);
                       invalidate();
                     }}
                   />

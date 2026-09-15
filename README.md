@@ -58,6 +58,17 @@ marché ivoirien (l'essentiel du trafic se fait sur smartphone, en Mobile Money)
 > (même motif anti-vol que les photos, ré-encodage H.264/AAC, vignette
 > filigranée) — dépôt sur le web, lecture sur le web **et** l'app mobile
 > (`expo-video`). [docs/SECURITE.md](docs/SECURITE.md) § Stockage.
+> **M24 — location-vente (bail avec option d'achat)** : 4ᵉ nature de
+> transaction, séquestre dédié (`LocationVenteTransaction`) distinct des
+> trois autres. Loyer, avance et caution comme un bail classique (mêmes
+> plafonds loi n°2019-576) ; une part disclosée de chaque mensualité est
+> créditée vers un prix d'achat convenu — détenue en séquestre, acquise au
+> bailleur si l'option n'est pas levée à temps. Option levée → acte notarié
+> constaté par un admin, solde réglé chez le notaire comme pour une vente
+> classique. Échéancier **manuel** (pas de prélèvement automatique en V1) ;
+> médiation généralisée à ce nouveau flux. Web uniquement (dépôt d'annonce et
+> séquestre) ; l'app mobile affiche la fiche sans nouveau parcours de
+> paiement. [docs/SECURITE.md](docs/SECURITE.md) § 15.
 > Rappel M11 — place de marché de services (étape 1 : capture d'intérêt).
 > Déménagement + ménage auprès de **prestataires référencés** ; estimation
 > **100 % déterministe** (`POST /services/estimation`, public) ; `POST

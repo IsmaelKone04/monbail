@@ -130,6 +130,12 @@ export const envSchema = z.object({
   SALE_ESCROW_COMMISSION_RATE: z.coerce.number().min(0).max(1).default(0.01),
   SALE_SERVICE_FEE: z.coerce.number().int().nonnegative().default(50_000),
 
+  // Location-vente / bail avec option d'achat (M24) — séquestre dédié. Pas de
+  // commission à l'ouverture (avance libérée intégralement) : une seule
+  // commission, prélevée mensuellement sur chaque échéance.
+  LOCATION_VENTE_COMMISSION_RATE: z.coerce.number().min(0).max(1).default(0.05),
+  LOCATION_VENTE_SERVICE_FEE: z.coerce.number().int().nonnegative().default(2000),
+
   // Location meublée courte durée (M15) — séquestre dédié, sans caution.
   // Commission plus élevée que la location longue (rotation, ménage, support).
   SHORT_STAY_COMMISSION_RATE: z.coerce.number().min(0).max(1).default(0.08),

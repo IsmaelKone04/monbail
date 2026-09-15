@@ -193,12 +193,14 @@ export default function AnnonceScreen() {
       {data.video && <VideoTour video={data.video} />}
 
       <View style={styles.badges}>
-        <Badge tone={data.transactionType === 'VENTE' ? 'brand' : 'neutral'}>
+        <Badge tone={data.transactionType === 'VENTE' || data.transactionType === 'LOCATION_VENTE' ? 'brand' : 'neutral'}>
           {data.transactionType === 'VENTE'
             ? 'Vente'
             : data.transactionType === 'COURTE_DUREE'
               ? 'Meublé courte durée'
-              : 'Location'}
+              : data.transactionType === 'LOCATION_VENTE'
+                ? 'Location-vente'
+                : 'Location'}
         </Badge>
         {data.meuble && data.transactionType !== 'COURTE_DUREE' ? (
           <Badge tone="neutral">Meublé</Badge>
@@ -217,7 +219,7 @@ export default function AnnonceScreen() {
         </Body>
       </View>
 
-      {data.transactionType === 'LOCATION' ? (
+      {data.transactionType === 'LOCATION' || data.transactionType === 'LOCATION_VENTE' ? (
         <Card>
           <Subtitle>Conditions d’entrée</Subtitle>
           <DataRow
@@ -231,6 +233,28 @@ export default function AnnonceScreen() {
           <Body muted>
             À la réservation, l’avance et la caution sont déposées en séquestre monbail, pas versées
             directement au bailleur.
+          </Body>
+        </Card>
+      ) : null}
+
+      {data.transactionType === 'LOCATION_VENTE' ? (
+        <Card>
+          <Subtitle>Option d’achat</Subtitle>
+          <DataRow
+            label="Prix convenu"
+            value={data.prixConvenu != null ? formatXOF(data.prixConvenu) : '—'}
+          />
+          <DataRow
+            label="Part créditée / mensualité"
+            value={data.partAchatPourcentage != null ? `${data.partAchatPourcentage}%` : '—'}
+          />
+          <DataRow
+            label="Durée de l’option"
+            value={data.dureeOptionMois != null ? `${data.dureeOptionMois} mois` : '—'}
+          />
+          <Body muted>
+            Si l’option n’est pas levée à temps, le crédit-achat reste acquis au bailleur. Le dépôt
+            d’annonce et le séquestre location-vente se gèrent depuis le site web monbail.
           </Body>
         </Card>
       ) : null}

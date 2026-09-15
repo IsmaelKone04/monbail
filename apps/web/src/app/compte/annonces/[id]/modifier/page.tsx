@@ -51,6 +51,9 @@ function ModifierInner() {
     avanceDemandee: '',
     cautionDemandee: '',
     prixVente: '',
+    prixConvenu: '',
+    partAchatPourcentage: '',
+    dureeOptionMois: '',
     cdTarifJournee: '',
     cdTarifDemiJournee: '',
     cdSejourMinNuits: '1',
@@ -83,6 +86,10 @@ function ModifierInner() {
       avanceDemandee: listing.avanceDemandee != null ? String(listing.avanceDemandee) : '',
       cautionDemandee: listing.cautionDemandee != null ? String(listing.cautionDemandee) : '',
       prixVente: listing.prixVente != null ? String(listing.prixVente) : '',
+      prixConvenu: listing.prixConvenu != null ? String(listing.prixConvenu) : '',
+      partAchatPourcentage:
+        listing.partAchatPourcentage != null ? String(listing.partAchatPourcentage) : '',
+      dureeOptionMois: listing.dureeOptionMois != null ? String(listing.dureeOptionMois) : '',
       cdTarifJournee: cd?.tarifJournee != null ? String(cd.tarifJournee) : '',
       cdTarifDemiJournee: cd?.tarifDemiJournee != null ? String(cd.tarifDemiJournee) : '',
       cdSejourMinNuits: cd?.sejourMinNuits != null ? String(cd.sejourMinNuits) : '1',
@@ -134,6 +141,7 @@ function ModifierInner() {
   const isLocation = listing.transactionType === 'LOCATION';
   const isVente = listing.transactionType === 'VENTE';
   const isCourteDuree = listing.transactionType === 'COURTE_DUREE';
+  const isLocationVente = listing.transactionType === 'LOCATION_VENTE';
   const plafondsOk = plafondsLegauxApplicables(listing.transactionType, listing.type);
   const plafond = (Number(form.loyerMensuel) || 0) * LEGAL.MAX_AVANCE_MOIS;
 
@@ -153,33 +161,43 @@ function ModifierInner() {
           avanceDemandee: Number(form.avanceDemandee),
           cautionDemandee: Number(form.cautionDemandee),
         }
-      : isVente
-        ? { ...commun, prixVente: Number(form.prixVente) }
-        : {
+      : isLocationVente
+        ? {
             ...commun,
-            courteDuree: {
-              tarifJournee: Number(form.cdTarifJournee),
-              tarifDemiJournee: form.cdTarifDemiJournee ? Number(form.cdTarifDemiJournee) : undefined,
-              sejourProlongeSeuilNuits: form.cdSejourProlongeSeuilNuits
-                ? Number(form.cdSejourProlongeSeuilNuits)
-                : undefined,
-              sejourProlongeRemisePct: form.cdSejourProlongeRemisePct
-                ? Number(form.cdSejourProlongeRemisePct)
-                : undefined,
-              sejourMinNuits: Number(form.cdSejourMinNuits || 1),
-              sejourMaxNuits: form.cdSejourMaxNuits ? Number(form.cdSejourMaxNuits) : undefined,
-              capaciteVoyageurs: Number(form.cdCapaciteVoyageurs || 1),
-              heureArriveeDebut: form.cdHeureArriveeDebut,
-              heureArriveeFin: form.cdHeureArriveeFin,
-              heureDepart: form.cdHeureDepart,
-              animauxAutorises: form.cdAnimaux,
-              fumeurAutorise: form.cdFumeur,
-              mineursAutorises: form.cdMineurs,
-              fetesAutorisees: form.cdFetes,
-              reglesComplementaires: form.cdRegles || undefined,
-              politiqueAnnulation: form.cdPolitique,
-            },
-          };
+            loyerMensuel: Number(form.loyerMensuel),
+            avanceDemandee: Number(form.avanceDemandee),
+            cautionDemandee: Number(form.cautionDemandee),
+            prixConvenu: Number(form.prixConvenu),
+            partAchatPourcentage: Number(form.partAchatPourcentage),
+            dureeOptionMois: Number(form.dureeOptionMois),
+          }
+        : isVente
+          ? { ...commun, prixVente: Number(form.prixVente) }
+          : {
+              ...commun,
+              courteDuree: {
+                tarifJournee: Number(form.cdTarifJournee),
+                tarifDemiJournee: form.cdTarifDemiJournee ? Number(form.cdTarifDemiJournee) : undefined,
+                sejourProlongeSeuilNuits: form.cdSejourProlongeSeuilNuits
+                  ? Number(form.cdSejourProlongeSeuilNuits)
+                  : undefined,
+                sejourProlongeRemisePct: form.cdSejourProlongeRemisePct
+                  ? Number(form.cdSejourProlongeRemisePct)
+                  : undefined,
+                sejourMinNuits: Number(form.cdSejourMinNuits || 1),
+                sejourMaxNuits: form.cdSejourMaxNuits ? Number(form.cdSejourMaxNuits) : undefined,
+                capaciteVoyageurs: Number(form.cdCapaciteVoyageurs || 1),
+                heureArriveeDebut: form.cdHeureArriveeDebut,
+                heureArriveeFin: form.cdHeureArriveeFin,
+                heureDepart: form.cdHeureDepart,
+                animauxAutorises: form.cdAnimaux,
+                fumeurAutorise: form.cdFumeur,
+                mineursAutorises: form.cdMineurs,
+                fetesAutorisees: form.cdFetes,
+                reglesComplementaires: form.cdRegles || undefined,
+                politiqueAnnulation: form.cdPolitique,
+              },
+            };
     const parsed = updateListingSchema.safeParse(payload);
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'Formulaire invalide');
@@ -246,8 +264,10 @@ function ModifierInner() {
               commune={listing.commune}
               quartier={listing.quartier}
               surfaceM2={listing.surfaceM2}
-              montantSaisi={isLocation ? Number(form.loyerMensuel) || 0 : Number(form.prixVente) || 0}
-              onUse={(montant) => upd(isLocation ? 'loyerMensuel' : 'prixVente', String(montant))}
+              montantSaisi={
+                isLocation || isLocationVente ? Number(form.loyerMensuel) || 0 : Number(form.prixVente) || 0
+              }
+              onUse={(montant) => upd(isLocation || isLocationVente ? 'loyerMensuel' : 'prixVente', String(montant))}
             />
           </Card>
         )}
@@ -293,6 +313,59 @@ function ModifierInner() {
                 onChange={(e) => upd('prixVente', e.target.value)}
               />
             </Field>
+          </Card>
+        )}
+
+        {isLocationVente && (
+          <Card className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Loyer (FCFA)">
+                <Input
+                  type="number"
+                  value={form.loyerMensuel}
+                  onChange={(e) => upd('loyerMensuel', e.target.value)}
+                />
+              </Field>
+              <Field label="Avance (FCFA)" hint={plafondsOk ? `Max ${formatXOF(plafond)}` : 'Montant libre'}>
+                <Input
+                  type="number"
+                  value={form.avanceDemandee}
+                  onChange={(e) => upd('avanceDemandee', e.target.value)}
+                />
+              </Field>
+              <Field label="Caution (FCFA)" hint={plafondsOk ? `Max ${formatXOF(plafond)}` : 'Montant libre'}>
+                <Input
+                  type="number"
+                  value={form.cautionDemandee}
+                  onChange={(e) => upd('cautionDemandee', e.target.value)}
+                />
+              </Field>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="Prix d’achat convenu (FCFA)">
+                <Input
+                  type="number"
+                  value={form.prixConvenu}
+                  onChange={(e) => upd('prixConvenu', e.target.value)}
+                />
+              </Field>
+              <Field label="Part créditée / mensualité (%)">
+                <Input
+                  type="number"
+                  min={1}
+                  max={70}
+                  value={form.partAchatPourcentage}
+                  onChange={(e) => upd('partAchatPourcentage', e.target.value)}
+                />
+              </Field>
+              <Field label="Durée de l’option (mois)">
+                <Input
+                  type="number"
+                  value={form.dureeOptionMois}
+                  onChange={(e) => upd('dureeOptionMois', e.target.value)}
+                />
+              </Field>
+            </div>
           </Card>
         )}
 

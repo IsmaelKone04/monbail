@@ -32,6 +32,14 @@ function makeService(overrides: { payment?: Record<string, unknown> | null; seen
     onPayoutConfirmed: vi.fn().mockResolvedValue(undefined),
     onPayoutFailed: vi.fn().mockResolvedValue(undefined),
   };
+  const locationVenteEscrow = {
+    onDepositConfirmed: vi.fn().mockResolvedValue(undefined),
+    onDepositFailed: vi.fn().mockResolvedValue(undefined),
+    onEcheanceConfirmee: vi.fn().mockResolvedValue(undefined),
+    onEcheanceEchouee: vi.fn().mockResolvedValue(undefined),
+    onPayoutConfirmed: vi.fn().mockResolvedValue(undefined),
+    onPayoutFailed: vi.fn().mockResolvedValue(undefined),
+  };
   const prisma = {
     paymentEvent: {
       create: vi.fn().mockResolvedValue({ id: 'evt-row' }),
@@ -64,10 +72,11 @@ function makeService(overrides: { payment?: Record<string, unknown> | null; seen
     escrow as never,
     saleEscrow as never,
     stayEscrow as never,
+    locationVenteEscrow as never,
     provider,
     monetization as never,
   );
-  return { service, prisma, escrow, saleEscrow, stayEscrow, idempotency };
+  return { service, prisma, escrow, saleEscrow, stayEscrow, locationVenteEscrow, idempotency };
 }
 
 function signed(payload: PaymentWebhookInput, secret = SECRET) {
@@ -214,6 +223,60 @@ describe('PaymentWebhookService.ingest', () => {
       'float insuffisant',
     );
     expect(po.stayEscrow.onPayoutFailed).toHaveBeenCalledWith('pay-cp', 'float insuffisant');
+  });
+
+  it('route un dépôt de location-vente vers le bon service (routage par FK)', async () => {
+    const lv = makeService({
+      payment: {
+        id: 'pay-lv',
+        purpose: 'DEPOT_SEQUESTRE',
+        providerRef: 'simi_lv',
+        saleEscrowId: null,
+        locationVenteEscrowId: 'lv-1',
+        status: 'EN_ATTENTE',
+      },
+    });
+    const { body, timestamp, signature } = signed({ ...basePayload, providerRef: 'simi_lv' });
+    await lv.service.ingest({ provider: 'simulator', rawBody: body, headers: heads(timestamp, signature) });
+    expect(lv.locationVenteEscrow.onDepositConfirmed).toHaveBeenCalledWith('pay-lv', 402_000);
+    expect(lv.escrow.onDepositConfirmed).not.toHaveBeenCalled();
+  });
+
+  it('route une échéance mensuelle de location-vente vers onEcheanceConfirmee', async () => {
+    const echeance = makeService({
+      payment: {
+        id: 'pay-echeance',
+        purpose: 'LOYER_MENSUEL',
+        providerRef: 'simi_ech',
+        saleEscrowId: null,
+        locationVenteEscrowId: 'lv-1',
+        status: 'EN_ATTENTE',
+      },
+    });
+    const { body, timestamp, signature } = signed({ ...basePayload, providerRef: 'simi_ech' });
+    await echeance.service.ingest({ provider: 'simulator', rawBody: body, headers: heads(timestamp, signature) });
+    expect(echeance.locationVenteEscrow.onEcheanceConfirmee).toHaveBeenCalledWith('pay-echeance', 402_000);
+  });
+
+  it('route un versement bailleur de location-vente vers le bon service (routage par FK)', async () => {
+    const payout = makeService({
+      payment: {
+        id: 'pay-lv-po',
+        purpose: 'LIBERATION_BAILLEUR',
+        providerRef: 'simo_lv_po',
+        saleEscrowId: null,
+        locationVenteEscrowId: 'lv-1',
+        status: 'EN_ATTENTE',
+      },
+    });
+    const { body, timestamp, signature } = signed({
+      ...basePayload,
+      providerRef: 'simo_lv_po',
+      event: 'payment.failed',
+    });
+    await payout.service.ingest({ provider: 'simulator', rawBody: body, headers: heads(timestamp, signature) });
+    expect(payout.locationVenteEscrow.onPayoutFailed).toHaveBeenCalledWith('pay-lv-po', expect.any(String));
+    expect(payout.escrow.onPayoutFailed).not.toHaveBeenCalled();
   });
 
   it('route un remboursement de vente vers le service de vente', async () => {

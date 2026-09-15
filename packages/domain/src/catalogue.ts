@@ -107,17 +107,33 @@ export function courteDureeApplicable(type: PropertyType): boolean {
 }
 
 /**
+ * La location-vente (bail avec option d'achat) ne concerne, comme la vente
+ * classique dont elle partage l'issue, qu'un **logement** (habitation).
+ */
+export function locationVenteApplicable(type: PropertyType): boolean {
+  return categorieDeType(type) === PropertyCategory.HABITATION;
+}
+
+/**
  * Les plafonds de la loi n°2019-576 (avance ≤ 2 mois, caution ≤ 2 mois) visent le
  * **bail à usage d'habitation**. Ils ne s'appliquent ni à la vente, ni au bail
  * commercial (magasin / local / entrepôt), où les montants sont libres mais
  * déclarés.
+ *
+ * La location-vente réutilise à l'identique les colonnes avance/caution d'un
+ * bail classique pendant sa période d'option : par prudence, tant qu'aucune
+ * qualification juridique définitive du « bail avec option d'achat » au sens
+ * de cette loi n'a été tranchée avec un juriste, on lui applique les mêmes
+ * plafonds — décision produit documentée dans docs/RAPPORT.md, pas une
+ * certitude déduite du texte de loi.
  */
 export function plafondsLegauxApplicables(
   transactionType: TransactionType,
   type: PropertyType,
 ): boolean {
   return (
-    transactionType === TransactionType.LOCATION &&
+    (transactionType === TransactionType.LOCATION ||
+      transactionType === TransactionType.LOCATION_VENTE) &&
     categorieDeType(type) === PropertyCategory.HABITATION
   );
 }

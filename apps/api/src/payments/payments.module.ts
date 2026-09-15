@@ -8,6 +8,8 @@ import { AdminEscrowController } from './admin-escrow.controller.js';
 import { EscrowController } from './escrow.controller.js';
 import { EscrowService } from './escrow.service.js';
 import { LedgerService } from './ledger.service.js';
+import { LocationVenteEscrowController } from './location-vente-escrow.controller.js';
+import { LocationVenteEscrowService } from './location-vente-escrow.service.js';
 import { MediationService } from './mediation.service.js';
 import { PaymentWebhookController } from './payment-webhook.controller.js';
 import { PaymentWebhookService } from './payment-webhook.service.js';
@@ -39,6 +41,7 @@ import { ShortStayEscrowService } from './short-stay-escrow.service.js';
   controllers: [
     EscrowController,
     SaleEscrowController,
+    LocationVenteEscrowController,
     AdminEscrowController,
     PaymentWebhookController,
   ],
@@ -46,6 +49,7 @@ import { ShortStayEscrowService } from './short-stay-escrow.service.js';
     LedgerService,
     EscrowService,
     SaleEscrowService,
+    LocationVenteEscrowService,
     ShortStayEscrowService,
     MediationService,
     PaymentWebhookService,
@@ -80,6 +84,7 @@ import { ShortStayEscrowService } from './short-stay-escrow.service.js';
     LedgerService,
     EscrowService,
     SaleEscrowService,
+    LocationVenteEscrowService,
     ShortStayEscrowService,
     PAYMENT_PROVIDER,
   ],

@@ -27,6 +27,7 @@ const TRANSACTION_TABS: Array<{ value: TransactionType | undefined; label: strin
   { value: undefined, label: 'Tout' },
   { value: 'LOCATION', label: 'Location' },
   { value: 'VENTE', label: 'Vente' },
+  { value: 'LOCATION_VENTE', label: 'Location-vente' },
 ];
 
 export default function AnnoncesPage() {
