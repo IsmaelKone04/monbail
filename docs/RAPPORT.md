@@ -2059,7 +2059,7 @@ durée détectée, original exposé à l'admin) — **15/15 suites vertes**.
 
 ---
 
-## 2026-09-15 — Jalon M24 : location-vente (bail avec option d'achat)
+## 2026-09-15 — Jalon M24 : location-vente (bail avec option d'achat) — `cb8bb00`
 
 **Contexte.** §19.2 du cahier des charges — 4ᵉ nature de transaction, repoussée
 depuis le socle, « à traiter comme un lot dédié, pas comme une variante de la
